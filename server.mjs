@@ -1,10 +1,11 @@
 import http from "node:http";
 import { existsSync, readFileSync } from "node:fs";
-import { cp, mkdir } from "node:fs/promises";
+import { cp, mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createWorkQueue, createStoreLock } from "./src/services/work-queue.js";
 import {
   buildGeneratePayload,
   createDefaultPreset,
@@ -29,7 +30,7 @@ import {
   NOVELAI_GENERATE_ENDPOINT,
   NOVELAI_V5_GENERATE_ENDPOINT,
 } from "./src/state/defaults.js";
-import { getModelProfile, isV5ApiModel, NOVELAI_V5_FULL_MODEL } from "./src/state/model-profiles.js";
+import { isV5Model, getModelProfile, isV5ApiModel, NOVELAI_V5_FULL_MODEL } from "./src/state/model-profiles.js";
 import { effectiveGenerationPreset } from "./src/state/effort-state.js";
 import { receivedImageToPng } from "./src/services/generation-png.js";
 import { validateV5Payload, buildV5GeneratePayload } from "./src/adapters/novelai-v5-full.js";
@@ -42,6 +43,8 @@ import {
 import { createPresetStore } from "./src/services/preset-store.js";
 import { createReferenceLibrary } from "./src/services/reference-library.js";
 import { handleReferenceLibraryRoute } from "./src/services/reference-library-route.js";
+import { createBackgroundLibrary } from "./src/services/background-library.js";
+import { handleBackgroundRoute, isBackgroundRoute } from "./src/services/background-library-route.js";
 import { createCharacterPresetStore } from "./src/services/character-preset-store.js";
 import { createCharacterPresetCategoryStore } from "./src/services/character-preset-category-store.js";
 import { createGenerationStore } from "./src/services/generation-store.js";
@@ -72,6 +75,7 @@ import {
 import { parseRawJsonImport } from "./src/importers/raw-json-import.js";
 import { applyImportToPreset } from "./src/importers/import-to-preset.js";
 import { parseNovelAiPngMetadata } from "./src/importers/nai-metadata.js";
+import { isActor } from "./mcp/actor.mjs";
 import { parseImageMetadata } from "./src/importers/image-metadata.js";
 
 const HEALTH_APP_NAME = "Chaessi Preset";
@@ -103,6 +107,7 @@ const tokenProvider = createTokenProvider({
 });
 const presetStore = createPresetStore({ rootDir: DATA_ROOT });
 const referenceLibrary = createReferenceLibrary({ rootDir: DATA_ROOT });
+const backgroundLibrary = createBackgroundLibrary({ rootDir: DATA_ROOT });
 const characterPresetStore = createCharacterPresetStore({ rootDir: DATA_ROOT });
 const characterPresetCategoryStore = createCharacterPresetCategoryStore({ rootDir: DATA_ROOT });
 const generationStore = createGenerationStore({ rootDir: DATA_ROOT });
@@ -110,14 +115,151 @@ const basePromptStore = createSectionPresetStore({ rootDir: DATA_ROOT, section: 
 const undesiredPromptStore = createSectionPresetStore({ rootDir: DATA_ROOT, section: "undesired-prompts" });
 const paramsPresetStore = createSectionPresetStore({ rootDir: DATA_ROOT, section: "params-presets" });
 const wildcardStore = createWildcardStore({ rootDir: DATA_ROOT });
-const imageTools = createImageToolService({ rootDir: DATA_ROOT, generationStore, wildcardStore, getToken: () => tokenProvider.getToken("novelai") });
-let imageRequestBusy = false;
-const preparedPrompts = createPreparedPromptStore();
+const queue = createWorkQueue();
+const withStore = createStoreLock();
+const imageTools = createImageToolService({ rootDir: DATA_ROOT, generationStore, wildcardStore, withStore, getToken: () => tokenProvider.getToken("novelai") });
+const promptStores = new Map();
 const cameraInputStore = createCameraInputStore(DATA_ROOT);
+const automationSecret = (process.env.CHAESSI_ELECTRON_SERVER === "1" || isolatedProfile)
+  ? randomBytes(32).toString("hex") : null;
+const endpointInstance = randomUUID();
+const endpointFile = path.join(DATA_ROOT, "automation-public-endpoint.json");
+let engine;
+
+async function publishEndpoint(port) {
+  if (!automationSecret) return;
+  await mkdir(DATA_ROOT, { recursive: true });
+  const temporary = endpointFile + "." + randomUUID() + ".tmp";
+  await writeFile(temporary, JSON.stringify({ port, secret: automationSecret, instance: endpointInstance }), { mode: 0o600, flag: "wx" });
+  await rename(temporary, endpointFile);
+}
+
+function reserveImageTool(actor, preparedId) {
+  const run = imageTools.reserve(preparedId, actor);
+  const work = (index, signal) => {
+    if (!run.local && !queue.ownsTurn(actor, signal)) throw httpError(409, "queue_required", "Wait for the generation queue.");
+    return run(signal);
+  };
+  work.local = run.local;
+  return work;
+}
+
+async function automation(req, res) {
+  const auth = Buffer.from(req.headers.authorization || "");
+  const expected = Buffer.from("Bearer " + automationSecret);
+  if (!automationSecret || req.method !== "POST" || req.headers.origin !== undefined ||
+      req.headers.host !== "127.0.0.1:" + server.address().port ||
+      req.headers["content-type"]?.split(";")[0] !== "application/json" ||
+      auth.length !== expected.length || !timingSafeEqual(auth, expected)) {
+    throw httpError(403, "automation_forbidden", "Invalid local automation request.");
+  }
+  const { actor, name, args = {} } = await readJsonBody(req);
+  if (!isActor(actor) || typeof name !== "string" || !args ||
+      typeof args !== "object" || Array.isArray(args)) {
+    throw httpError(400, "invalid_automation_request", "Invalid operation or actor.");
+  }
+  engine ??= import("./src/automation/engine.js").then(({ createEngine }) => createEngine({
+    api, queue, reserveImageTool, version: APP_VERSION, rootDir: DATA_ROOT,
+    preview: body => handleGenerate(body, null, new AbortController().signal, true),
+    generationStore, referenceLibrary, backgroundLibrary, wildcardStore,
+    render: async (...params) => (await import("./src/automation/render.js")).render(...params),
+  }));
+  const execute = await engine;
+  const result = await execute(actor, name, args);
+  sendJson(res, 200, { ok: true, result });
+}
+
+// Call the same route functions without a second HTTP client. The principal
+// and queue capability are process-local arguments, never request headers.
+async function api(method, route, body, actor, signal) {
+  if (!isActor(actor) || !["GET", "POST", "DELETE"].includes(method) ||
+      typeof route !== "string" || /[\\#\x00-\x1f]/.test(route) ||
+      !/^\/(api|data\/backgrounds)\//.test(route)) {
+    throw httpError(400, "invalid_route", "Invalid internal app request.");
+  }
+  const url = new URL(route, "http://127.0.0.1");
+  if (url.pathname !== route.split("?")[0] || /^\/api\/(automation|settings)(\/|$)/.test(url.pathname)) {
+    throw httpError(403, "invalid_route", "This route cannot be called by automation.");
+  }
+  const req = {
+    method, url: route, internal: { body, actor, signal },
+    headers: {
+      host: "127.0.0.1:" + server.address().port, "x-chaessi-reference-library": "1",
+      "content-type": Buffer.isBuffer(body) ? "application/octet-stream" : "application/json",
+    },
+    async *[Symbol.asyncIterator]() { if (Buffer.isBuffer(body)) yield body; },
+  };
+  let output;
+  const res = {
+    setHeader() {}, writeHead() {},
+    json(status, result) {
+      if (status >= 400 || result?.ok === false) throw httpError(status, result.error?.type, result.error?.message);
+      output = result;
+    },
+    end(bytes) { output = bytes; },
+  };
+  await routeRequest(req, res, url);
+  return output;
+}
+
+// Serialize short storage transactions, including the read/check/write
+// sequence. Never hold this lock while waiting for a paid operation.
+async function routeRequest(req, res, url) {
+  const run = () => dispatchAppRoute(req, res, url);
+  const shared = /^\/api\/(?:presets|character-presets|character-preset-categories|base-prompts|undesired-prompts|params-presets|generations|wildcards|camera-input|backgrounds|background-pairs|reference-library)(?:\/|$)/;
+  if (!shared.test(url.pathname) || url.pathname.startsWith("/api/reference-library/uploads")) return run();
+  // A slow or interrupted HTTP upload cannot block other clients' storage.
+  if (!req.internal && req.method === "POST") req.bufferedBody = await readRawBody(req);
+  return withStore(run);
+}
+
+async function checkRevision(input, read) {
+  if (!input?.id) return;
+  let previous;
+  try { previous = await read(input.id); }
+  catch (error) {
+    if (error.statusCode !== 404) throw error;
+    throw httpError(409, "save_conflict", "This item was deleted. Save a new copy.");
+  }
+  if (!input.updated_at || input.updated_at !== previous.updated_at) {
+    throw httpError(409, "save_conflict", "This item was changed. Reload it or save a new copy.");
+  }
+  // A fast second write in the same millisecond needs a distinct revision.
+  if (previous.updated_at === new Date().toISOString()) await new Promise(resolve => setTimeout(resolve, 2));
+}
 
 const server = http.createServer(async (req, res) => {
+  let automating = false;
   try {
     const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
+    if (url.pathname === "/api/automation") {
+      automating = true;
+      await automation(req, res);
+    } else {
+      await routeRequest(req, res, url);
+    }
+  } catch (error) {
+    const status = Number(error.statusCode) || 500;
+    if (automating) {
+      const message = error.code || error.type === "secret_leak_prevented"
+        ? "App operation failed." : sanitizeText(error.publicMessage || error.message || "Operation failed.");
+      const failure = { type: error.type || "operation_failed", message };
+      try { assertNoSecretMaterial(failure, "error"); }
+      catch { failure.message = "App operation failed."; }
+      sendJson(res, status, { ok: false, error: failure });
+    } else sendJson(res, status, { ok: false, error: sanitizeError(error) });
+  }
+});
+
+async function dispatchAppRoute(req, res, url) {
+    const actor = req.internal?.actor || "user";
+    if (!promptStores.has(actor)) promptStores.set(actor, createPreparedPromptStore());
+    const preparedPrompts = promptStores.get(actor);
+
+    if (isBackgroundRoute(url.pathname)) {
+      await handleBackgroundRoute({ req, res, url, library: backgroundLibrary, generationStore, readJsonBody, sendJson });
+      return;
+    }
 
     if (url.pathname === '/api/reference-library' || url.pathname.startsWith('/api/reference-library/')) {
       await handleReferenceLibraryRoute({ req, res, url, library: referenceLibrary, readJsonBody, sendJson });
@@ -197,11 +339,22 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && url.pathname === "/api/novelai/generate") {
       const body = await readJsonBody(req);
-      if (body?.precise_references?.length || body?.vibe_references?.length) assertLocalReferenceRequest(req);
-      if (imageRequestBusy || imageTools.isBusy()) throw httpError(409, "image_request_busy", "An image operation is already running.");
-      imageRequestBusy = true;
-      let result;
-      try { result = await handleGenerate(body); } finally { imageRequestBusy = false; }
+      assertLocalReferenceRequest(req);
+      if (body?.action === "cancel" && actor === "user") {
+        const job = queue.lookup(actor, body.request_id);
+        if (!job) throw httpError(404, "job_not_found", "Generation is no longer pending.");
+        sendJson(res, 200, { ok: true, job: queue.cancel(actor, job.id) });
+        return;
+      }
+      if (req.internal && !queue.ownsTurn(actor, req.internal.signal)) {
+        throw httpError(409, "queue_required", "Wait for the generation queue.");
+      }
+      const mode = normalizeGenerationMode(body?.mode);
+      const prepared = body?.prepared_id ? preparedPrompts.takeSnapshot(body.prepared_id, mode) : null;
+      const run = (_, signal) => handleGenerate(body, prepared, signal);
+      const result = req.internal
+        ? await run(0, req.internal.signal)
+        : await queue.runUser(body.request_id || randomUUID(), run);
       sendJson(res, 200, result);
       return;
     }
@@ -211,13 +364,15 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "POST" && url.pathname.startsWith("/api/image-tools/")) {
       const body = await readJsonBody(req);
-      if (imageRequestBusy) throw httpError(409, "image_request_busy", "An image operation is already running.");
       let result;
       if (url.pathname === "/api/image-tools/prepare") {
-        try { result = await imageTools.prepare(body); }
+        try { result = await imageTools.prepare(body, actor); }
         catch (error) { if (!error.statusCode) throw httpError(400, "invalid_image_operation", "Invalid image operation.", error.message); throw error; }
-      } else if (url.pathname === "/api/image-tools/run") result = await imageTools.run(body.prepared_id);
-      else if (url.pathname === "/api/image-tools/variant") result = await imageTools.selectVariant(body.id, body.index);
+      } else if (url.pathname === "/api/image-tools/run") {
+        assertLocalReferenceRequest(req);
+        const work = reserveImageTool(actor, body.prepared_id);
+        result = req.internal || work.local ? await work(0, req.internal?.signal) : await queue.runUser(body.prepared_id, work);
+      } else if (url.pathname === "/api/image-tools/variant") result = await imageTools.selectVariant(body.id, body.index);
       else throw httpError(404, "unknown_image_operation", "Unknown image operation.");
       sendJson(res, 200, result); return;
     }
@@ -238,14 +393,14 @@ const server = http.createServer(async (req, res) => {
       const validation = validatePreset(preset);
       if (!validation.ok || validation.warnings.length) throw httpError(400, "invalid_preset", "Invalid preset.", [...validation.errors, ...validation.warnings].join("; "));
       const mode = normalizeGenerationMode(body?.mode);
-      assertGeneratablePreset(preset);
+      assertGeneratablePreset(preset, mode);
       if(mode===GENERATION_MODES.TEXT_TO_IMAGE)assertT2IResolution(preset);
       const wildcardChoices = [];
       const resolved = resolveGenerationPrompts(preset, await wildcardStore.all(), undefined, { mode, sequentialChoices: wildcardChoices });
       const staged = prepareCameraInput(preset, resolved, body.camera_input, mode);
       let preview = null;
       if (staged.context) {
-        preview = staged.preset.params.model === NOVELAI_V5_FULL_MODEL
+        preview = isV5Model(staged.preset.params.model)
           ? buildV5GeneratePayload(staged.preset, {policy: mode === 'inpaint' ? 'chaessi-inpaint-strategy' : 'official'})
           : buildGeneratePayload(staged.preset);
       }
@@ -259,7 +414,11 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === "/api/wildcards") {
       if (req.method === "GET") { sendJson(res, 200, { ok: true, items: await wildcardStore.list() }); return; }
-      if (req.method === "POST") { sendJson(res, 200, { ok: true, wildcard: await wildcardStore.save(await readJsonBody(req)) }); return; }
+      if (req.method === "POST") {
+        const input = await readJsonBody(req);
+        await checkRevision(input, id => wildcardStore.get(id));
+        sendJson(res, 200, { ok: true, wildcard: await wildcardStore.save(input) }); return;
+      }
     }
     if (req.method === 'POST' && /^\/api\/wildcards\/[^/]+\/reset$/.test(url.pathname)) {
       sendJson(res, 200, {ok: true, wildcard: await wildcardStore.resetSequence(decodeURIComponent(url.pathname.split('/')[3]))}); return;
@@ -331,6 +490,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && url.pathname === "/api/presets") {
       const { preset: inputPreset, thumbnail } = await readPresetSaveRequest(req);
+      await checkRevision(inputPreset?.metadata, async id => (await presetStore.getPreset(id)).metadata);
       const preset = await presetStore.savePreset(inputPreset, { thumbnail });
       sendJson(res, 200, { ok: true, preset });
       return;
@@ -375,6 +535,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && url.pathname === "/api/character-presets") {
       const { preset: inputPreset, thumbnail } = await readCharacterPresetSaveRequest(req);
+      await checkRevision(inputPreset, id => characterPresetStore.getCharacterPreset(id));
       const preset = await characterPresetStore.saveCharacterPreset(inputPreset, { thumbnail });
       sendJson(res, 200, { ok: true, preset });
       return;
@@ -421,14 +582,7 @@ const server = http.createServer(async (req, res) => {
         message: "Not found",
       },
     });
-  } catch (error) {
-    const status = Number(error.statusCode) || 500;
-    sendJson(res, status, {
-      ok: false,
-      error: sanitizeError(error),
-    });
-  }
-});
+}
 
 const SECTION_ROUTE_STORES = {
   "/api/base-prompts": basePromptStore,
@@ -462,11 +616,12 @@ function handleBindError(error) {
   throw error;
 }
 server.once("error", handleBindError);
-server.once("listening", () => {
+server.once("listening", async () => {
   server.off("error", handleBindError);
   const port = server.address().port;
+  await publishEndpoint(port);
   if (electronChild) {
-    process.send({ channel: "server-ready", port });
+    process.send({ channel: "server-ready", port, instance: endpointInstance });
     process.once("disconnect", () => process.exit(0));
   }
   console.log(`[${APP_NAME}] API server listening on http://127.0.0.1:${port}`);
@@ -621,8 +776,9 @@ function rejectNewVibeRequest(body) {
   }
 }
 
-function assertGeneratablePreset(preset) {
-  if (preset?.params?.model !== NOVELAI_V5_FULL_MODEL) throw httpError(400, "legacy_model_read_only", "V4.5 presets and History are preserved. Switch to V5 Full before generating.");
+function assertGeneratablePreset(preset, mode) {
+  if (!isV5Model(preset?.params?.model)) throw httpError(400, "legacy_model_read_only", "V4.5 presets and History are preserved. Switch to V5 Full before generating.");
+  if (!getModelProfile(preset.params.model).modes.includes(mode)) throw httpError(400, "mode_unavailable", "Curated Inpaint would require V4.5 generation.");
   if (preset.params.n_samples !== undefined && preset.params.n_samples !== 1) throw httpError(400, "one_image_only", "Generate one image at a time.");
   if (preset.params.effort === "unknown") throw httpError(400, "unknown_effort", "Choose High or Medium before generating: Effort is unknown.");
 }
@@ -642,10 +798,10 @@ function assertLocalReferenceRequest(req) {
   }
 }
 
-async function handleGenerate(body) {
+async function handleGenerate(body, prepared, signal, previewOnly = false) {
+  signal.throwIfAborted();
   rejectNewVibeRequest(body);
   const mode = normalizeGenerationMode(body?.mode);
-  const prepared = body?.prepared_id ? preparedPrompts.takeSnapshot(body.prepared_id, mode) : null;
   const preset = prepared ? prepared.preset : stripPresetUiState(body?.preset);
   const presetValidation = validatePreset(preset);
   if (!presetValidation.ok) {
@@ -655,7 +811,7 @@ async function handleGenerate(body) {
     throw httpError(400, "unsupported_preset_fields", "Preset contains unsupported fields.", presetValidation.warnings.join("; "));
   }
 
-  assertGeneratablePreset(preset);
+  assertGeneratablePreset(preset, mode);
   if(mode===GENERATION_MODES.TEXT_TO_IMAGE)assertT2IResolution(preset);
   const modeState = mode === GENERATION_MODES.TEXT_TO_IMAGE
     ? { mode }
@@ -663,7 +819,7 @@ async function handleGenerate(body) {
   const wildcardChoices = prepared?.wildcardChoices || [];
   const staged = prepared ? {preset, context: prepared.cameraInput}
     : prepareCameraInput(preset, resolveGenerationPrompts(preset, await wildcardStore.all(), undefined, { mode, sequentialChoices: wildcardChoices }), body.camera_input, mode);
-  requireCameraReview(staged.context, body.camera_ack);
+  if (!previewOnly) requireCameraReview(staged.context, body.camera_ack);
   const resolvedPreset = staged.preset;
   let payload = buildModeGeneratePayload(resolvedPreset, modeState);
   const payloadSafety = mode === GENERATION_MODES.TEXT_TO_IMAGE
@@ -723,10 +879,11 @@ async function handleGenerate(body) {
   if (!preciseReferenceValidation.ok) {
     throw httpError(400, "invalid_precise_reference_payload", "Precise Reference validation failed.", preciseReferenceValidation.errors.join("; "));
   }
+  if (previewOnly) return { payload, preset: resolvedPreset, camera_input: staged.context };
   const sequenceLease = await wildcardStore.beginSequence(usedSequentialChoices(wildcardChoices, payload, staged.context?.excluded, resolvedPreset));
   try {
   const token = tokenProvider.getToken("novelai");
-  const naiResponse = await postNovelAiPayload({ token, payload, multipartAssets });
+  const naiResponse = await postNovelAiPayload({ token, payload, multipartAssets, signal });
   if (naiResponse.status !== 200) {
     throw httpError(
       naiResponse.status,
@@ -746,12 +903,17 @@ async function handleGenerate(body) {
   const outputMetadata = parseNovelAiPngMetadata(finalImageBytes);
   const generationPreset = effectiveGenerationPreset(resolvedPreset, payload);
   const createdAt = new Date();
+  return await withStore(async () => {
   const wildcardSelection = await wildcardStore.stageSequence(sequenceLease, finalImageBytes);
   const strength = mode === GENERATION_MODES.INPAINT
     ? payload.parameters.inpaintImg2ImgStrength
     : payload.parameters.strength;
   const noise = mode === GENERATION_MODES.IMAGE_TO_IMAGE ? payload.parameters.noise : 0;
+  const backgroundLock = mode === GENERATION_MODES.INPAINT
+    ? await backgroundLibrary.describe(modeState.background_lock?.background_id, modeState.background_lock?.mask_id)
+    : null;
   const saved = await generationStore.saveGeneration({
+    backgroundLock,
     wildcardSelection,
     cameraInput: finishCameraRecord(staged.context, payload),
     preset: generationPreset,
@@ -827,8 +989,10 @@ async function handleGenerate(body) {
       add_original_image: mode === GENERATION_MODES.INPAINT ? payload.parameters.add_original_image : undefined,
       generation_padding: generationPadding,
       precise_reference_count: v5References?.summary.length ?? referenceAssets.length,
+      ...(backgroundLock ? { background_lock: backgroundLock } : {}),
     },
   };
+  });
   } catch (error) {
     try { await wildcardStore.abortSequence(sequenceLease); }
     catch (recoveryError) { throw recoveryError; }
@@ -885,7 +1049,7 @@ function stripPresetUiState(preset) {
   };
 }
 
-async function postNovelAiPayload({ token, payload, multipartAssets = {} }) {
+async function postNovelAiPayload({ token, payload, multipartAssets = {}, signal }) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -906,18 +1070,23 @@ async function postNovelAiPayload({ token, payload, multipartAssets = {} }) {
       requestBody = JSON.stringify(payload);
     }
     const endpoint = isMultipart ? NOVELAI_V5_GENERATE_ENDPOINT : NOVELAI_GENERATE_ENDPOINT;
+    signal.throwIfAborted();
     const response = await fetch(endpoint, {
       method: "POST",
       headers,
       body: requestBody,
-      ...(multipartAssets.directorReferences?.length || payload.parameters.reference_image_multiple?.length ? { redirect: "error" } : {}),
-      signal: controller.signal,
+      redirect: "error",
+      signal: AbortSignal.any([signal, controller.signal]),
     });
     return {
       status: response.status,
       headers: response.headers,
       body: Buffer.from(await response.arrayBuffer()),
     };
+  } catch (error) {
+    if (signal.aborted) throw signal.reason;
+    if (error.statusCode) throw error;
+    throw httpError(502, "generation_result_unknown", "The response was interrupted. Check History and balance before retrying. No automatic retry was made.");
   } finally {
     clearTimeout(timeout);
   }
@@ -1016,6 +1185,7 @@ async function handleSectionPresetRoute(route, req) {
   if (route.action === "get") return { ok: true, preset: await route.store.get(route.id) };
   if (route.action === "delete") return { ok: true, result: await route.store.delete(route.id) };
   const body = await readJsonBody(req);
+  await checkRevision(body?.preset ?? body, id => route.store.get(id));
   return { ok: true, preset: await route.store.save(body?.preset ?? body) };
 }
 
@@ -1047,7 +1217,8 @@ async function migrateProjectDataToUserData() {
 }
 
 async function readJsonBody(req) {
-  const bodyText = await readBody(req);
+  if (req.internal) return req.internal.body ?? {};
+  const bodyText = (await readRawBody(req)).toString("utf8");
   try {
     return JSON.parse(bodyText || "{}");
   } catch {
@@ -1055,25 +1226,8 @@ async function readJsonBody(req) {
   }
 }
 
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let total = 0;
-    req.on("data", (chunk) => {
-      total += chunk.length;
-      if (total > REQUEST_LIMIT_BYTES) {
-        reject(httpError(413, "request_too_large", "Request body is too large."));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-    req.on("error", reject);
-  });
-}
-
 function readRawBody(req) {
+  if (req.bufferedBody) return req.bufferedBody;
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -1100,6 +1254,8 @@ async function readMultipartPng(req) {
 }
 
 async function readMultipartImage(req) {
+  if (Buffer.isBuffer(req.internal?.body?.bytes)) return req.internal.body.bytes;
+  if (req.internal) throw httpError(400, "missing_image_file", "Image file field is required.");
   const form = await readMultipartForm(req);
   const file = form.files.find((item) => item.filename);
   if (file) return file.data;
@@ -1128,7 +1284,7 @@ async function readPresetSaveRequest(req) {
     };
   }
   const body = await readJsonBody(req);
-  return { preset: body?.preset, thumbnail: null };
+  return { preset: body?.preset, thumbnail: req.internal ? body.thumbnail ?? null : null };
 }
 
 async function readCharacterPresetSaveRequest(req) {
@@ -1153,7 +1309,7 @@ async function readCharacterPresetSaveRequest(req) {
     };
   }
   const body = await readJsonBody(req);
-  return { preset: body?.preset, thumbnail: null };
+  return { preset: body?.preset, thumbnail: req.internal ? body.thumbnail ?? null : null };
 }
 
 async function readMultipartForm(req) {
@@ -1223,6 +1379,7 @@ function trimPartEnd(buffer) {
 
 function sendJson(res, statusCode, value) {
   assertNoSecretMaterial(value, "API response");
+  if (res.json) return res.json(statusCode, value);
   res.writeHead(statusCode, {
     "Content-Type": "application/json; charset=utf-8",
   });
@@ -1250,6 +1407,7 @@ async function serveStaticFile(req, res, pathname) {
     { prefix: "/data/presets/", root: path.join(DATA_ROOT, "data", "presets") },
     { prefix: "/data/character-presets/", root: path.join(DATA_ROOT, "data", "character-presets") },
     { prefix: "/data/generations/", root: path.join(DATA_ROOT, "data", "generations") },
+    { prefix: "/data/backgrounds/", root: path.join(DATA_ROOT, "data", "backgrounds") },
   ];
 
   const match = allowedRoots.find((item) => decodedPath.startsWith(item.prefix));
@@ -1257,6 +1415,7 @@ async function serveStaticFile(req, res, pathname) {
   if (match.prefix === "/manuals/" && !/^\/manuals\/(app|wildcard)-(ko|en)\.pdf$/.test(decodedPath)) return false;
   if (match.prefix === "/data/presets/" && !isPresetThumbnailPath(decodedPath)) return false;
   if (match.prefix === "/data/character-presets/" && !isPresetThumbnailPath(decodedPath)) return false;
+  if (match.prefix === "/data/backgrounds/" && !/^\/data\/backgrounds\/[A-Za-z0-9_-]+\/(background|masks\/[A-Za-z0-9_-]+)\.png$/.test(decodedPath)) return false;
 
   const relative = decodedPath.slice(match.prefix.length);
   const filePath = path.resolve(match.root, relative);
@@ -1270,6 +1429,8 @@ function isPresetThumbnailPath(pathname) {
 }
 
 function isAllowedClientSource(pathname) {
+  if (["/src/automation/image-render.js", "/src/automation/editor-render.js",
+    "/src/automation/renderer.html", "/src/automation/renderer.js"].includes(pathname)) return true;
   if (['/src/image-tools/contracts.js','/src/image-tools/composition-geometry.js','/src/image-tools/pixel-snap-core.js'].includes(pathname)) return true;
   return pathname === "/src/app.js"
     || pathname === "/src/services/prompt-random-resolver.js"
@@ -1280,6 +1441,7 @@ function isAllowedClientSource(pathname) {
     || pathname === "/src/state/model-profiles.js"
     || pathname === "/src/state/resolutions.js"
     || pathname === "/src/state/model-state.js"
+    || pathname === "/src/state/editor-state.js"
     || pathname === "/src/state/effort-state.js"
     || pathname === "/src/state/preset-sorting.js"
     || pathname === "/src/state/build-version.js"
@@ -1287,6 +1449,7 @@ function isAllowedClientSource(pathname) {
     || pathname === "/src/state/preset-schema.js"
     || pathname === "/src/camera-input/model.js"
     || pathname === "/src/adapters/novelai-v5-full.js"
+    || pathname === "/src/adapters/curated-prompt.js"
     || pathname.startsWith("/src/api/")
     || pathname.startsWith("/src/ui/");
 }

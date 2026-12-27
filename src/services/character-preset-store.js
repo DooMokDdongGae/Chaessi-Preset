@@ -11,7 +11,6 @@ import {
     toPosixPath,
     writeJsonFile,
 } from "./file-store-utils.js";
-import { normalizeCenters } from "../state/preset-schema.js";
 import { normalizeCharacterPresetCategoryName } from "../state/character-preset-categories.js";
 
 const CHARACTER_PRESET_SCHEMA = "chaessi-character-preset/v1";
@@ -135,10 +134,8 @@ export function normalizeCharacterPreset(input) {
     name: String(input.name || "Untitled Character"),
     category,
     subCategory: normalizeCharacterPresetSubCategory(category, input.subCategory ?? input.subcategory),
-    enabled: input.enabled !== false,
     prompt: String(input.prompt || ""),
     undesired: String(input.undesired || ""),
-    centers: normalizeCenters(input.centers),
     created_at: input.created_at || new Date().toISOString(),
     updated_at: input.updated_at || new Date().toISOString(),
     thumbnail_path: input.thumbnail_path || null,

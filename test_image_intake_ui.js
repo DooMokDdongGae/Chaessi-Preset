@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createPreciseReferenceController } from "./src/ui/precise-reference-controller.js";
 
+import {isV5Model} from "./src/state/model-profiles.js";
+for (const model of ["nai-diffusion-5-full","nai-diffusion-5-curated"]) assert.ok(isV5Model(model));
+assert.equal(isV5Model("nai-diffusion-4-5-full"),false);
 const [html, app, generation, precise] = await Promise.all([
   readFile(new URL("./index.html", import.meta.url), "utf8"),
   readFile(new URL("./src/app.js", import.meta.url), "utf8"),
@@ -29,8 +32,8 @@ assert.doesNotMatch(app, /getData\("text\/plain"\)/);
 assert.doesNotMatch(generation, /document\.addEventListener\("paste"/);
 assert.match(generation, /loadSourceItem\(item, mode/);
 assert.match(generation, /settingsByModel: new Map\(\)/);
-assert.match(generation, /i2iNoise: model === "nai-diffusion-5-full" \? 0 : 0\.05/);
-assert.match(generation, /getModel\?\.\(\) === "nai-diffusion-5-full"/);
+assert.match(generation, /i2iNoise: isV5Model\(model\) \? 0 : 0\.05/);
+assert.match(generation, /isV5Model\(getModel\?\.\(\)\)/);
 assert.match(app, /loadSourceItem\(item, mode\)/);
 assert.match(app, /data-generation-mode="image-to-image"/);
 assert.doesNotMatch(app, /V5 Full Image to Image is not supported/);

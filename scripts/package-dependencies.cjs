@@ -14,7 +14,7 @@ function inside(root, file) {
 
 // Resolve package directories, including packages that do not export package.json.
 // Every edge is checked against its owner's real module search path.
-function collectDependencies(appRoot, { lock, platform = process.platform, arch = process.arch } = {}) {
+function collectDependencies(appRoot, { lock, platform = process.platform, arch = process.arch, manifest } = {}) {
   appRoot = path.resolve(appRoot);
   const modules = fs.realpathSync(path.join(appRoot, "node_modules"));
   const packages = new Map();
@@ -44,14 +44,15 @@ function collectDependencies(appRoot, { lock, platform = process.platform, arch 
     // Required peers may be loaded at runtime even when npm has hoisted them.
     for (const name of Object.keys(pkg.peerDependencies || {})) visit(owner, name, pkg.peerDependenciesMeta?.[name]?.optional === true);
   }
-  walk(appRoot, readJson(path.join(appRoot, "package.json")));
+  const rootManifest = manifest || readJson(path.join(appRoot, "package.json"));
+  walk(appRoot, rootManifest);
   // Sharp loads a target-specific native package dynamically. Its absence cannot
   // be accepted merely because npm declares all platform binaries optional.
-  visit(path.join(appRoot, "node_modules/sharp"), `@img/sharp-${platform}-${arch}`, false);
+  if (rootManifest.dependencies?.sharp) visit(path.join(appRoot, "node_modules/sharp"), `@img/sharp-${platform}-${arch}`, false);
   return packages;
 }
 
-function copyDependencies(sourceRoot, appRoot) {
+function copyDependencies(sourceRoot, appRoot, manifest) {
   sourceRoot = fs.realpathSync(sourceRoot);
   appRoot = fs.realpathSync(appRoot);
   const sourceModules = fs.realpathSync(path.join(sourceRoot, "node_modules"));
@@ -60,7 +61,7 @@ function copyDependencies(sourceRoot, appRoot) {
   if (sourceRoot === appRoot || inside(appRoot, sourceRoot) || inside(sourceModules, appRoot) || inside(appRoot, sourceModules)) throw new Error("Source dependencies and packaged app must be separate trees");
   if (fs.existsSync(path.join(appRoot, "node_modules"))) throw new Error("Packaged node_modules must be absent before copying dependencies");
   const lock = readJson(path.join(sourceRoot, "package-lock.json"));
-  const packages = collectDependencies(sourceRoot, { lock });
+  const packages = collectDependencies(sourceRoot, { lock, manifest });
   for (const [relative, pkg] of packages) {
     assertDependencyPolicy(pkg.directory, readJson(path.join(pkg.directory, "package.json")));
     const target = path.join(appRoot, relative);

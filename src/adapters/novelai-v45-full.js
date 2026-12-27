@@ -13,7 +13,7 @@ import {
   PRESET_SCHEMA,
   READABLE_PRESET_SCHEMAS,
 } from "../state/preset-schema.js";
-import { isV5ApiModel, getPresetEffort } from "../state/model-profiles.js";
+import { NOVELAI_V5_CURATED_MODEL, isV5ApiModel, getPresetEffort } from "../state/model-profiles.js";
 
 const SUPPORTED_TOP_LEVEL_KEYS = new Set(["metadata", "prompt_parts", "params", "sources", "model_states", "effort_states"]);
 const SUPPORTED_METADATA_KEYS = new Set(["schema", "id", "name", "created_at", "updated_at", "app", "thumbnail_path"]);
@@ -176,7 +176,7 @@ export function buildSidecar({ preset, payload, status, responseInfo = {} }) {
     },
     generation: {
       model: payload.model,
-      logical_model: isV5ApiModel(payload.model) ? NOVELAI_V5_FULL_MODEL : payload.model,
+      logical_model: isV5ApiModel(payload.model) ? preset.params.model : payload.model,
       effort: isV5ApiModel(payload.model) ? getPresetEffort(preset) : null,
       dataset: payload.action === "infill" ? null : preset.params?.dataset || "anime",
       mode_policy: payload.action === "infill" ? "chaessi-inpaint-strategy" : "official",
@@ -276,7 +276,7 @@ export function validatePreset(preset) {
     errors.push("params is required");
   } else {
     warnUnknownKeys(preset.params, SUPPORTED_PARAM_KEYS, "params", warnings);
-    if (preset.params.model && ![NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL].includes(preset.params.model)) {
+    if (preset.params.model && ![NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_CURATED_MODEL].includes(preset.params.model)) {
       errors.push(`params.model is unsupported: ${preset.params.model}`);
     }
     if (preset.params.effort !== undefined && !["high", "medium", "unknown"].includes(preset.params.effort)) errors.push("params.effort must be high, medium or unknown");

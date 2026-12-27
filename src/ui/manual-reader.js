@@ -1,3 +1,4 @@
+import { appendHelpDetails, searchableHelp } from './manual-details.js';
 import { getLanguage, setLanguage, t } from './i18n.js';
 import { manualChapters } from './manual-content.js';
 export function createManualReader() {
@@ -20,7 +21,7 @@ export function createManualReader() {
     $('manualContents').setAttribute('aria-label', t('Contents')); zoomClose.textContent = t('Close');
     $('manualPrevious').textContent = t('Previous'); $('manualNext').textContent = t('Next');
     const query = $('manualSearch').value.trim().toLocaleLowerCase(locale);
-    filtered = manualChapters.filter(chapter => !query || JSON.stringify(chapter[locale]).toLocaleLowerCase(locale).includes(query));
+    filtered = manualChapters.filter(chapter => !query || searchableHelp(chapter, locale).includes(query));
     if (filtered.length && !filtered.some(c => c.id === active)) active = filtered[0].id;
     $('manualContents').replaceChildren();
     filtered.forEach((chapter, index) => {
@@ -45,6 +46,7 @@ export function createManualReader() {
       const help = document.createElement('aside'); help.textContent = note;
       const subtitle = text => { const el=document.createElement('h4'); el.textContent=t(text); return el; };
       article.append(heading, subtitle('What does it do?'), lead, subtitle('Try it step by step'), list);
+      appendHelpDetails(article, chapter, locale);
       if (hasMainImage) article.append(subtitle('Picture guide'), figure);
       for (const illustration of chapter.illustrations ?? []) {
         const extra=document.createElement('figure'), enlarge=document.createElement('button'), pic=document.createElement('img'), label=document.createElement('figcaption');
@@ -105,7 +107,7 @@ export function createManualReader() {
     }
   };
   document.addEventListener('chaessi:language-change', updateHelpLabels); updateHelpLabels();
-  document.addEventListener('chaessi:language-change', render);
+  document.addEventListener('chaessi:language-change', () => { $('manualSearch').value = ''; render(); });
   document.querySelectorAll('[data-manual-jump]').forEach(button=>button.addEventListener('click',()=>open(button.dataset.manualJump)));
   $('openIntegratedManual').addEventListener('click', () => open());
   $('manualClose').addEventListener('click', () => dialog.close());

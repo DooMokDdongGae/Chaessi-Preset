@@ -39,9 +39,11 @@ test('sequential HTTP prepare/cancel, failure, success/History, stale snapshot, 
     await request('/api/wildcards/' + item.id + '/reset', {}); assert.equal((await current()).sequence.next_entry, 'A');
     const waiting = request('/api/novelai/generate', {preset: preset(', WAIT_WILDCARD')});
     for (let n = 0; n < 150; n++) { if (await readFile(path.join(root, 'wildcard-request-started')).then(() => true).catch(() => false)) break; await new Promise(r => setTimeout(r, 20)); }
-    await request('/api/novelai/generate', {preset: preset()}, 409);
+    const next = request('/api/novelai/generate', {preset: preset()});
     await request('/api/wildcards/' + item.id + '/reset', {}, 409);
     await request('/api/wildcards', {...await current(), entries: ['edited']}, 409);
-    await writeFile(path.join(root, 'wildcard-request-release'), '1'); await waiting; assert.equal((await current()).sequence.next_entry, 'B');
+    await writeFile(path.join(root, 'wildcard-request-release'), '1'); await waiting; const second = await next;
+    assert.equal((await request('/api/generations/' + second.generation.id)).generation.internal_preset.prompt_parts.base, 'B, B');
+    assert.equal((await current()).sequence.next_entry, 'C');
   } finally { if (child?.exitCode === null) await stop(); await rm(root, {recursive: true, force: true}); }
 });

@@ -1,11 +1,12 @@
-import { app, BrowserWindow, Menu, shell } from "electron";
+import { app, BrowserWindow, Tray, dialog, Menu, shell } from "electron";
 import path from "node:path";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import { attachHistoryExport } from "./history-export.mjs";
+import { createLoginControl, desktopSettings, desktopLabels, trustedDesktopSender } from "./desktop-settings.mjs";
 import { attachTransfer } from "./transfer-main.mjs";
 import { fileURLToPath } from "node:url";
 import {
   getServerBaseUrl,
-  getServerHealthUrl,
   startServerProcess,
   stopServerProcess,
   waitForServerHealth,
@@ -29,13 +30,12 @@ if (isolated) {
   }
   mkdirSync(profile, { recursive: true });
   app.setPath("userData", path.resolve(profile));
+  process.env.CHAESSI_TRANSFER_REGISTRY ||= path.resolve(profile, "reader-registry");
 }
-// Keep the primary PUBLIC session at its existing path and origin. Concurrent
-// windows need their own Chromium session; each publishes its own receiver.
 const profile = app.getPath("userData");
-if (!app.requestSingleInstanceLock()) {
-  app.setPath("sessionData", mkdtempSync(path.join(profile, "window-")));
-} else if (isolated) {
+const primary = app.requestSingleInstanceLock();
+if (!primary) app.quit();
+if (primary && isolated) {
   const session = path.join(profile, "primary-window");
   mkdirSync(session, { recursive: true });
   app.setPath("sessionData", session);
@@ -43,6 +43,7 @@ if (!app.requestSingleInstanceLock()) {
 
 function createWindow({ serverStatus = "starting" } = {}) {
   const window = new BrowserWindow({
+    show: false,
     width: 1280,
     height: 860,
     minWidth: 960,
@@ -58,6 +59,20 @@ function createWindow({ serverStatus = "starting" } = {}) {
     },
   });
 
+  mainWindow = window;
+  window.on("close", event => {
+    if (quitting || !settings.closeToTray || !tray) return;
+    event.preventDefault();
+    window.hide();
+  });
+  window.once("closed", () => {
+    mainWindow = null;
+    if (!quitting) app.quit(); // Also close any open manual windows.
+  });
+  window.webContents.on("will-prevent-unload", () => {
+    // Respect the existing dirty-editor veto. Its confirmation must be visible.
+    if (quitting) { quitting = false; reveal(); }
+  });
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url === supportUrl) {
       shell.openExternal(supportUrl).catch(() => {
@@ -75,25 +90,41 @@ function createWindow({ serverStatus = "starting" } = {}) {
   });
 
   if (serverStatus === "ready") {
+    const contents = window.webContents;
+    const origin = getServerBaseUrl();
+    const trusted = event => trustedDesktopSender(contents, event, origin);
+    contents.ipc.on("app:discard-and-quit", event => {
+      if (trusted(event)) app.quit();
+    });
+    contents.ipc.on("desktop:language", (event, language) => {
+      if (!trusted(event) || !["ko", "en", "ja"].includes(language)) return;
+      labels = desktopLabels(language);
+      syncTray();
+    });
+    contents.ipc.handle("desktop:read", event => {
+      if (!trusted(event)) throw Error("Invalid sender");
+      return settings.read();
+    });
+    contents.ipc.handle("desktop:change", (event, key, value) => {
+      if (!trusted(event)) throw Error("Invalid sender");
+      const state = settings.change(key, value);
+      if (key === "closeToTray") syncTray();
+      return state;
+    });
+    attachHistoryExport(window, getServerBaseUrl(), profile, dialog);
     attachTransfer(window, getServerBaseUrl());
-    window.loadURL(getServerBaseUrl()).catch((error) => {
-      window.loadURL(createShellHtml({
-        serverStatus: "failed",
-        message: `Failed to load Chaessi Preset UI: ${error.message}`,
-      }));
+    window.loadURL(origin).catch(() => {
+      if (!window.isDestroyed()) window.loadURL(createFailureHtml());
     });
     return;
   }
 
-  window.loadURL(createShellHtml({ serverStatus }));
+  window.loadURL(createFailureHtml());
 }
 
-function createShellHtml({ serverStatus, message = "" }) {
-  const statusText = message || (serverStatus === "ready"
-    ? `Local server is ready at ${getServerHealthUrl()}`
-    : "Local server is starting.");
+function createFailureHtml() {
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${labels.language}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -147,9 +178,9 @@ function createShellHtml({ serverStatus, message = "" }) {
   </head>
   <body>
     <main>
-      <div class="pill">Electron Shell</div>
+      <div class="pill">PUBLIC</div>
       <h1>Chaessi Preset</h1>
-      <p>${escapeHtml(statusText)}</p>
+      <p>${escapeHtml(labels.failed)}</p>
     </main>
   </body>
 </html>`;
@@ -164,30 +195,66 @@ function escapeHtml(value) {
     .replaceAll('"', "&quot;");
 }
 
-app.whenReady().then(async () => {
-  Menu.setApplicationMenu(null);
 
-  let serverStatus = "starting";
-  try {
-    await startServerProcess({ isolated, onLost: () => app.quit() });
-    await waitForServerHealth();
-    serverStatus = "ready";
-  } catch (error) {
-    serverStatus = "failed";
-    console.error(`[Chaessi Preset] Local server startup failed: ${error.publicMessage || error.message}`);
+let mainWindow, tray, settings, labels, quitting = false;
+const background = process.argv.includes("--background");
+let requested = !background;
+function syncTray() {
+  if (!settings.closeToTray && !background) {
+    if (tray && !mainWindow?.isVisible()) reveal();
+    tray?.destroy();
+    tray = null;
+    return;
   }
+  if (!tray) {
+    tray = new Tray(appIconPath);
+    tray.setToolTip("Chaessi Preset PUBLIC");
+    tray.on("double-click", reveal);
+  }
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: labels.open, click: reveal },
+    { type: "separator" },
+    { label: labels.quit, click: () => app.quit() },
+  ]));
+}
+function reveal() {
+  requested = true;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
 
-  createWindow({ serverStatus });
-
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow({ serverStatus });
+if (primary) {
+  app.on("second-instance", (_event, args) => {
+    if (!args.includes("--background")) reveal();
   });
-});
-
-app.on("before-quit", () => {
-  stopServerProcess();
-});
-
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
-});
+  app.on("activate", reveal);
+  app.on("before-quit", () => { quitting = true; });
+  app.on("will-quit", () => {
+    tray?.destroy();
+    stopServerProcess();
+  });
+  app.on("window-all-closed", () => app.quit());
+  app.whenReady().then(async () => {
+    Menu.setApplicationMenu(null);
+    settings = desktopSettings(profile, createLoginControl(app, {
+      isolated, platform: process.platform, packaged: app.isPackaged,
+      execPath: process.execPath, env: process.env,
+    }));
+    labels = desktopLabels(app.getLocale());
+    syncTray();
+    let serverStatus = "starting";
+    try {
+      await startServerProcess({ isolated, onLost: () => app.quit() });
+      await waitForServerHealth();
+      serverStatus = "ready";
+    } catch {
+      serverStatus = "failed";
+      console.error("[Chaessi Preset] Local server startup failed.");
+    }
+    if (quitting) return;
+    createWindow({ serverStatus });
+    if (requested) reveal();
+  });
+}

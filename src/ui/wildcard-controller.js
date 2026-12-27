@@ -3,6 +3,10 @@ import { deleteJson, getJson, postJson } from "../api/client.js";
 import { translateText, t, formatUIError } from './i18n.js';
 import { confirmDeletion } from './delete-confirmation.js';
 
+export function sampleWildcard(entries, mode, index) {
+  return entries[mode === 'sequential' ? index : Math.floor(Math.random() * entries.length)];
+}
+
 export function createWildcardController({ showToast }) {
   const $ = id => document.getElementById(id);
   const dialog = $("wildcardDialog");
@@ -78,7 +82,7 @@ export function createWildcardController({ showToast }) {
     }
   }
   async function save() {
-    const result = await postJson("/api/wildcards", { id: current?.id, key: $("wildcardKey").value, name: $("wildcardName").value, text: $("wildcardEntries").value, selection_mode: $('wildcardMode').value });
+    const result = await postJson("/api/wildcards", { id: current?.id, updated_at: current?.updated_at, key: $("wildcardKey").value, name: $("wildcardName").value, text: $("wildcardEntries").value, selection_mode: $('wildcardMode').value });
     fill(result.wildcard); await refresh(); status(`Saved ${result.wildcard.entries.length} candidates.`);
     return result.wildcard;
   }
@@ -141,8 +145,8 @@ export function createWildcardController({ showToast }) {
   $("wildcardSample").addEventListener("click", () => {
     const entries = [...new Set($("wildcardEntries").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean))];
     status(entries.length ? $('wildcardMode').value === 'sequential'
-      ? `Preview only; sequence unchanged: ${entries[nextCandidate().index]}`
-      : `Sample only: ${entries[Math.floor(Math.random() * entries.length)]}` : "Add a candidate first.");
+      ? `Preview only; sequence unchanged: ${sampleWildcard(entries, 'sequential', nextCandidate().index)}`
+      : `Sample only: ${sampleWildcard(entries, 'random', 0)}` : "Add a candidate first.");
   });
   document.addEventListener('chaessi:language-change', sequencePreview);
   fill();

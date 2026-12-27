@@ -1,6 +1,10 @@
+import { renumberCharacters, sanitizeCharacters, sanitizePresetSnapshot, clampUnit, withHistoryParams } from "./state/editor-state.js";
+import { protectWindowClose } from "./ui/window-close-guard.js";
 import { deleteJson, getJson, postForm, postImage, postJson } from "./api/client.js";
 import { createCameraInputController } from './ui/camera-input-controller.js';
 import { createGenerationModeController } from "./ui/generation-mode-controller.js";
+import { createBackgroundLockController } from "./ui/background-lock-controller.js";
+import { confirmAction } from "./ui/confirmation.js";
 import { createImageToolsController, getImageToolLabel } from "./ui/image-tools-controller.js";
 import { installGenerationCost } from "./ui/generation-cost.js";
 import { createPreciseReferenceController } from "./ui/precise-reference-controller.js";
@@ -11,8 +15,10 @@ import { createHistorySelectionController } from "./ui/history-selection.js";
 import { createCharacterPositionPad } from "./ui/character-position-pad.js";
 import { createCharacterPresetPreferences } from "./ui/character-preset-preferences.js";
 import { createWorkbenchController } from "./ui/workbench-controller.js";
+import { insertPresetText } from "./ui/preset-append.js";
 import {createResolutionController} from './ui/resolution-controller.js';
 import {applyResolutionToDraft} from './state/resolutions.js';
+import { installDesktopSettings } from "./ui/desktop-settings.js";
 import { installLanguageUI, getLanguage, t, formatUIError } from "./ui/i18n.js";
 import { createSortControl, sortPresets } from "./ui/preset-sorting.js";
 import { confirmDeletion } from "./ui/delete-confirmation.js";
@@ -33,9 +39,10 @@ import {
   formatPromptTokenCounter,
   getPromptTokenCounterState,
   NOVELAI_V45_FULL_TOKEN_PROFILE,
+  NOVELAI_V5_CURATED_TOKEN_PROFILE,
   NOVELAI_V5_FULL_TOKEN_PROFILE,
 } from "./ui/prompt-token-counter.js";
-import { getEffectiveParams, getModelProfile, NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL } from "./state/model-profiles.js";
+import { isV5Model, NOVELAI_V5_CURATED_MODEL, getEffectiveParams, getModelProfile, NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL } from "./state/model-profiles.js";
 import { switchPresetModel, syncActiveModelState } from "./state/model-state.js";
 import { switchPresetEffort } from "./state/effort-state.js";
 import { createPromptWorkflow } from "./ui/prompt-workflow.js";
@@ -56,6 +63,7 @@ function categoryMarkup(value) { return `<span data-no-i18n ${builtInCategoryLab
 function categoryOption(value) { return `<option data-no-i18n ${builtInCategoryLabels.has(value) ? `data-category-label="${escapeHtml(value)}"` : ''} value="${escapeHtml(value)}">${escapeHtml(categoryDisplayName(value))}</option>`; }
 let rawJsonImportTimer = null;
 let generationModeController = null;
+let backgroundLockController = null;
 let preciseReferenceController = null;
 let referenceCapabilities = {};
 let imageIntakeController = null;
@@ -154,11 +162,22 @@ const importFields = {
   noiseSchedule: $("importNoiseSchedule"),
 };
 
+const presetCarets = new WeakMap();
+document.addEventListener("focusout", ({ target }) => {
+  if (!target.matches('#basePrompt, #undesiredPrompt, #characterCards textarea[data-character-field]')) return;
+  if (target.selectionStart === target.selectionEnd) {
+    presetCarets.set(target, { text: target.value, offset: target.selectionStart });
+  } else {
+    presetCarets.delete(target);
+  }
+}, true);
+
 init().catch((error) => showToast(error.message, true));
 
 async function init() {
   workbenchController = createWorkbenchController();
   installLanguageUI();
+  installDesktopSettings();
   createManualReader();
   createSortControl('characterPresetSort', document.querySelector('.library-search').parentElement, () => {
     const navigation = getCharacterPresetNavigation();
@@ -204,10 +223,13 @@ async function init() {
       ? toBrowserPath(state.lastGenerationResponse.generation.image_path)
       : "",
     getModel: () => state.currentPreset?.params?.model || NOVELAI_V45_FULL_MODEL,
+    onMaskChange: () => backgroundLockController?.handleMaskChange(),
+    onSourceChange: () => backgroundLockController?.handleSourceChange(),
     onModeChange: () => {
+      backgroundLockController?.syncMode();
       resolutionController?.sync();
       preciseReferenceController?.refreshWarnings();
-      $("datasetField").hidden = state.currentPreset?.params?.model !== NOVELAI_V5_FULL_MODEL || generationModeController.getMode() === "inpaint";
+      $("datasetField").hidden = !isV5Model(state.currentPreset?.params?.model) || generationModeController.getMode() === "inpaint";
       // Preserve v3.5.0's fresh Inpaint Guidance; explicit/saved values always win.
       if (state.currentPreset?.params?.model === NOVELAI_V5_FULL_MODEL && state.useFreshModeDefaults && !state.currentPreset.metadata?.id) {
         state.currentPreset.params.scale = generationModeController.getMode() === "inpaint" ? 5 : getModelProfile(NOVELAI_V5_FULL_MODEL).defaults.scale;
@@ -216,6 +238,20 @@ async function init() {
     },
   });
   generationModeController.bind();
+  backgroundLockController = createBackgroundLockController({
+    modeController: generationModeController,
+    showToast,
+    confirmAction,
+    confirmDeletion,
+    getGenerations: () => state.generations,
+    loadHistory: () => loadHistory(false),
+    generate: generateImage,
+    getLatestGenerationId: () => state.lastGenerationResponse?.generation?.id || null,
+    viewGeneration: (id) => viewHistoryGeneration(id),
+    getSeedText: () => fields.seed.value,
+    getCostText: () => $("generationCostEstimate")?.textContent || "",
+  });
+  backgroundLockController.bind();
   generationCostController = installGenerationCost({ getPreset: () => state.currentPreset, getMode: () => generationModeController.getMode(),
     getReferencePlan: () => preciseReferenceController?.getPlan() });
   resolutionController = createResolutionController({
@@ -266,10 +302,12 @@ async function init() {
     inspectMetadata: async (file) => (await postImage("/api/import/image", file)).import_result,
     routeToSource: async (item, mode) => {
       await generationModeController.loadSourceItem(item, mode);
+      $("importWorkspaceDialog").close();
       workbenchController.showWorkbench(); workbenchController.selectPane("result");
     },
     routeToReferences: async (items, kind) => {
       await preciseReferenceController.addIntakeItems(items, kind);
+      $("importWorkspaceDialog").close();
       workbenchController.showWorkbench(); workbenchController.selectPane("result");
     },
     applyMetadata: applyIntakeMetadata,
@@ -374,6 +412,7 @@ function bindActions() {
   $("dialogSaveAsCharacterPresetButton").addEventListener("click", saveCharacterSlotAsFromDialog);
   $("dialogRefreshCharacterPresetButton").addEventListener("click", () => loadCharacterList({ dialog: true }));
   $("dialogApplyCharacterPresetButton").addEventListener("click", () => applyCharacterPreset({ dialog: true }));
+  $("dialogAddCharacterPresetButton").addEventListener("click", () => addCharacterPresetToTarget().catch(error => showToast(error.message, true)));
   $("dialogDeleteCharacterPresetButton").addEventListener("click", () => deleteCharacterPreset({ dialog: true }));
   $("dialogCharacterPresetCards").addEventListener("click", handleDialogCharacterPresetClick);
   $("characterPresetDialog").addEventListener("click", rememberCharacterPresetScroll, true);
@@ -524,6 +563,14 @@ function bindActions() {
   $("historyLoadMoreButton").addEventListener("click", loadMoreHistory);
   $("historyEnterSelectionButton").addEventListener("click", enterHistorySelectionMode);
   $("historySelectVisibleButton").addEventListener("click", selectDisplayedHistory);
+  $("historySelectAllButton").addEventListener("click", () => {
+    if (historySelection.snapshot().busy) return;
+    historySelection.clear();
+    historySelection.selectVisible(getFilteredHistory().map(item => item.id));
+    syncHistorySelectionUi();
+  });
+  $("historySaveSelectedButton").addEventListener("click", saveSelectedHistory);
+  protectWindowClose({ isBusy: () => historySelection.snapshot().busy, isDirty: () => false }, showToast);
   $("historyClearSelectionButton").addEventListener("click", clearHistorySelection);
   $("historyDeleteSelectedButton").addEventListener("click", openHistoryBulkDeleteDialog);
   $("historyCancelSelectionButton").addEventListener("click", cancelHistorySelectionMode);
@@ -736,21 +783,21 @@ function setImageImportPreview(file, sourceLabel) {
 }
 
 async function applyIntakeMetadata(item, options) {
-  if (options?.applyParams) state.useFreshModeDefaults = false;
-  state.importResult = item.metadata;
-  state.lastImportedSource = item.fileName || item.source;
-  setImageImportPreview(item.file, item.fileName);
-  renderImportResult();
   syncPresetFromForm();
   const response = await postJson("/api/import/apply", {
     current_preset: state.currentPreset,
     import_result: item.metadata,
     options,
   });
+  if (options?.applyParams) state.useFreshModeDefaults = false;
+  state.importResult = item.metadata;
+  state.lastImportedSource = item.fileName || item.source;
+  setImageImportPreview(item.file, item.fileName);
   state.currentPreset = response.preset;
   renderPresetForm();
   updateCurrentSummary();
   renderImportResult();
+  $("importWorkspaceDialog").close();
   showToast("Selected NovelAI metadata imported.");
 }
 async function importRawJson() {
@@ -790,6 +837,7 @@ async function importRawJsonText(text, { notify = true } = {}) {
       notify ? "Raw JSON imported and applied." : "Raw JSON imported automatically.",
     );
     setSummary($("rawJsonImportStatus"), "Imported automatically.", true);
+    if ($("rawJsonInput").value.trim() === text) $("importWorkspaceDialog").close();
   });
 }
 
@@ -822,6 +870,7 @@ async function applyImport() {
     state.currentPreset = response.preset;
     renderPresetForm();
     updateCurrentSummary();
+    $("importWorkspaceDialog").close();
     showToast("Import applied to current preset.");
   });
 }
@@ -872,6 +921,8 @@ async function openPresetRevisions() {
   for (const button of dialog.querySelectorAll('[data-revision-id]')) button.onclick = () => withButton(button, "Loading", async () => {
     const result = await getJson(`/api/presets/${encodeURIComponent(presetId)}/revisions/${encodeURIComponent(button.dataset.revisionId)}`);
     syncPresetFromForm(); promptWorkflow.checkpoint(state.currentPreset);
+    // Restore the old contents as an edit against the currently loaded revision.
+    result.preset.metadata.updated_at = state.currentPreset.metadata.updated_at;
     state.currentPreset = result.preset; state.characterUiState = []; renderPresetForm(); dialog.close();
   });
   dialog.showModal();
@@ -1050,8 +1101,12 @@ const sectionConfig = {
   base: {
     endpoint: "/api/base-prompts",
     listId: "basePromptList",
-    makePreset: () => ({ name: fields.presetName.value || "Base Prompt", prompt: fields.basePrompt.value }),
-    apply: (preset) => { fields.basePrompt.value = preset.prompt || ""; },
+    makePreset: () => ({ name: fields.presetName.value || "Base Prompt", prompt: fields.basePrompt.value, undesired: fields.undesiredPrompt.value }),
+    apply: (preset) => {
+      replacePromptPair(fields.basePrompt, fields.undesiredPrompt, {
+        prompt: preset.prompt, undesired: preset.undesired ?? fields.undesiredPrompt.value,
+      });
+    },
   },
   undesired: {
     endpoint: "/api/undesired-prompts",
@@ -1093,6 +1148,10 @@ async function applySectionPreset(kind) {
   const id = $(config.listId).value;
   if (!id) return showToast("Select a section preset first.", true);
   const response = await getJson(`${config.endpoint}/${encodeURIComponent(id)}`);
+  if (kind === "base") {
+    config.apply(response.preset);
+    return showToast("Section preset applied.");
+  }
   config.apply(response.preset);
   syncPresetFromForm();
   renderPresetForm();
@@ -1117,10 +1176,8 @@ async function saveCharacterSlot() {
   const response = await saveCharacterPresetRequest({
     name: character.name || `Character ${index + 1}`,
     category: DEFAULT_CHARACTER_PRESET_CATEGORY,
-    enabled: character.enabled !== false,
     prompt: character.prompt || "",
     undesired: character.undesired || "",
-    centers: character.centers,
   }, { includeThumbnail: false });
   await loadCharacterList();
   showToast(`${response.preset.name} saved.`);
@@ -1154,13 +1211,12 @@ async function saveCharacterSlotFromDialogBase({ forceNew }) {
   if (!source) return null;
   const response = await saveCharacterPresetRequest({
     id: forceNew ? undefined : state.selectedDialogCharacterPresetId,
+    updated_at: forceNew ? undefined : state.characterPresets.find(item => item.id === state.selectedDialogCharacterPresetId)?.updated_at,
     name: name || source.name,
     category: $("characterPresetCategoryInput").value || DEFAULT_CHARACTER_PRESET_CATEGORY,
     subCategory: getCharacterPresetSubCategoryInputValue(),
-    enabled: source.enabled,
     prompt: source.prompt,
     undesired: source.undesired,
-    centers: source.centers,
   }, { includeThumbnail: true });
   await loadCharacterList({ dialog: true });
   selectDialogCharacterPreset(response.preset.id);
@@ -1243,10 +1299,8 @@ function getCharacterPresetDialogSource({ quiet = false } = {}) {
     return {
       label: "Base Prompt",
       name: fields.presetName.value.trim() || "Base Prompt",
-      enabled: true,
       prompt: fields.basePrompt.value || "",
       undesired: fields.undesiredPrompt.value || "",
-      centers: [{ x: 0.5, y: 0.5 }],
     };
   }
   const index = state.characterPresetContextIndex;
@@ -1258,10 +1312,8 @@ function getCharacterPresetDialogSource({ quiet = false } = {}) {
   return {
     label: `Character ${index + 1} / ${character.name || "Untitled"}`,
     name: character.name || `Character ${index + 1}`,
-    enabled: character.enabled !== false,
     prompt: character.prompt || "",
     undesired: character.undesired || "",
-    centers: character.centers,
   };
 }
 
@@ -1353,31 +1405,84 @@ async function applyCharacterPreset({ dialog = false } = {}) {
   showToast("Character preset applied.");
 }
 
-function applyCharacterPresetToBasePrompt(preset) {
+async function addCharacterPresetToTarget() {
+  const id = state.selectedDialogCharacterPresetId || $("dialogCharacterPresetList").value;
+  if (!id) return showToast("Select a character preset first.", true);
+  if (!hasCharacterPresetDialogContext()) return showToast("No preset context selected.", true);
+  const response = await getJson(`/api/character-presets/${encodeURIComponent(id)}`);
+  const preset = response.preset;
+  const target = getCharacterPresetDialogTargetLabel();
   syncPresetFromForm();
-  state.currentPreset.metadata.name = preset.name || "Base Prompt";
-  state.currentPreset.prompt_parts.base = preset.prompt || "";
-  state.currentPreset.prompt_parts.undesired = preset.undesired || "";
-  renderPresetForm();
+  const card = $("characterCards").querySelector(`[data-character-index="${state.characterPresetContextIndex}"]`);
+  const inputs = state.characterPresetContextType === "base"
+    ? [fields.basePrompt, fields.undesiredPrompt]
+    : ["prompt", "undesired"].map(key => card?.querySelector(`textarea[data-character-field="${key}"]`));
+  if (inputs.some(input => !input)) return showToast("No preset context selected.", true);
+  let unchanged = true;
+  for (const [index, input] of inputs.entries()) {
+    const caret = presetCarets.get(input);
+    const result = insertPresetText(input.value, index ? preset.undesired : preset.prompt,
+      caret?.text === input.value ? caret.offset : null);
+    if (result.text === input.value) continue;
+    if (unchanged) promptWorkflow.checkpoint(state.currentPreset);
+    unchanged = false;
+    input.value = result.text;
+    presetCarets.set(input, { text: input.value, offset: result.offset });
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  syncPresetFromForm();
   updateCurrentSummary();
+  refreshCharacterPresetDialogPreview();
+  const message = unchanged
+    ? `${preset.name || id} is already in ${target}.`
+    : `${preset.name || id} added to ${target}. Add more or close this window.`;
+  setSummary($("characterPresetDialogStatus"), message, true);
+  showToast(message);
+}
+
+function refreshCharacterPresetDialogPreview() {
+  const source = getCharacterPresetDialogSource({ quiet: true });
+  if (!source) return;
+  $("characterPresetContext").textContent = source.label;
+  $("characterPresetPromptPreview").textContent = source.prompt || "(empty)";
+  $("characterPresetUndesiredPreview").textContent = source.undesired || "(empty)";
+}
+
+function replacePromptPair(positive, negative, preset, characterName) {
+  syncPresetFromForm();
+  promptWorkflow.checkpoint(state.currentPreset);
+  presetCarets.delete(positive);
+  presetCarets.delete(negative);
+  // The prompt input handlers sync all three fields against the same checkpoint.
+  if (characterName) characterName.value = preset.name;
+  positive.value = preset.prompt || "";
+  negative.value = preset.undesired || "";
+  positive.dispatchEvent(new Event("input", { bubbles: true }));
+  negative.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function applyCharacterPresetToBasePrompt(preset) {
+  replacePromptPair(fields.basePrompt, fields.undesiredPrompt, preset);
 }
 
 function applyCharacterPresetToSlot(preset, index) {
+  const card = $("characterCards").querySelector(`[data-character-index="${index}"]`);
+  if (card) {
+    replacePromptPair(card.querySelector('[data-character-field="prompt"]'),
+      card.querySelector('[data-character-field="undesired"]'), preset, card.querySelector('[data-character-field="name"]'));
+    return;
+  }
   syncPresetFromForm();
   const characters = [...(state.currentPreset.prompt_parts.characters || [])];
   while (characters.length <= index) {
     characters.push({ id: `character_${characters.length + 1}`, name: `Character ${characters.length + 1}`, enabled: true, prompt: "", undesired: "", centers: [{ x: 0.5, y: 0.5 }] });
   }
+  promptWorkflow.checkpoint(state.currentPreset);
   characters[index] = {
-    id: characters[index].id || `character_${index + 1}`,
-    name: preset.name || `Character ${index + 1}`,
-    enabled: preset.enabled !== false,
+    ...characters[index],
+    name: preset.name,
     prompt: preset.prompt || "",
     undesired: preset.undesired || "",
-    centers: preset.centers || [{ x: 0.5, y: 0.5 }],
-    ...(getModelProfile(state.currentPreset.params?.model).family === "v5"
-      ? { position_mode: $("characterPositionMode").value === "custom" ? "custom" : "auto" }
-      : {}),
   };
   state.currentPreset.prompt_parts.characters = characters;
   renderPresetForm();
@@ -1428,7 +1533,7 @@ function renderPromptTokenCounters() {
     return;
   }
   const profile = getActiveTokenProfile();
-  const promptTokenizer = profile === NOVELAI_V5_FULL_TOKEN_PROFILE ? promptTokenizers.qwen : promptTokenizers.t5;
+  const promptTokenizer = isV5Model(profile.model) ? promptTokenizers.qwen : promptTokenizers.t5;
   if (!promptTokenizer || !state.currentPreset) {
     setAllPromptTokenCounters(
       promptTokenizerInitialized || promptTokenizerError ? "Token count unavailable" : "Loading tokenizer...",
@@ -1496,7 +1601,7 @@ function setPromptTokenCounterMessage(element, message, className) {
 
 function reportResolvedPromptLimits(preset) {
   const profile = getActiveTokenProfile(preset);
-  const promptTokenizer = profile === NOVELAI_V5_FULL_TOKEN_PROFILE ? promptTokenizers.qwen : promptTokenizers.t5;
+  const promptTokenizer = isV5Model(profile.model) ? promptTokenizers.qwen : promptTokenizers.t5;
   if (!promptTokenizer) return;
   const analysis = analyzePresetPromptTokens(preset, promptTokenizer, profile);
   const exceeded = [];
@@ -1508,6 +1613,7 @@ function reportResolvedPromptLimits(preset) {
 }
 
 function getActiveTokenProfile(preset = state.currentPreset) {
+  if (preset?.params?.model === NOVELAI_V5_CURATED_MODEL) return NOVELAI_V5_CURATED_TOKEN_PROFILE;
   return preset?.params?.model === "nai-diffusion-5-full" ? NOVELAI_V5_FULL_TOKEN_PROFILE : NOVELAI_V45_FULL_TOKEN_PROFILE;
 }
 
@@ -1520,10 +1626,10 @@ async function generateImage() {
     if(!await generationCostController.confirmSizeCost())return;
     const sourcePreset = structuredClone(state.currentPreset);
     const cameraSnapshot = cameraInputController?.request();
-    const modeRequest = generationModeController.getGenerateRequest();
+    const modeRequest = backgroundLockController.decorateRequest(generationModeController.getGenerateRequest());
     const referenceRequest = await preciseReferenceController.getGenerateRequest();
     const vibeCount = referenceRequest.vibe_references?.length || 0;
-    const isV5 = sourcePreset.params?.model === "nai-diffusion-5-full";
+    const isV5 = isV5Model(sourcePreset.params?.model);
     if (isV5) await refreshAccountUsage();
     setSummary($("generateStatus"), "Generating one image...", false);
     const prepared = await postJson("/api/novelai/prepare", { preset: sourcePreset, mode: modeRequest.mode,
@@ -1539,7 +1645,19 @@ async function generateImage() {
       ...(modeRequest.mode === "text-to-image" ? {} : modeRequest),
       ...referenceRequest,
     };
-    const response = await postJson("/api/novelai/generate", requestBody);
+    const stop = document.createElement("button");
+    stop.type = "button";
+    stop.id = "stopGenerationButton";
+    stop.textContent = t("Cancel");
+    stop.addEventListener("click", async () => {
+      stop.disabled = true;
+      try { await postJson("/api/novelai/generate", { action: "cancel", request_id: prepared.prepared_id }); }
+      catch (error) { if (stop.isConnected) { stop.disabled = false; showToast(error.message, true); } }
+    });
+    $("generateButton").after(stop);
+    let response;
+    try { response = await postJson("/api/novelai/generate", { ...requestBody, request_id: prepared.prepared_id }); }
+    finally { stop.remove(); }
     setSummary($("generateStatus"), "Generation saved.", true);
     $("generationSummary").innerHTML = renderGenerationSummary(response);
     $("generatedImage").src = toBrowserPath(response.generation.image_path);
@@ -1592,6 +1710,7 @@ async function loadHistory(showMessage = true) {
   while (historyPages.snapshot().hasMore && historyPages.snapshot().visibleCount < visibleCount) historyPages.loadMore();
   renderHistoryList();
   reconcileHistoryViewerWithList();
+  backgroundLockController?.renderResults();
   if (showMessage) showToast("History loaded.");
 }
 
@@ -1684,6 +1803,8 @@ async function handleHistoryListClick(event) {
       if (item) downloadPath(toBrowserPath(item.image_path), `${item.id}.png`);
       return;
     }
+    const pair = target.closest("[data-export-pair]");
+    if (pair) return await backgroundLockController.exportPairs([pair.dataset.exportPair]);
     const source = target.closest("[data-use-generation-source]");
     if (source) {
       const item = state.generations.find((generation) => generation.id === source.dataset.useGenerationSource);
@@ -1738,6 +1859,27 @@ function selectDisplayedHistory() {
   syncHistorySelectionUi();
 }
 
+async function saveSelectedHistory() {
+  const selection = historySelection.snapshot();
+  if (!selection.active || selection.busy || !selection.count) return;
+  const status = $("historySaveStatus");
+  historySelection.setBusy(true);
+  syncHistorySelectionUi();
+  status.textContent = t("Saving selected images…");
+  try {
+    const result = await window.historyExport.save(selection.selectedIds);
+    if (result.canceled) status.textContent = "";
+    else if (result.profileDestination) status.textContent = t("Choose a folder outside the app profile.");
+    else if (result.error) status.textContent = t("Could not save the selection.");
+    else status.textContent = t("Saved {saved}, failed {failed}.", result);
+  } catch {
+    status.textContent = t("Could not save the selection.");
+  } finally {
+    historySelection.setBusy(false);
+    syncHistorySelectionUi();
+  }
+}
+
 function clearHistorySelection() {
   historySelection.clear();
   syncHistorySelectionUi();
@@ -1748,6 +1890,10 @@ function syncHistorySelectionUi() {
   $("historySelectionToolbar").hidden = !selection.active;
   $("historyEnterSelectionButton").hidden = selection.active;
   $("historySelectionCount").textContent = `${selection.count} selected`;
+  if (!selection.active) $("historySaveStatus").textContent = "";
+  $("historySaveSelectedButton").hidden = !window.historyExport;
+  $("historySaveSelectedButton").disabled = selection.busy || !selection.count;
+  $("historySelectAllButton").disabled = selection.busy || !historyPages.snapshot().visibleCount;
   $("historyDeleteSelectedButton").disabled = selection.busy || selection.count === 0;
   $("historySelectVisibleButton").disabled = selection.busy || historyPages.snapshot().visibleCount === 0;
   $("historyClearSelectionButton").disabled = selection.busy || selection.count === 0;
@@ -1972,47 +2118,11 @@ async function applyGenerationParams(id) {
   state.useFreshModeDefaults = false;
   const response = await getJson(`/api/generations/${encodeURIComponent(id)}`);
   const record = response.generation || {};
-  const source = record.image_operation ? record.internal_preset?.params || {} : record.generation || {};
-  const allowed = [
-    "model",
-    "width",
-    "height",
-    "steps",
-    "scale",
-    "cfg_rescale",
-    "sampler",
-    "seed",
-    "extra_noise_seed",
-    "n_samples",
-    "noise_schedule",
-    "qualityToggle",
-    "ucPreset",
-    "sm",
-    "sm_dyn",
-    "dynamic_thresholding",
-    "qualityPreset",
-    "transparentBackground",
-    "effort", "dataset",
-  ];
-  const params = {};
-  for (const key of allowed) {
-    if (source[key] !== undefined) params[key] = source[key];
-  }
-  if (!Object.keys(params).length) return showToast("This generation has no reusable params.", true);
   syncPresetFromForm();
+  const next = withHistoryParams(state.currentPreset, record);
+  if (!next) return showToast("This generation has no reusable params.", true);
   promptWorkflow.checkpoint(state.currentPreset);
-  const targetEffort = source.effort || (String(source.model).includes("-medium") ? "medium" : "high");
-  if (state.currentPreset.params.model === NOVELAI_V5_FULL_MODEL && String(source.model).startsWith(NOVELAI_V5_FULL_MODEL)) state.currentPreset = switchPresetEffort(state.currentPreset, targetEffort);
-  state.currentPreset.params = {
-    ...state.currentPreset.params,
-    ...params,
-  };
-  if (source.logical_model) state.currentPreset.params.model = source.logical_model;
-  else if (String(source.model).startsWith("nai-diffusion-5-full")) {
-    state.currentPreset.params.model = NOVELAI_V5_FULL_MODEL;
-    state.currentPreset.params.effort = source.effort || (source.model.includes("-medium") ? "medium" : "high");
-  }
-  if (state.currentPreset.params.model !== NOVELAI_V5_FULL_MODEL) { delete state.currentPreset.params.effort; delete state.currentPreset.params.dataset; }
+  state.currentPreset = next;
   renderPresetForm();
   showToast("Generation params applied to current preset.");
   workbenchController.showWorkbench(); workbenchController.selectPane("edit");
@@ -2102,6 +2212,8 @@ function getEditedImportResult() {
 }
 
 function renderPresetForm() {
+  presetCarets.delete(fields.basePrompt);
+  presetCarets.delete(fields.undesiredPrompt);
   transferPreview?.invalidate();
   const focus = workbenchController?.captureFocus();
   state.currentPreset = sanitizePresetSnapshot(state.currentPreset);
@@ -2177,7 +2289,7 @@ function syncPresetFromForm() {
   preset.params.qualityPreset = fields.qualityPreset.value || "standard";
   preset.params.transparentBackground = fields.transparentBackground.checked;
   preset.params.n_samples = 1;
-  if (preset.params.model === NOVELAI_V5_FULL_MODEL) { preset.params.dataset = fields.dataset.value || "anime"; preset.params.effort ||= "high"; }
+  if (isV5Model(preset.params.model)) { preset.params.dataset = fields.dataset.value || "anime"; preset.params.effort ||= "high"; }
   else { delete preset.params.dataset; delete preset.params.effort; }
 
   state.currentPreset = preset;
@@ -2459,60 +2571,12 @@ function addCharacterCard() {
   renderPresetForm();
 }
 
-function renumberCharacters(characters) {
-  return characters.map((character, index) => ({
-    ...character,
-    name: /^Character \d+$/.test(character.name || "") ? `Character ${index + 1}` : character.name,
-  }));
-}
-
-function sanitizeCharacters(characters) {
-  return (Array.isArray(characters) ? characters : []).map((character, index) => ({
-    id: character.id || `character_${index + 1}`,
-    name: character.name || `Character ${index + 1}`,
-    enabled: character.enabled !== false,
-    prompt: String(character.prompt || ""),
-    undesired: String(character.undesired || ""),
-    centers: Array.isArray(character.centers) && character.centers.length
-      ? character.centers.map((center) => ({
-        x: clampUnit(center?.x, 0.5),
-        y: clampUnit(center?.y, 0.5),
-      }))
-      : [{ x: 0.5, y: 0.5 }],
-    position_mode: character.position_mode === "custom" ? "custom" : "auto",
-  }));
-}
-
-function sanitizePresetSnapshot(preset) {
-  const now = new Date().toISOString();
-  return {
-    ...preset,
-    metadata: {
-      ...(preset?.metadata || {}),
-      name: preset?.metadata?.name || "Untitled Preset",
-      updated_at: preset?.metadata?.updated_at || now,
-    },
-    prompt_parts: {
-      base: String(preset?.prompt_parts?.base || ""),
-      undesired: String(preset?.prompt_parts?.undesired || ""),
-      characters: sanitizeCharacters(preset?.prompt_parts?.characters || []),
-    },
-    params: {
-      ...(preset?.params || {}),
-      model: preset?.params?.model || NOVELAI_V45_FULL_MODEL,
-    },
-    sources: {
-      imported_raw_payload: preset?.sources?.imported_raw_payload ?? null,
-      imported_image_metadata: preset?.sources?.imported_image_metadata ?? null,
-    },
-    ...(preset?.model_states && typeof preset.model_states === "object" ? { model_states: structuredClone(preset.model_states) } : {}),
-  };
-}
-
 function applyModelCapabilities(profile) {
   const medium = state.currentPreset.params.effort === "medium";
   const legacy = profile.family !== "v5";
-  $("effortField").hidden = legacy; $("datasetField").hidden = legacy;
+  if (profile.id === NOVELAI_V5_CURATED_MODEL) fields.scale.max = "10";
+  else fields.scale.removeAttribute("max");
+  $("effortField").hidden = profile.id !== NOVELAI_V5_FULL_MODEL; $("datasetField").hidden = legacy;
   $("effortNotice").hidden = !medium;
   fields.undesiredPrompt.closest("label").hidden = medium;
   for (const field of [fields.steps, fields.sampler, fields.cfgRescale, fields.ucPreset]) field.closest("label").hidden = medium;
@@ -2532,6 +2596,7 @@ function applyModelCapabilities(profile) {
   $("characterLimitNotice").textContent = overflow ? `${overflow} additional V5 character slots are preserved but excluded from ${profile.label} generation.` : `${profile.label}: up to ${profile.maxCharacters} Character Prompt slots.`;
   $("modelCapabilityNotice").textContent = legacy
     ? "V4.5 presets and History are preserved. Switch to V5 Full before generating."
+    : profile.id === NOVELAI_V5_CURATED_MODEL ? "V5 Curated · Inpaint requires V4.5 and is unavailable."
     : "V5 Full: generate one PNG at a time. Inpaint keeps the existing cost-saving strategy.";
   generationModeController.setSupportedModes(profile.modes, state.modeByModel[profile.id]);
   $("datasetField").hidden = legacy || generationModeController.getMode() === "inpaint";
@@ -2577,6 +2642,7 @@ function renderHistoryItem(item) {
         <div class="actions compact-actions">
           <button data-generation-id="${escapeHtml(item.id)}">View</button>
           <button data-download-generation="${escapeHtml(item.id)}">Save</button>
+          ${item.mode === "inpaint" ? `<button data-export-pair="${escapeHtml(item.id)}">Export pair</button>` : ""}
           <button data-delete-generation="${escapeHtml(item.id)}">Delete</button>
         </div>
         <details class="history-reuse-details">
@@ -2785,12 +2851,6 @@ function optionalNumber(value) {
   if (value === "" || value === null || value === undefined) return undefined;
   const number = Number(value);
   return Number.isFinite(number) ? number : undefined;
-}
-
-function clampUnit(value, fallback) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return fallback;
-  return Math.max(0, Math.min(1, number));
 }
 
 function renderSelect(select, items) {
@@ -3098,6 +3158,12 @@ async function handleDialogCharacterPresetClick(event) {
       await applyCharacterPreset({ dialog: true });
       return;
     }
+    const add = target.closest("[data-dialog-character-add]");
+    if (add) {
+      selectDialogCharacterPreset(add.dataset.dialogCharacterAdd);
+      await addCharacterPresetToTarget();
+      return;
+    }
     const remove = target.closest("[data-dialog-character-delete]");
     if (remove) {
       selectDialogCharacterPreset(remove.dataset.dialogCharacterDelete);
@@ -3127,7 +3193,8 @@ function renderDialogCharacterPresetCard(item, selectedId) {
         <span class="character-preset-category">${categoryLabel}</span>
         <small>Updated ${escapeHtml(item.updated_at || "unknown")}</small>
         <div class="actions">
-          <button type="button" data-dialog-character-load="${escapeHtml(item.id)}">Load</button>
+          <button type="button" data-dialog-character-load="${escapeHtml(item.id)}" title="Replace this slot with the preset">Load</button>
+          <button type="button" data-dialog-character-add="${escapeHtml(item.id)}" title="Keep this slot and append the preset prompt">Add</button>
           <button type="button" data-dialog-character-delete="${escapeHtml(item.id)}">Delete</button>
         </div>
       </div>

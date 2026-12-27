@@ -17,11 +17,10 @@ import {switchPresetEffort} from '../state/effort-state.js';
 import {keepToolReceipt,readToolResponse} from './receipt.js';
 import {composeComposition} from './composition-assets.js';
 
-export function createImageToolService({rootDir,generationStore,wildcardStore,getToken,fetchImpl=fetch}) {
+export function createImageToolService({rootDir,generationStore,wildcardStore,getToken,fetchImpl=fetch,withStore=operation=>operation()}) {
   const prepared=new Map();let busy=false;
   function storedPath(value){const base=path.resolve(rootDir,'data','generations'),full=path.resolve(rootDir,String(value));if(!full.startsWith(base+path.sep))throw new Error('Invalid stored image path.');return full;}
-  async function prepare(body) {
-    if(busy)throw storeError(409,'image_tool_busy','An image operation is already running.');
+  async function prepare(body,actor='user') {
     let source,origin=null;
     if(body.source_id){const record=await generationStore.getGeneration(body.source_id);source=await readFile(storedPath(record.output.image_filename));origin=record.internal_preset;}
     else {source=base64Png(body.source_png);const parsed=parseNovelAiPngMetadata(source);if(parsed.detected?.has_json_candidate&&parsed.detected?.has_params&&parsed.parsed?.params?.model){origin=applyImportToPreset(null,parsed,{applyBasePrompt:true,applyUndesired:true,applyCharacters:true,applyParams:true}).preset;}}
@@ -38,27 +37,45 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
     plan.sourceOrigin=sourceOrigin;
     // Bounded memory and expiration; abandoned estimates can never execute later.
     for(const [id,item] of prepared)if(item.expires<Date.now())prepared.delete(id);
-    if(prepared.size>=3)prepared.delete(prepared.keys().next().value);
-    const id=randomUUID();prepared.set(id,{plan,expires:Date.now()+5*60_000});
+    const owned=[...prepared.keys()].filter(id=>prepared.get(id).actor===actor);
+    if(owned.length>=3)prepared.delete(owned[0]);
+    const id=randomUUID();prepared.set(id,{actor,plan,expires:Date.now()+5*60_000});
     return {ok:true,prepared_id:id,plan:publicToolPlan(plan)};
   }
-  async function account(token){try{const r=await fetchImpl('https://image.novelai.net/user/data',{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(12_000)});if(!r.ok)return null;const sub=(await r.json()).subscription,b=sub?.trainingStepsLeft;return {anlas:typeof b==='number'?b:Number(b?.fixedTrainingStepsLeft??0)+Number(b?.purchasedTrainingSteps??0),opus:hasOpusAllowance(sub)};}catch{return null;}}
-  async function run(id){
-    if(busy)throw storeError(409,'image_tool_busy','An image operation is already running.');
-    const item=prepared.get(id);prepared.delete(id);
-    if(!item||item.expires<Date.now())throw storeError(410,'tool_plan_expired','Review the image operation again before executing.');
-    busy=true;const plan=item.plan;
+  async function account(token,signal){try{const r=await fetchImpl('https://image.novelai.net/user/data',{headers:{Authorization:`Bearer ${token}`},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12_000)]):AbortSignal.timeout(12_000)});if(!r.ok)return null;const sub=(await r.json()).subscription,b=sub?.trainingStepsLeft;return {anlas:typeof b==='number'?b:Number(b?.fixedTrainingStepsLeft??0)+Number(b?.purchasedTrainingSteps??0),opus:hasOpusAllowance(sub)};}catch{return null;}}
+  // Claim a reviewed plan at admission, before its expiry. Waiting in the
+  // shared app queue must never invalidate it or evict another actor's plan.
+  function reserve(id,actor='user'){
+    const item=prepared.get(id);
+    if(!item||item.actor!==actor||item.expires<Date.now())throw storeError(410,'tool_plan_expired','Review the image operation again before executing.');
+    prepared.delete(id);
+    let used=false;
+    const run=signal=>{
+      if(used)throw storeError(410,'tool_plan_expired','This image operation was already submitted.');
+      used=true;
+      return execute(item.plan,signal);
+    };
+    run.local = ['canvas','pixel-snap'].includes(item.plan.tool);
+    return run;
+  }
+  async function run(id){return reserve(id)();}
+  async function execute(plan,signal){
+    signal?.throwIfAborted();
+    const local=['canvas','pixel-snap'].includes(plan.tool);
+    if(!local && busy)throw storeError(409,'image_tool_busy','An image operation is already running.');
+    if(!local)busy=true;
     try {
       let variants,responseInfo={},actual=null;
-      if(['canvas','pixel-snap'].includes(plan.tool)){actual=0;variants=[{bytes:plan.edited,label:plan.tool==='canvas'?'Canvas':'Pixel Snap'}];}
+      if(local){actual=0;variants=[{bytes:plan.edited,label:plan.tool==='canvas'?'Canvas':'Pixel Snap'}];}
       else {
-        const token=getToken(),before=await account(token),started=Date.now();
+        const token=getToken(),before=await account(token,signal),started=Date.now();
+        signal?.throwIfAborted();
         const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),180_000);
         let response,bytes;
-        try{response=await fetchImpl(plan.endpoint,{method:'POST',headers:{Authorization:`Bearer ${token}`,Origin:'https://novelai.net',Referer:'https://novelai.net/','x-correlation-id':randomUUID().slice(0,6),'x-initiated-at':new Date().toISOString()},body:createNovelAiMultipartBody(plan.payload,plan.assets),signal:controller.signal});bytes=await readToolResponse(response);}
+        try{response=await fetchImpl(plan.endpoint,{method:'POST',headers:{Authorization:`Bearer ${token}`,Origin:'https://novelai.net',Referer:'https://novelai.net/','x-correlation-id':randomUUID().slice(0,6),'x-initiated-at':new Date().toISOString()},body:createNovelAiMultipartBody(plan.payload,plan.assets),redirect:"error",signal:signal?AbortSignal.any([controller.signal,signal]):controller.signal});bytes=await readToolResponse(response);}
         catch{throw storeError(502,'tool_result_unknown','The image operation response was interrupted. It may have been charged. No automatic retry was made.');}
         finally{clearTimeout(timeout);}
-        const after=await account(token);actual=before&&after?before.anlas-after.anlas:null;
+        const after=await account(token,signal);actual=before&&after?before.anlas-after.anlas:null;
         responseInfo={elapsed_ms:Date.now()-started,http_status:response.status,response_container:plan.endpoint.endsWith('generate-image-stream')?'msgpack':'zip'};
         plan.receiptFiles=await keepToolReceipt(rootDir,plan,bytes,responseInfo,actual);
         if(!response.ok)throw storeError(response.status,'image_tool_failed','NovelAI image operation failed.',bytes.toString('utf8').slice(0,1500));
@@ -75,12 +92,11 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
         if(plan.tool==='upscale'&&(variants.length!==1||(await inspectToolPng(variants[0].bytes)).width!==plan.output_size.width||(await inspectToolPng(variants[0].bytes)).height!==plan.output_size.height))throw storeError(502,'unexpected_upscale_result','Upscale output size did not match the official factor.');
         if(plan.tool==='bg-removal')variants.forEach((v,i)=>v.label=['Masked','Generated','Blend'][i]??`Result ${i+1}`);
       }
-      const saved=await saveImageOperation(rootDir,{plan,variants,costActual:actual,responseInfo});
+      const saved=await withStore(()=>saveImageOperation(rootDir,{plan,variants,costActual:actual,responseInfo}));
       return {ok:true,generation:{id:saved.id,image_path:saved.image_path},operation:saved.sidecar.image_operation,variants:saved.sidecar.image_operation.variants};
-    } finally {busy=false;}
+    } finally {if(!local)busy=false;}
   }
   async function selectVariant(id,index){
-    if(busy)throw storeError(409,'image_tool_busy','An image operation is already running.');
     const record=await generationStore.getGeneration(id),op=record.image_operation;
     if(!op||!Number.isInteger(index)||!op.variants[index])throw storeError(400,'invalid_tool_variant','Choose an available result.');
     const source=await readFile(storedPath(record.source_assets.source_image_filename));
@@ -93,7 +109,7 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
       plan.assets.mask=await readFile(storedPath(record.source_assets.generation_mask_image_filename));
       plan.logicalMask=await readFile(storedPath(record.source_assets.mask_image_filename));
     }
-    const saved=await saveImageOperation(rootDir,{plan,variants,selected:index,costActual:0,responseInfo:{variant_selection_of:id,original_api_model:op.api_model,response_container:'existing'}});
+    const saved=await withStore(()=>saveImageOperation(rootDir,{plan,variants,selected:index,costActual:0,responseInfo:{variant_selection_of:id,original_api_model:op.api_model,response_container:'existing'}}));
     return {ok:true,generation:{id:saved.id,image_path:saved.image_path},operation:saved.sidecar.image_operation,variants:saved.sidecar.image_operation.variants};
   }
   async function restoreComposition(id){
@@ -101,5 +117,5 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
     if(op?.tool!=='composition'||!op.composition_preset)throw storeError(400,'not_composition','This History item has no editable composition session.');
     return {ok:true,session:{schema:'chaessi.composition-draft.v1',source_png:(await readFile(storedPath(record.source_assets.source_image_filename))).toString('base64'),manual_mask_png:(await readFile(storedPath(record.source_assets.manual_mask_image_filename))).toString('base64'),recipe:op.settings.composition,preset:op.composition_preset,settings:op.settings,parent_id:id}};
   }
-  return {prepare,run,selectVariant,restoreComposition,isBusy:()=>busy,async pricingEligibility(){try{const state=await account(getToken());return state?.opus??null;}catch{return null;}}};
+  return {prepare,run,reserve,selectVariant,restoreComposition,isBusy:()=>busy,async pricingEligibility(){try{const state=await account(getToken());return state?.opus??null;}catch{return null;}}};
 }

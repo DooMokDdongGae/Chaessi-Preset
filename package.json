@@ -1,7 +1,7 @@
 {
   "name": "chaessi-preset",
   "productName": "Chaessi Preset",
-  "version": "3.9.1",
+  "version": "4.0.4",
   "description": "Generate with NovelAI. Organize and finish with CHAESSI PRESET.",
   "author": "Chaessi Preset",
   "license": "MIT",
@@ -11,10 +11,10 @@
   "scripts": {
     "start": "node server.mjs",
     "mcp:start": "node mcp/server.mjs",
-    "test:mcp": "node --test tests/mcp.test.mjs",
+    "test:mcp": "node --test tests/mcp402.test.mjs",
     "electron:dev": "electron .",
-    "electron:pack": "electron-builder --dir",
-    "electron:dist": "electron-builder --win portable",
+    "electron:pack": "electron-builder --dir --config.electronDist=node_modules/electron/dist",
+    "electron:dist": "electron-builder --win portable --config.electronDist=node_modules/electron/dist",
     "test:wildcard": "node --test tests/wildcard.test.mjs tests/wildcard-endpoint.test.mjs",
     "test:regression": "node scripts/run-regressions.mjs",
     "test:character-preset-ui": "node scripts/verify-character-preset-categories.mjs",
@@ -23,9 +23,11 @@
     "test:workbench": "node scripts/verify-workbench.mjs",
     "test:multilingual": "node --test tests/multilingual-workbench.test.mjs",
     "test:multilingual-ui": "node scripts/verify-multilingual-workbench.mjs",
-    "test:v360": "node --test tests/v360.test.mjs tests/wildcard.test.mjs tests/wildcard-endpoint.test.mjs tests/multilingual-workbench.test.mjs tests/character-preset-preferences.test.mjs tests/mcp.test.mjs",
+    "test:v360": "node --test tests/v360.test.mjs tests/wildcard.test.mjs tests/wildcard-endpoint.test.mjs tests/multilingual-workbench.test.mjs tests/character-preset-preferences.test.mjs",
     "test:v360-workflow": "node scripts/verify-v360-workflow.mjs",
     "test:image-tools": "node --test tests/image-tools.test.mjs",
+    "test:background-lock": "node --test tests/background-lock.test.mjs",
+    "test:background-lock-ui": "node scripts/verify-background-lock-ui.mjs",
     "test:image-tools-ui": "node scripts/verify-image-tools-ui.mjs",
     "prestart": "node scripts/sync-version.mjs",
     "preelectron:pack": "node scripts/sync-version.mjs",
@@ -59,7 +61,9 @@
       "THIRD_PARTY_NOTICES.md",
       "electron/**/*",
       "src/**/*",
-      "mcp/**/*",
+      "mcp/*.mjs",
+      "mcp/package.json",
+      "mcp/tools.json",
       "assets/**/*",
       "manuals/*.pdf",
       "!**/.env",
@@ -91,7 +95,7 @@
     "portable": {
       "unpackDirName": true
     },
-    "buildVersion": "3.9.1.1",
+    "buildVersion": "4.0.4.1",
     "afterPack": "scripts/package-dependencies.cjs"
   },
   "dependencies": {

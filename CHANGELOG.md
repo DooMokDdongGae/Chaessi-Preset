@@ -1,3 +1,29 @@
+# Chaessi Preset v4.0.4 PUBLIC · Chaessi Preset MCP v1.1.0 PUBLIC
+
+## [한국어](docs/RELEASE-v4.0.4.ko.md)
+
+- **모델 선택** — V5 Full은 High·Medium, V5 Curated는 High로 텍스트 생성과 이미지 기반 생성(I2I)을 지원합니다. Curated 결과를 부분 수정하려면 원본으로 지정하고 직접 Full로 바꾼 뒤 Inpaint 마스크를 칠하세요. 자동 전환은 없습니다. V4.5 자료는 읽고 편집·저장할 수 있지만 새 생성에는 V5가 필요합니다.
+- **캐릭터 편집** — 불러오면 저장한 이름과 긍정·부정 프롬프트가 함께 바뀝니다. 추가하면 이름을 유지하고 각 칸의 마지막 유효한 커서 위치에 삽입합니다. 선택 범위가 있거나 위치가 없으면 다음 줄에 붙입니다. 연속 추가와 실행 취소 중에도 좌표·활성 상태와 모델·해상도·시드는 그대로입니다.
+- **이미지와 기록** — PNG 메타데이터에서 적용할 항목을 선택합니다. 외부 이미지·JSON 입력이 성공하면 입력 창이 닫힙니다. 히스토리에서 한 장, 선택한 여러 장 또는 전체를 원본과 메타데이터 그대로 저장합니다. 이름이 겹치면 번호가 붙습니다.
+- **실행 설정** — 앱 정보 → 실행 설정에서 창을 닫아도 트레이에 상주할지, Windows 로그인 시 백그라운드에서 시작할지 따로 선택합니다. 기본은 둘 다 꺼짐입니다. 다시 실행하면 기존 창을 엽니다. 트레이에서 **완전 종료**할 수 있습니다.
+- **Chaessi Preset MCP v1.1.0** — 78개 도구로 검색부터 편집·생성·결과 확인까지 지원합니다. 작업자마다 편집 공간이 분리되며 저장 자료와 생성 대기열을 공유합니다. 진행 중인 한 장이 끝나면 사용자 요청을 먼저 처리하고 AI끼리 한 장씩 돌아갑니다. 앱과 MCP 버전은 따로 관리합니다.
+
+## [English](docs/RELEASE-v4.0.4.en.md)
+
+- **Models** — V5 Full offers High and Medium, and V5 Curated offers High for Text to Image and Image to Image (I2I). To inpaint a Curated result, set it as the source, select Full yourself and paint the Inpaint mask. The model never switches automatically. You can read, edit and save V4.5 records. Choose V5 for new images.
+- **Character editing** — Load restores the saved name and both positive and negative prompts. Append keeps the name and inserts text at each field’s last valid caret, starting a new line if there is a selection or no valid caret. Repeated appends and Undo preserve positions, enabled states, model, size and seed.
+- **Images and History** — Choose which PNG metadata fields to apply. The input dialog closes after a successful external image or JSON import. Save one, selected or all History images with original bytes and metadata. A number resolves filename collisions.
+- **Startup** — Under App info → Startup and background, choose whether to keep running in the tray on close and whether to start in the background at Windows sign-in. Both default to off. Launch again to reopen the existing window. Choose **Quit** in the tray to exit fully.
+- **Chaessi Preset MCP v1.1.0** — Use 78 tools for search, editing, generation and review. Each actor gets a separate editor. Saved assets and the queue are shared. Once the current image finishes, user requests go first, then AI actors take turns one image at a time. App and MCP versions are independent.
+
+## [日本語](docs/RELEASE-v4.0.4.ja.md)
+
+- **モデル選択** — テキスト生成と画像からの生成（I2I）では V5 Full は High・Medium、V5 Curated は High に対応します。Curated の結果を部分修正するには原画像に指定し、自分で Full に切り替えて Inpaint のマスクを塗ります。自動では切り替わりません。V4.5 の資料は読み込み・編集・保存が可能です。新規生成には V5 を選んでください。
+- **キャラクター編集** — 読み込みでは保存した名前と肯定・否定プロンプトを一緒に反映します。追加では名前を残し、各欄の直近の有効なカーソル位置に挿入します。範囲選択中や位置が無効な場合は改行して追加します。連続追加や取り消しでも座標・有効状態・モデル・解像度・シードを保ちます。
+- **画像と履歴** — PNG メタデータから適用する項目を選べます。外部画像・JSON の入力に成功すると入力画面が閉じます。履歴の画像は単体・選択分・全件を原画のままメタデータごと保存できます。同名の場合は番号が付きます。
+- **起動設定** — アプリ情報 → 起動とバックグラウンドで、ウィンドウを閉じた後のトレイ常駐と Windows サインイン時のバックグラウンド起動を個別に設定できます。初期値は両方オフです。再起動操作で既存の画面を開き、トレイの **完全に終了** で終了できます。
+- **Chaessi Preset MCP v1.1.0** — 検索・編集・生成・確認に使える 78 のツールを提供します。作業者ごとに編集領域が独立し、保存資料とキューを共有します。処理中の1枚が終わるとユーザーの依頼を優先し、その後は各 AI が1枚ずつ交代します。アプリと MCP のバージョンは独立しています。
+
 # v3.9.1 — 2026-11-28
 
 - PNG metadata preservation and verified Inspect compatibility for supported saved samples.

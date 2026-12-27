@@ -1,4 +1,4 @@
-import { getModelProfile, NOVELAI_V45_FULL_MODEL } from "./model-profiles.js";
+import { NOVELAI_V5_CURATED_MODEL, getModelProfile, NOVELAI_V45_FULL_MODEL } from "./model-profiles.js";
 import { switchPresetEffort } from "./effort-state.js";
 
 export function switchPresetModel(preset, targetModel) {
@@ -14,6 +14,7 @@ export function switchPresetModel(preset, targetModel) {
     model_states: states,
   };
   if (targetModel === "nai-diffusion-5-full") next = switchPresetEffort(next, "high");
+  else if (targetModel === NOVELAI_V5_CURATED_MODEL) next.params.effort = "high";
   else { delete next.params.effort; delete next.params.dataset; }
   next.model_states[targetModel] = snapshotActiveState(next, targetModel);
   return next;

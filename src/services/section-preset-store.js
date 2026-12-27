@@ -17,6 +17,7 @@ const SECTION_CONFIG = {
     schema: "chaessi-base-prompt-preset/v1",
     normalize: (input) => ({
       prompt: stringField(input.prompt ?? input.base_prompt, "Base prompt"),
+      ...(input.undesired === undefined ? {} : { undesired: stringField(input.undesired, "Undesired prompt") }),
     }),
     summary: (preset) => ({
       prompt_length: preset.prompt.length,

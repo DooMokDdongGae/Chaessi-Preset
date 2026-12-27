@@ -1,7 +1,7 @@
 const base = '/api/reference-library';
 const header = { 'X-Chaessi-Reference-Library': '1' };
 
-async function request(route, method = 'GET', data, binary = false) {
+async function localRequest(route, method = 'GET', data, binary = false) {
   const options = { method, headers: { ...header } };
   if (data !== undefined) {
     const isBlob = data instanceof Blob;
@@ -29,11 +29,11 @@ function toBase64(bytes) {
   return chunks.join('');
 }
 
-export const listReferences = async () => (await request('')).items;
-export const renameReference = async (item, name) => (await request(`/entries/${item.id}/rename`, 'POST', { version: item.version, name })).item;
-export const deleteReferences = async items => request('/delete', 'POST', { items: items.map(({ id, version }) => ({ id, version })) });
+export const listReferences = async () => (await localRequest('')).items;
+export const renameReference = async (item, name) => (await localRequest(`/entries/${item.id}/rename`, 'POST', { version: item.version, name })).item;
+export const deleteReferences = async items => localRequest('/delete', 'POST', { items: items.map(({ id, version }) => ({ id, version })) });
 
-export async function saveReference({ item, name, scope, snapshot }) {
+export async function saveReference({ item, name, scope, snapshot }, request = localRequest) {
   const { upload } = await request('/uploads', 'POST');
   let slot = 0;
   async function uploadPart(blob) {
@@ -73,7 +73,7 @@ export async function saveReference({ item, name, scope, snapshot }) {
   }
 }
 
-export async function readReference(item) {
+export async function readReference(item, request = localRequest) {
   const { item: saved } = await request(`/entries/${item.id}`);
   if (saved.version !== item.version) throw new Error('The saved reference changed. Refresh the list before continuing.');
   const readPart = slot => request(`/entries/${item.id}/assets/${slot}?version=${saved.version}`, 'GET', undefined, true);

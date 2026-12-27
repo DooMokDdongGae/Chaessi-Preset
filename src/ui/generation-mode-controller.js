@@ -1,3 +1,4 @@
+import { isV5Model } from "../state/model-profiles.js";
 import {
   getBrushCursorMetrics,
   interpolateStrokePoints,
@@ -19,10 +20,13 @@ const MODES = Object.freeze({
 
 const MAX_SOURCE_PIXELS = 4_194_304;
 
-export function createGenerationModeController({ showToast, getLatestImagePath, getModel, onModeChange }) {
+const SOURCE_LOCKED_MESSAGE = "The background is locked. Unlock it in Fixed background before changing the source image.";
+
+export function createGenerationModeController({ showToast, getLatestImagePath, getModel, onModeChange, onMaskChange, onSourceChange }) {
   const state = {
     mode: MODES.TEXT_TO_IMAGE,
     source: null,
+    sourceLocked: false,
     maskTool: "brush",
     maskVisible: true,
     maskPainted: false,
@@ -43,6 +47,11 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
   let view = { zoom: 1, x: 0, y: 0 };
   let gesture = null;
   let panMode = false;
+  let bypassSourceLock = false;
+
+  function sourceChangeBlocked() {
+    return state.sourceLocked && !bypassSourceLock;
+  }
 
   function bind() {
     Object.assign(elements, {
@@ -171,8 +180,14 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
       elements.strength.value = String(state.i2iStrength);
       elements.noise.value = String(state.i2iNoise);
     } else if (state.mode === MODES.INPAINT) {
+      if (state.sourceLocked) state.inpaintStrength = 1;
       elements.strength.value = String(state.inpaintStrength);
     }
+    elements.strength.disabled = state.sourceLocked && state.mode === MODES.INPAINT;
+    for (const id of ["chooseGenerationSourceButton", "useLatestAsSourceButton", "removeGenerationSourceButton"]) {
+      byId(id).disabled = state.sourceLocked;
+    }
+    elements.sourceFrame.classList.toggle("is-source-locked", state.sourceLocked);
     updateStrength();
     updateNoise();
   }
@@ -182,14 +197,17 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     try {
       item = await inspectImageFile(file, { createPreview: false });
       await loadSourceItem(item, null, fallbackName);
+      return true;
     } catch (error) {
       showToast(error.message, true);
+      return false;
     } finally {
       releaseImageIntakeItems(item ? [item] : []);
     }
   }
 
   async function loadSourceItem(item, mode = null, fallbackName = "") {
+    if (sourceChangeBlocked()) throw new Error(SOURCE_LOCKED_MESSAGE);
     if (item.width * item.height > MAX_SOURCE_PIXELS) {
       throw new Error("Source image is too large. Use an image with 4,194,304 pixels or fewer.");
     }
@@ -212,6 +230,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
       elements.sourceInfo.textContent = state.source.fileName + " · original " + canvas.width + "x" + canvas.height + " · transmitted " + canvas.width + "x" + canvas.height;
       if (mode) setMode(mode);
       else renderMode();
+      onSourceChange?.(getSourceInfo());
       showToast("Source image ready.");
     } finally {
       bitmap.close();
@@ -219,16 +238,70 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
   }
   async function loadSourceFromUrl(url, fileName = "generation.png") {
     try {
+      if (sourceChangeBlocked()) throw new Error(SOURCE_LOCKED_MESSAGE);
       const response = await fetch(url);
       if (!response.ok) throw new Error("Could not load the selected generation image.");
       const blob = await response.blob();
-      await loadSourceFile(new File([blob], fileName, { type: blob.type || "image/png" }), fileName);
+      return await loadSourceFile(new File([blob], fileName, { type: blob.type || "image/png" }), fileName);
     } catch (error) {
       showToast(error.message, true);
+      return false;
     }
   }
 
+  // Only the Fixed background panel may replace a locked source.
+  async function loadLockedSource(url, fileName) {
+    bypassSourceLock = true;
+    try {
+      return await loadSourceFromUrl(url, fileName);
+    } finally {
+      bypassSourceLock = false;
+    }
+  }
+
+  function getSourceInfo() {
+    if (!state.source) return null;
+    return { fileName: state.source.fileName, width: elements.sourceCanvas.width, height: elements.sourceCanvas.height };
+  }
+
+  function setSourceLock(locked) {
+    state.sourceLocked = Boolean(locked) && Boolean(state.source);
+    renderMode();
+    return state.sourceLocked;
+  }
+
+  function getMaskCoverage() {
+    const canvas = elements.maskCanvas;
+    if (!state.source || !canvas.width || !canvas.height) return 0;
+    const pixels = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+    let painted = 0;
+    for (let index = 3; index < pixels.length; index += 4) if (pixels[index] > 0) painted += 1;
+    return painted / (canvas.width * canvas.height);
+  }
+
+  async function loadMaskFromUrl(url) {
+    const canvas = elements.maskCanvas;
+    if (!state.source || !canvas.width) throw new Error("Choose a source image first.");
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (image.naturalWidth !== canvas.width || image.naturalHeight !== canvas.height) {
+      throw new Error("The saved spot does not match this image size.");
+    }
+    pushUndoSnapshot();
+    const context = canvas.getContext("2d");
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0);
+    renderMaskOverlay();
+    updateMaskPaintedState();
+    onMaskChange?.();
+  }
+
   function clearSource() {
+    if (sourceChangeBlocked()) {
+      showToast(SOURCE_LOCKED_MESSAGE, true);
+      return;
+    }
     resetMaskView();
     state.source = null;
     state.maskPainted = false;
@@ -243,7 +316,10 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     hideBrushCursor();
     elements.emptyState.hidden = false;
     elements.sourceInfo.textContent = "No source image selected.";
+    state.sourceLocked = false;
     renderMode();
+    onSourceChange?.(null);
+    onMaskChange?.();
   }
 
   function resetMaskCanvas(width, height) {
@@ -257,6 +333,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     state.maskPainted = false;
     state.undoStack = [];
     state.redoStack = [];
+    onMaskChange?.();
   }
 
   function renderMaskView() {
@@ -335,7 +412,10 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     gesture = null;
     elements.sourceFrame.classList.remove("is-panning");
     if (elements.sourceFrame.hasPointerCapture(id)) elements.sourceFrame.releasePointerCapture(id);
-    if (!pan) updateMaskPaintedState();
+    if (!pan) {
+      updateMaskPaintedState();
+      onMaskChange?.();
+    }
     if (event?.type === "pointerup") updatePointerCursor(event);
     else hideBrushCursor();
   }
@@ -398,23 +478,8 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
   }
 
   function drawMaskStroke(from, to) {
-    const context = elements.maskCanvas.getContext("2d");
-    const isEraser = state.maskTool === "eraser";
-    const brushSize = Number(elements.brushSize.value);
-    const radius = brushSize / 2;
-    const points = interpolateStrokePoints(from, to, Math.max(1, radius / 4));
-    context.save();
-    context.globalCompositeOperation = isEraser ? "destination-out" : "source-over";
-    for (const point of points) drawMaskStamp(context, point, radius);
-    context.restore();
+    paintMaskSegment(elements.maskCanvas, from, to, Number(elements.brushSize.value), state.maskTool);
     renderMaskOverlay();
-  }
-
-  function drawMaskStamp(context, point, radius) {
-    context.fillStyle = "rgba(255, 255, 255, 1)";
-    context.beginPath();
-    context.arc(point.x, point.y, radius, 0, Math.PI * 2);
-    context.fill();
   }
 
   function pointerToCanvas(event, canvas) {
@@ -449,6 +514,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     context.putImageData(state.undoStack.pop(), 0, 0);
     renderMaskOverlay();
     updateMaskPaintedState();
+    onMaskChange?.();
   }
 
   function redoMask() {
@@ -458,6 +524,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     context.putImageData(state.redoStack.pop(), 0, 0);
     renderMaskOverlay();
     updateMaskPaintedState();
+    onMaskChange?.();
   }
 
   function clearMask({ record = false } = {}) {
@@ -466,6 +533,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     elements.maskCanvas.getContext("2d").clearRect(0, 0, elements.maskCanvas.width, elements.maskCanvas.height);
     state.maskPainted = false;
     renderMaskOverlay();
+    onMaskChange?.();
   }
 
   function updateMaskPaintedState() {
@@ -581,33 +649,8 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
 
   function getGenerateRequest() {
     if (!state.supportedModes.has(state.mode)) throw new Error("The selected model does not support this generation mode.");
-    if (state.mode === MODES.TEXT_TO_IMAGE) return { mode: state.mode };
-    if (!state.source) throw new Error("Choose a source image before generating.");
-    const request = {
-      mode: state.mode,
-      mode_state: {
-        width: elements.sourceCanvas.width,
-        height: elements.sourceCanvas.height,
-        source_image_base64: exportSourcePngBase64(),
-        strength: state.mode === MODES.INPAINT ? state.inpaintStrength : state.i2iStrength,
-        noise: state.mode === MODES.IMAGE_TO_IMAGE ? state.i2iNoise : 0,
-        source_info: {
-          file_name: state.source.fileName,
-          original_width: state.source.originalWidth,
-          original_height: state.source.originalHeight,
-        },
-      },
-    };
-    if (state.mode === MODES.INPAINT) {
-      updateMaskPaintedState();
-      if (!state.maskPainted) throw new Error("Paint at least one mask area before generating.");
-      request.mode_state.mask_image_base64 = exportSelectionMaskPngBase64();
-      request.mode_state.add_original_image = false;
-      request.mode_state.generation_padding = state.generationPadding;
-      request.mode_state.i2i_strength = state.i2iStrength;
-      request.mode_state.i2i_noise = state.i2iNoise;
-    }
-    return request;
+    if (state.source && state.mode === MODES.INPAINT) updateMaskPaintedState();
+    return generationModeRequest(state, exportSourcePngBase64, exportSelectionMaskPngBase64);
   }
 
   function getSelectionMaskImageData() {
@@ -619,7 +662,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
   }
 
   function exportSourcePngBase64() {
-    if (getModel?.() === "nai-diffusion-5-full") {
+    if (isV5Model(getModel?.())) {
       return elements.sourceCanvas.toDataURL("image/png").split(",")[1];
     }
     const output = document.createElement("canvas");
@@ -632,21 +675,20 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     return output.toDataURL("image/png").split(",")[1];
   }
 
-  function exportMaskPngBase64(maskImageData) {
-    const output = document.createElement("canvas");
-    output.width = elements.maskCanvas.width;
-    output.height = elements.maskCanvas.height;
-    const context = output.getContext("2d", { alpha: false });
-    const imageData = new ImageData(maskAlphaToRgbPixels(maskImageData.data), output.width, output.height);
-    context.putImageData(imageData, 0, 0);
-    return output.toDataURL("image/png").split(",")[1];
-  }
-
   return {
     bind,
     getGenerateRequest,
     loadSourceItem,
     loadSourceFromUrl,
+    loadLockedSource,
+    loadMaskFromUrl,
+    setSourceLock,
+    isSourceLocked: () => state.sourceLocked,
+    getSourceInfo,
+    getMaskCoverage,
+    hasPaintedMask: () => { updateMaskPaintedState(); return state.maskPainted; },
+    getSourcePngBase64: () => elements.sourceCanvas.toDataURL("image/png").split(",")[1],
+    getMaskPngBase64: () => elements.maskCanvas.toDataURL("image/png").split(",")[1],
     setMode,
     getMode: () => state.mode,
     getCompositionSource() {
@@ -663,10 +705,10 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
   };
 }
 
-function defaultModeSettings(model) {
+export function defaultModeSettings(model) {
   return {
     i2iStrength: 0.7,
-    i2iNoise: model === "nai-diffusion-5-full" ? 0 : 0.05,
+    i2iNoise: isV5Model(model) ? 0 : 0.05,
     inpaintStrength: 1,
     generationPadding: 16,
   };
@@ -676,4 +718,61 @@ function byId(id) {
   const element = document.getElementById(id);
   if (!element) throw new Error(`Missing generation mode UI element: ${id}`);
   return element;
+}
+
+export function paintMaskSegment(canvas, from, to, brushSize, tool) {
+  const context = canvas.getContext("2d");
+  const isEraser = tool === "eraser";
+  const radius = brushSize / 2;
+  const points = interpolateStrokePoints(from, to, Math.max(1, radius / 4));
+  context.save();
+  context.globalCompositeOperation = isEraser ? "destination-out" : "source-over";
+  for (const point of points) drawMaskStamp(context, point, radius);
+  context.restore();
+}
+
+function drawMaskStamp(context, point, radius) {
+  context.fillStyle = "rgba(255, 255, 255, 1)";
+  context.beginPath();
+  context.arc(point.x, point.y, radius, 0, Math.PI * 2);
+  context.fill();
+}
+
+export function generationModeRequest(state, exportSourcePngBase64, exportSelectionMaskPngBase64) {
+  if (state.mode === MODES.TEXT_TO_IMAGE) return { mode: state.mode };
+  if (!state.source) throw new Error("Choose a source image before generating.");
+  const request = {
+    mode: state.mode,
+    mode_state: {
+      width: state.source.originalWidth,
+      height: state.source.originalHeight,
+      source_image_base64: exportSourcePngBase64(),
+      strength: state.mode === MODES.INPAINT ? (state.sourceLocked ? 1 : state.inpaintStrength) : state.i2iStrength,
+      noise: state.mode === MODES.IMAGE_TO_IMAGE ? state.i2iNoise : 0,
+      source_info: {
+        file_name: state.source.fileName,
+        original_width: state.source.originalWidth,
+        original_height: state.source.originalHeight,
+      },
+    },
+  };
+  if (state.mode === MODES.INPAINT) {
+    if (!state.maskPainted) throw new Error("Paint at least one mask area before generating.");
+    request.mode_state.mask_image_base64 = exportSelectionMaskPngBase64();
+    request.mode_state.add_original_image = false;
+    request.mode_state.generation_padding = state.generationPadding;
+    request.mode_state.i2i_strength = state.i2iStrength;
+    request.mode_state.i2i_noise = state.i2iNoise;
+  }
+  return request;
+}
+
+export function exportMaskPngBase64(maskImageData) {
+  const output = document.createElement("canvas");
+  output.width = maskImageData.width;
+  output.height = maskImageData.height;
+  const context = output.getContext("2d", { alpha: false });
+  const imageData = new ImageData(maskAlphaToRgbPixels(maskImageData.data), output.width, output.height);
+  context.putImageData(imageData, 0, 0);
+  return output.toDataURL("image/png").split(",")[1];
 }

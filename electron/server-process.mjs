@@ -1,3 +1,5 @@
+import { readFileSync, unlinkSync } from "node:fs";
+import { dispatchRender, closeRenderer } from "./render.mjs";
 import { app } from "electron";
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -14,6 +16,7 @@ const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "..");
 const serverPath = path.join(projectRoot, "server.mjs");
 let serverPort = 0;
+let endpointInstance;
 
 let serverProcess = null;
 let stopping = false;
@@ -74,9 +77,14 @@ export async function startServerProcess({ isolated = false, onLost } = {}) {
   });
 
   serverProcess.on("message", (message) => {
+    if (message?.channel === "app-render") {
+      dispatchRender(serverProcess, getServerBaseUrl(), message);
+      return;
+    }
     if (message?.channel === "server-ready" && !serverPort &&
         Number.isInteger(message.port) && message.port > 0 && message.port <= 65535) {
       serverPort = message.port;
+      endpointInstance = message.instance;
       return;
     }
     handleTokenStorageMessage(message).catch((error) => {
@@ -195,6 +203,12 @@ export async function waitForServerHealth({ timeoutMs = 10_000, intervalMs = 250
 export function stopServerProcess() {
   if (!serverProcess || serverProcess.killed) return;
   stopping = true;
+  closeRenderer();
+  try {
+    const descriptor = path.join(app.getPath("userData"), "automation-public-endpoint.json");
+    const current = JSON.parse(readFileSync(descriptor, "utf8"));
+    if (endpointInstance && current.instance === endpointInstance && current.port === serverPort) unlinkSync(descriptor);
+  } catch { /* A missing endpoint is already offline. */ }
   serverProcess.kill();
 }
 

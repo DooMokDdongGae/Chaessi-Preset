@@ -1,5 +1,5 @@
 import { NOVELAI_V45_FULL_MODEL } from "../state/defaults.js";
-import { NOVELAI_V5_FULL_MODEL } from "../state/model-profiles.js";
+import { isV5Model, NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL } from "../state/model-profiles.js";
 
 const SECRET_KEYS = new Set([
   "token",
@@ -106,7 +106,7 @@ export function parseRawJsonImport(input) {
   undesired = stripUcPrefix(undesired, params.ucPreset, basePrompt);
   const requiredKeys = [
     ...REQUIRED_COMMON_PARAM_KEYS,
-    ...(params.model === NOVELAI_V5_FULL_MODEL ? REQUIRED_V5_PARAM_KEYS : REQUIRED_V45_PARAM_KEYS),
+    ...(isV5Model(params.model) ? REQUIRED_V5_PARAM_KEYS : REQUIRED_V45_PARAM_KEYS),
   ];
   const missingParams = requiredKeys.filter((key) => params[key] === undefined);
   if (missingParams.length) {
@@ -204,7 +204,10 @@ function extractParams(payload, parameters, source) {
 
   const modelEvidence = payload?.model || source?.generation?.model || parameters?.model || source?.model || source?.model_name || source?.Source;
   const hash = String(candidates.model_hash || source?.Source || "").toUpperCase();
-  if (modelEvidence || /70AB5786|93F4BD30|0ADF9AB7|657484A5/.test(hash)) {
+  if (modelEvidence === NOVELAI_V5_CURATED_MODEL) {
+    params.model = NOVELAI_V5_CURATED_MODEL;
+    params.effort = "high";
+  } else if (modelEvidence || /70AB5786|93F4BD30|0ADF9AB7|657484A5/.test(hash)) {
     params.model = /70AB5786|93F4BD30|0ADF9AB7|657484A5/.test(hash) ? NOVELAI_V5_FULL_MODEL : detectModel(modelEvidence);
   } else if (payload || parameters || source) {
     params.model = NOVELAI_V45_FULL_MODEL;
@@ -221,7 +224,7 @@ function extractParams(payload, parameters, source) {
     if (candidates[sourceKey] !== undefined) params[targetKey] = candidates[sourceKey];
   }
   params.transparentBackground = candidates.tag_hint_transparent_background === true;
-  if (params.model === NOVELAI_V5_FULL_MODEL) params.dataset = String(firstString(source?.Description, payload?.input, candidates.prompt)).startsWith("fur dataset") ? "furry" : "anime";
+  if (isV5Model(params.model)) params.dataset = String(firstString(source?.Description, payload?.input, candidates.prompt)).startsWith("fur dataset") ? "furry" : "anime";
 
   if (source?.generation?.quality_toggle !== undefined) {
     params.qualityToggle = source.generation.quality_toggle;

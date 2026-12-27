@@ -3,7 +3,7 @@ import { MAX_PRECISE_REFERENCES } from "./novelai-v45-precise-reference.js";
 import { decodeBase64Png, readPngSize } from "../services/generation-image-utils.js";
 import { referenceInputPng } from "../services/generation-png.js";
 import { v5ReferenceCrop } from "../state/v5-reference-buckets.js";
-import { NOVELAI_V5_FULL_MODEL } from "../state/model-profiles.js";
+import { NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL } from "../state/model-profiles.js";
 
 function invalid(message) {
   return Object.assign(new Error(message), { statusCode: 400, type: "invalid_v5_reference", publicMessage: message });
@@ -14,8 +14,9 @@ export async function attachV5Precise(payload, references) {
   if (!Array.isArray(references) || references.length > MAX_PRECISE_REFERENCES) throw invalid("Invalid Precise Reference list.");
   const active = references.filter(ref => ref?.enabled !== false);
   if (!active.length) return { images: [], summary: [] };
-  if (payload.model !== NOVELAI_V5_FULL_MODEL || payload.action !== "generate") {
-    throw invalid("V5 Precise Reference requires V5 Full High Text to Image.");
+  const curated = payload.model === NOVELAI_V5_CURATED_MODEL && ["generate", "img2img"].includes(payload.action);
+  if (!curated && (payload.model !== NOVELAI_V5_FULL_MODEL || payload.action !== "generate")) {
+    throw invalid("V5 Precise Reference requires V5 Full High Text to Image or V5 Curated without Inpaint.");
   }
   let total = 0;
   const images = [];

@@ -8,7 +8,7 @@ import { referencePixels } from "./reference-images.js";
 import { NEW_VIBE_TRANSFER_ENABLED, currentEncoding, planReferences, supportsOutfitPreference, vibeRequest } from "./reference-session.js";
 import { t } from "./i18n.js";
 
-const MAX_REFERENCES = 16;
+import {MAX_REFERENCES, newImageCard, preciseInput} from "./reference-session.js";
 const TARGET_SIZES = [[1024, 1536], [1536, 1024], [1472, 1472]];
 const TYPES = { character: "Character", style: "Style", "character&style": "Character & Style", outfit: "Outfit" };
 
@@ -222,13 +222,7 @@ export function createPreciseReferenceController({ showToast, getContext, onChan
       body.precise_references = [];
       for (const card of references) {
         const image = await referencePixels(card.original, { maxBytes: 16 * 1024 * 1024, crop: v5ReferenceCrop });
-        body.precise_references.push({
-          id: card.id, enabled: true, type: card.type, strength: card.strength,
-          ...(supportsOutfitPreference(card.type) ? { prefer_same_outfit: card.preferSameOutfit } : {}),
-          image_base64: image.base64,
-          source_info: { file_name: card.fileName, original_width: image.originalWidth, original_height: image.originalHeight,
-            transmitted_width: image.width, transmitted_height: image.height },
-        });
+        body.precise_references.push(preciseInput(card, image));
       }
     }
     return body;
@@ -243,7 +237,7 @@ export function createPreciseReferenceController({ showToast, getContext, onChan
       ? t("Reference fee {n} Anlas per image", { n: plan.fee }) : t("No additional reference cost.");
     const messages = [];
     if (!NEW_VIBE_TRANSFER_ENABLED && cards.some(card => card.kind === "vibe")) {
-      messages.push("Saved Vibe references are kept but not applied. This build supports V5 Full High Precise Reference.");
+      messages.push("Saved Vibe references are kept but not applied. Precise Reference supports V5 Full High and V5 Curated.");
     }
     if (kind === "precise" && !plan.preciseAvailable) {
       messages.push(context.model === NOVELAI_V5_FULL_MODEL && context.mode === "inpaint"
@@ -339,15 +333,6 @@ function createCard(settings) {
   const preview = original || thumbnail;
   return { ...settings, encodings: settings.encodings || [], id: crypto.randomUUID(),
     fileName: settings.fileName || original?.name || "Vibe", previewUrl: preview ? URL.createObjectURL(preview) : "" };
-}
-
-function newImageCard(item, kind) {
-  return {
-    kind, type: kind === "vibe" ? "vibe" : "character&style",
-    strength: kind === "vibe" ? 0.6 : 1, fidelity: 1, preferSameOutfit: true,
-    informationExtracted: kind === "vibe" ? 0.7 : 1, enabled: true,
-    fileName: item.fileName, original: item.file, encodings: [],
-  };
 }
 
 function releasePreview(card) {

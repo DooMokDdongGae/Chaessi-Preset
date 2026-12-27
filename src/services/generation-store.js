@@ -1,4 +1,4 @@
-import { access, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   createTimestampId,
@@ -24,7 +24,7 @@ export function createGenerationStore({ rootDir }) {
   let mutationQueue = Promise.resolve();
 
   return {
-    async saveGeneration({ preset, payload, imageBytes, responseInfo, mode = GENERATION_MODES.TEXT_TO_IMAGE, modeSettings = {}, sourceAssets = {}, cameraInput = null, wildcardSelection = null }) {
+    async saveGeneration({ preset, payload, imageBytes, responseInfo, mode = GENERATION_MODES.TEXT_TO_IMAGE, modeSettings = {}, sourceAssets = {}, cameraInput = null, wildcardSelection = null, backgroundLock = null }) {
       const createdAt = responseInfo.created_at ? new Date(responseInfo.created_at) : new Date();
       const date = datePart(createdAt);
       const id = responseInfo.generation_id || createTimestampId(createdAt);
@@ -109,6 +109,7 @@ export function createGenerationStore({ rootDir }) {
       sidecar.raw_payload = storedPayload;
       if (cameraInput) sidecar.camera_input = structuredClone(cameraInput);
       if (wildcardSelection) sidecar.wildcard_selection = structuredClone(wildcardSelection);
+      if (backgroundLock && mode === GENERATION_MODES.INPAINT) sidecar.background_lock = structuredClone(backgroundLock);
 
       await writeFile(path.join(absoluteFolder, `${id}.png`), imageBytes);
       if (sourceAssets.sourceBytes) await writeFile(path.join(absoluteFolder, `${id}.source.png`), sourceAssets.sourceBytes);
@@ -162,6 +163,23 @@ export function createGenerationStore({ rootDir }) {
         throw storeError(404, "generation_not_found", "Generation not found.");
       }
       return sidecar;
+    },
+
+    // Image, source and masks of one record, for the fixed-background pair export.
+    async readGenerationAssets(id) {
+      const generationId = sanitizeStoreId(id);
+      const sidecarPath = await findGenerationSidecarPath(generationId);
+      const sidecar = await readGenerationSidecar(sidecarPath);
+      if (sidecar.generation_id !== generationId) throw storeError(404, "generation_not_found", "Generation not found.");
+      const item = toGenerationSummary(sidecar, path.basename(path.dirname(sidecarPath)));
+      const read = async (storedPath) => (storedPath ? readFile(resolveGenerationPath(rootDir, storedPath)).catch(() => null) : null);
+      return {
+        sidecar,
+        image: await read(item.image_path),
+        source: await read(sidecar.source_assets?.source_image_filename),
+        mask: await read(sidecar.source_assets?.mask_image_filename),
+        generationMask: await read(sidecar.source_assets?.generation_mask_image_filename),
+      };
     },
 
     async deleteGeneration(id) {
@@ -342,6 +360,8 @@ function toGenerationSummary(sidecar, dateDir) {
     generation_padding: sidecar.generation?.generation_padding,
     image_tool: sidecar.image_operation?.tool || null,
     actual_anlas: sidecar.image_operation?.actual_anlas ?? null,
+    background_id: sidecar.background_lock?.background_id || null,
+    background_mask_id: sidecar.background_lock?.mask_id || null,
   };
 }
 

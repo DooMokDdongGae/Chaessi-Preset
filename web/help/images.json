@@ -1,6 +1,6 @@
 {
-  "version": "3.9.0",
-  "chapters": 45,
+  "version": "4.0.4",
+  "chapters": 51,
   "assets": [
     {
       "file": "assets/manuals/examples/workflow.webp",
@@ -1558,6 +1558,102 @@
       "width": 1280,
       "height": 720,
       "source_version": "3.9.0"
+    },
+    {
+      "file": "assets/manuals/ko/startup-v404.png",
+      "sha256": "22c5f415b910031cdc07197fa00956b559c5c5c0ddc7e8ccd8c3ef7c4c6012d9",
+      "source_version": "v4.0.4",
+      "kind": "public-renderer-synthetic-settings",
+      "width": 1281,
+      "height": 530
+    },
+    {
+      "file": "assets/manuals/en/startup-v404.png",
+      "sha256": "1d5eb5b9ad81630e2d29ae53307f8dda205cbac2e7c42a8586fd479714e652af",
+      "source_version": "v4.0.4",
+      "kind": "public-renderer-synthetic-settings",
+      "width": 1281,
+      "height": 462
+    },
+    {
+      "file": "assets/manuals/ja/startup-v404.png",
+      "sha256": "1d4a7a0d84b1ea3c49aa929fdaa330da79fa633550d25159f603a8939e6fe4aa",
+      "source_version": "v4.0.4",
+      "kind": "public-renderer-synthetic-settings",
+      "width": 1281,
+      "height": 563
+    },
+    {
+      "file": "assets/manuals/ko/mcp-routes.png",
+      "sha256": "9cd30301b7441fee45d6ffdcf93f7412d60717c8a1caa53b2e3d7e71ea6e141a",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 519
+    },
+    {
+      "file": "assets/manuals/ko/mcp-queue.png",
+      "sha256": "622e12872bca339018e268713068e29640d1e8912e7a741afc712ca2d31e328c",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 672
+    },
+    {
+      "file": "assets/manuals/ko/mcp-local.png",
+      "sha256": "1076f4ef9a88a2e5437096fd4f68d6d8a24f3a0947269d6825fbe824fb685168",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 672
+    },
+    {
+      "file": "assets/manuals/en/mcp-routes.png",
+      "sha256": "c9fdc42435dba607bf5bca285435b2837b7ebb52fcf9c795f88849818364bed3",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 519
+    },
+    {
+      "file": "assets/manuals/en/mcp-queue.png",
+      "sha256": "dcd2d4504e5751e18c8de673c6ab7a3c074a68e9b7665ec6a460c16aa1ee5458",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 672
+    },
+    {
+      "file": "assets/manuals/en/mcp-local.png",
+      "sha256": "c8c953da29fd18f3c97565c798e692c3bfbbc8e4ef660c4fa031f2b9832dbb6a",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 672
+    },
+    {
+      "file": "assets/manuals/ja/mcp-routes.png",
+      "sha256": "836e1e8d1e86d242183b602d0107ec8e2b9ff8bc7ebc26479f292ac69047ed4c",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 519
+    },
+    {
+      "file": "assets/manuals/ja/mcp-queue.png",
+      "sha256": "445bb4eec36fbf90cc3574df8b8c2ff79178d611ffb6cc95407f2fa40997832a",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 672
+    },
+    {
+      "file": "assets/manuals/ja/mcp-local.png",
+      "sha256": "59faa24fe1177950db8eed6471268d4e8cd164eb5ef9bd46eeeab47087996bad",
+      "source_version": "v4.0.4",
+      "kind": "original-diagram",
+      "width": 1590,
+      "height": 672
     }
   ]
 }

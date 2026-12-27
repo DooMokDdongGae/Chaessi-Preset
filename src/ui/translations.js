@@ -1,6 +1,7 @@
 import {compositionMessages} from './composition-translations.js';
 import {cameraInputMessages} from './camera-input-messages.js';
 import {pixelResolutionMessages} from './pixel-resolution-translations.js';
+import {backgroundLockMessages} from './background-lock-translations.js';
 // English source text is the stable presentation key. User data is never a key.
 const rows = `
 Undo Reader transfer	리더 전송 되돌리기	リーダー転送を元に戻す
@@ -43,7 +44,18 @@ Wildcard position recovery needs attention. No new generation was sent.	Wildcard
 App info	앱 정보	アプリ情報
 Getting started	처음 시작하기	はじめて使う
 Image tools guide	이미지 도구 사용법	画像ツールの使い方
-PRIVATE development build	PRIVATE 개발 빌드	PRIVATE 開発ビルド
+Startup and background	실행 설정	起動とバックグラウンド
+Keep running in the tray when the window closes	창을 닫아도 트레이에 상주	ウィンドウを閉じてもトレイに常駐する
+Start in the background at Windows sign-in	Windows 로그인 시 백그라운드에서 시작	Windows サインイン時にバックグラウンドで起動する
+By default, closing the window quits the app. To stop the app in the background, choose Quit from the tray icon menu.	기본 설정에서는 창을 닫으면 앱이 종료됩니다. 백그라운드에서 실행 중인 앱을 종료하려면 트레이 아이콘 메뉴에서 완전 종료를 선택하세요.	初期設定ではウィンドウを閉じるとアプリが終了します。バックグラウンドで実行中のアプリを終了するには、トレイアイコンのメニューで「完全に終了」を選びます。
+If you move or rename the executable, turn startup off first and turn it back on at the new location.	실행 파일을 이동하거나 이름을 바꿀 때는 자동실행을 먼저 끄고 새 위치에서 다시 켜세요.	実行ファイルを移動したり名前を変更したりする場合は、先に自動起動をオフにして、新しい場所でもう一度オンにしてください。
+MCP is optional. Depending on its permissions, a connected AI can read presets and History, process prompts and images, save, change or delete presets, and spend Anlas to generate or edit images. Review permissions and approvals in your AI client.	MCP 연결은 선택 사항입니다. 연결한 AI는 권한에 따라 프리셋과 히스토리를 조회하고, 프롬프트와 이미지를 처리하며, 프리셋을 저장·수정·삭제할 수 있습니다. 이미지 생성과 편집에는 Anlas가 소비될 수 있습니다. AI 클라이언트에서 권한과 승인 설정을 확인하세요.	MCP 接続は任意です。接続した AI は権限に応じてプリセットや履歴を参照し、プロンプトや画像を処理し、プリセットを保存・変更・削除できます。画像の生成や編集には Anlas を消費する場合があります。AI クライアントで権限と承認設定を確認してください。
+Startup is available in the Windows release.	자동실행은 Windows 배포본에서 사용할 수 있습니다.	自動起動は Windows 配布版で利用できます。
+Could not verify startup. Check Startup apps in Windows Settings.	자동실행 상태를 확인하지 못했습니다. Windows 설정에서 시작 프로그램을 확인하세요.	自動起動の状態を確認できませんでした。Windows の設定でスタートアップ アプリを確認してください。
+Could not save the tray setting. The previous setting is still in effect.	트레이 설정을 저장하지 못해 기존 설정을 유지합니다.	トレイ設定を保存できなかったため、以前の設定を維持します。
+Could not load desktop settings. Reopen App info and try again.	실행 설정을 불러오지 못했습니다. 앱 정보를 다시 열어 시도하세요.	起動設定を読み込めませんでした。アプリ情報を開き直して、もう一度お試しください。
+Startup was simulated. Windows settings were left unchanged.	자동실행을 모의 시험했습니다. Windows 설정은 변경되지 않았습니다.	自動起動をシミュレートしました。Windows の設定は変更されていません。
+Setting saved.	설정을 저장했습니다.	設定を保存しました。
 PUBLIC build	PUBLIC 빌드	PUBLIC ビルド
 Version unavailable	버전 확인 불가	バージョンを確認できません
 What does it do?	무엇을 하나요?	何ができますか？
@@ -321,7 +333,7 @@ Only {n} Precise Reference slot is available.	정밀 참조 슬롯 {n}개를 더
 Multiple images can be added to Precise Reference. Image to Image and Inpaint require one image.	여러 이미지는 정밀 참조에 추가할 수 있습니다. 이미지 생성과 부분 수정은 원본 한 장이 필요합니다.	複数の画像は精密参照に追加できます。画像生成と部分修正には元画像が1枚必要です。
 NovelAI metadata detected. Import is optional and separate from image routing.	NovelAI 메타데이터를 찾았습니다. 이미지 사용과 별도로 가져올 수 있습니다.	NovelAI メタデータを検出しました。画像の用途とは別に任意で読み込めます。
 No importable NovelAI metadata detected.	가져올 NovelAI 메타데이터가 없습니다.	取り込める NovelAI メタデータがありません。
-Metadata imported. You can still choose an image destination.	메타데이터를 가져왔습니다. 이미지 사용처도 고를 수 있습니다.	メタデータを読み込みました。画像の用途も選択できます。
+Select at least one metadata field.	메타데이터 항목을 하나 이상 선택하세요.	メタデータ項目を1つ以上選んでください。
 NovelAI token saved in secure local storage.	NovelAI 토큰이 안전한 로컬 저장소에 저장되어 있습니다.	NovelAI トークンを安全なローカル領域に保存しています。
 NovelAI token configured from environment or local .env.	환경 설정 또는 로컬 .env의 NovelAI 토큰을 사용합니다.	環境設定またはローカル .env の NovelAI トークンを使っています。
 NovelAI token is not configured.	NovelAI 토큰이 설정되지 않았습니다.	NovelAI トークンが設定されていません。
@@ -521,7 +533,13 @@ Apply Settings	설정 적용	設定を適用
 Use as Source	원본 이미지로 사용	元画像として使用
 Load History	히스토리 불러오기	履歴を読み込む
 Refresh	새로고침	更新
-Select to delete	선택해서 삭제	選択して削除
+Select images	이미지 선택	画像を選択
+Select all results	검색 결과 전체 선택	検索結果をすべて選択
+Save selected	선택 항목 저장	選択項目を保存
+Saving selected images…	선택한 이미지 저장 중…	選択画像を保存中…
+Saved {saved}, failed {failed}.	저장 성공 {saved}개, 실패 {failed}개	保存成功 {saved} 件、失敗 {failed} 件
+Choose a folder outside the app profile.	앱 데이터 폴더 밖을 선택하세요.	アプリデータ以外のフォルダーを選んでください。
+Could not save the selection.	선택한 항목을 저장하지 못했습니다.	選択項目を保存できませんでした。
 Select displayed	표시된 항목 선택	表示項目を選択
 Clear selection	선택 해제	選択を解除
 Cancel selection	선택 취소	選択をキャンセル
@@ -719,6 +737,12 @@ Add-only category management. Existing names are not changed or deleted.	카테�
 Slot {n}	슬롯 {n}	スロット {n}
 Choose a saved character preset to load into {target}, or use Save As to create a new one.	{target}에 불러올 프리셋을 선택하거나 새 이름으로 저장하세요.	{target} に読み込むプリセットを選ぶか、名前を付けて保存してください。
 Character preset selected. Load will replace {target}; Save overwrites the preset.	프리셋 선택됨. 불러오기는 {target}를 바꾸고, 저장은 선택한 프리셋을 덮어씁니다.	プリセットを選択しました。読み込みは {target} を置き換え、保存は選択したプリセットを上書きします。
+Add	추가	追加
+Add to Prompt	프롬프트에 추가	プロンプトに追加
+Replace this slot with the preset	이 칸을 프리셋으로 바꿉니다	この枠をプリセットで置き換えます
+Keep this slot and append the preset prompt	이 칸 내용은 그대로 두고 프리셋 프롬프트를 끝에 덧붙입니다	この枠の内容はそのままで、プリセットのプロンプトを末尾に追加します
+{name} added to {target}. Add more or close this window.	{name}을(를) {target}에 추가했습니다. 더 추가하거나 창을 닫으세요.	{name} を {target} に追加しました。さらに追加するか、ウィンドウを閉じてください。
+{name} is already in {target}.	{name}은(는) 이미 {target}에 들어 있습니다.	{name} は既に {target} に入っています。
 Includes enabled Quality Tags and all enabled Character Prompts in the shared context.	품질 태그와 사용 중인 캐릭터 프롬프트가 공유 문맥에 포함됩니다.	有効な品質タグとキャラクタープロンプトを共通文脈に含めます。
 Includes the selected UC preset and all enabled Character Undesired fields in the shared context.	선택한 제외 태그와 캐릭터 제외 프롬프트가 공유 문맥에 포함됩니다.	選択した除外タグと有効なキャラクター除外プロンプトを共通文脈に含めます。
 This field count is shown with the shared Base and enabled Character context total.	이 칸의 토큰 수와 베이스·캐릭터의 공유 문맥 전체 수를 표시합니다.	この欄のトークン数とベース・キャラクターの共通文脈の合計を表示します。
@@ -754,6 +778,7 @@ export const messages = Object.fromEntries(rows.map(row => { const [en, ko, ja] 
 Object.assign(messages,compositionMessages);
 Object.assign(messages,pixelResolutionMessages);
 Object.assign(messages,cameraInputMessages);
+Object.assign(messages,backgroundLockMessages);
 messages['Saved Vibe references are kept but not applied. This build supports V5 Full High Precise Reference.']={en:'Saved Vibe references are kept but not applied. This build supports V5 Full High Precise Reference.',ko:'저장된 바이브 참조는 보존되지만 적용되지 않습니다. 이 빌드는 V5 Full High 정밀 참조를 지원합니다.',ja:'保存済みの Vibe 参照は保持しますが適用しません。このビルドは V5 Full High の精密参照に対応しています。'};
 messages['Choose Precise Reference or Vibe Transfer for multiple images.']={en:'Choose Precise Reference for multiple images.',ko:'여러 이미지는 정밀 참조를 선택하세요.',ja:'複数の画像には精密参照を選択してください。'};
 messages['Legacy PDF reference. Open Help Center for current features.']={en:'Legacy PDF reference. Open Help Center for current features.',ko:'기존 PDF 참고 자료입니다. 최신 기능은 도움말 센터에서 확인하세요.',ja:'従来のPDF参考資料です。最新機能はヘルプセンターを開いてください。'};

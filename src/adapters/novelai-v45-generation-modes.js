@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { buildGeneratePayload } from "./novelai-v45-full.js";
 import { NOVELAI_V45_FULL_MODEL } from "../state/defaults.js";
-import { getV5ApiModel, isV5ApiModel, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL } from "../state/model-profiles.js";
+import { isV5Model, NOVELAI_V5_CURATED_MODEL, getV5ApiModel, isV5ApiModel, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL } from "../state/model-profiles.js";
 import { buildV5GeneratePayload, validateMediumContract } from "./novelai-v5-full.js";
 
 export const GENERATION_MODES = Object.freeze({
@@ -15,7 +15,8 @@ export const NOVELAI_V5_FULL_INPAINT_MODEL = `${NOVELAI_V5_FULL_MODEL}-inpaintin
 
 export function buildModeGeneratePayload(preset, modeState = {}) {
   const mode = normalizeGenerationMode(modeState.mode);
-  if (preset?.params?.model === NOVELAI_V5_FULL_MODEL) {
+  if (isV5Model(preset?.params?.model)) {
+    if (mode === GENERATION_MODES.INPAINT) getV5ApiModel(preset, mode);
     const payload = buildV5GeneratePayload(preset, { policy: mode === GENERATION_MODES.INPAINT ? "chaessi-inpaint-strategy" : "official" });
     if (mode === GENERATION_MODES.TEXT_TO_IMAGE) return payload;
 
@@ -86,7 +87,7 @@ export function validateModeGeneratePayload(payload, modeState = {}) {
     errors.push("v4_negative_prompt base caption does not match negative prompt");
   }
   if (mode === GENERATION_MODES.TEXT_TO_IMAGE) {
-    if (![NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL].includes(payload.model) || payload.action !== "generate") {
+    if (![NOVELAI_V45_FULL_MODEL, NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL].includes(payload.model) || payload.action !== "generate") {
       errors.push("text-to-image model or action is invalid");
     }
     if (payload.parameters?.image !== undefined || payload.parameters?.mask !== undefined) {
@@ -94,7 +95,7 @@ export function validateModeGeneratePayload(payload, modeState = {}) {
     }
   } else if (mode === GENERATION_MODES.IMAGE_TO_IMAGE) {
     if (payload.model !== NOVELAI_V45_FULL_MODEL || payload.action !== "img2img") {
-      if (![NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL].includes(payload.model) || payload.action !== "img2img") {
+      if (![NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL].includes(payload.model) || payload.action !== "img2img") {
         errors.push("image-to-image model or action is invalid");
       }
     }

@@ -52,7 +52,7 @@ test('Reader help matches the online chapter and teaches one send action with sk
   }
 });
 test('Integrated guide keeps the same chapters and step counts in all three languages', () => {
-  assert.equal(manualChapters.length, 45);
+  assert.equal(manualChapters.length, 51);
   assert.equal(new Set(manualChapters.map(c => c.id)).size, manualChapters.length);
   assert.ok(manualChapters.some(c=>c.id==='tool-pixel-snap'));
   assert.equal(manualChapters.find(c => c.id === 'reader-transfer').en[2].length, 9);
@@ -63,5 +63,35 @@ test('Integrated guide keeps the same chapters and step counts in all three lang
     assert.ok(steps.length >= 3, chapter.id);
     assert.equal(steps.length, chapter.ko[2].length, chapter.id + ' ' + locale);
     assert.ok(steps.every(Boolean));
+  }
+});
+
+test('All six new chapters match in both readers with complete localized instructions', async () => {
+  const { manualChapters: online } = await import('../web/help/content.mjs');
+  const ids = ['startup','ai-examples','ai-connect','ai-local','ai-team','ai-remote'];
+  assert.deepEqual(manualChapters.slice(45).map(c => c.id), ids);
+  assert.deepEqual(online.map(c => c.id), manualChapters.map(c => c.id));
+  assert.deepEqual(online.slice(45), manualChapters.slice(45));
+  const [setup, examples, connection, local, team, remote] = manualChapters.slice(45);
+  const config = JSON.parse(local.config).mcpServers['chaessi-preset'];
+  assert.ok(config.command.endsWith('node.exe'));
+  assert.ok(config.args[0].endsWith('mcp\\server.mjs'));
+  assert.deepEqual(config.args.slice(1), ['--actor','assistant-a']);
+  for (const locale of ['ko','en','ja']) {
+    for (const c of online) {
+      assert.equal(c[locale][2].length,c.ko[2].length,c.id+' '+locale);
+      assert.ok(c[locale][2].every(Boolean));
+    }
+    for (const c of online.slice(45)) {
+      const text = JSON.stringify([c[locale],c.table?.[locale],c.request?.[locale],c.imageNote[locale]]);
+      assert.doesNotMatch(text,/\uFFFD/);
+      if (locale !== 'ko') assert.doesNotMatch(text,/[가-힣]/);
+      if (locale !== 'ja') assert.doesNotMatch(text,/[ぁ-ヺ]/);
+    }
+    assert.ok(setup.links[locale][0][1].endsWith('Chaessi-Preset-v4.0.4-Windows-x64.zip'));
+    assert.equal(examples[locale][2].length,10);
+    assert.deepEqual(connection.table[locale].slice(1).map(row => [...row[2]][0]),['✅','✅','🟢','🟢','🟢','🟡','🟡','🟡']);
+    assert.ok(team[locale][2].some(step=>step.includes('job_status') && step.includes('job_cancel')));
+    for (const file of ['MCP.'+locale+'.md','MCP-Developer.'+locale+'.md','tools.json']) assert.ok(remote.request[locale].includes('/'+file));
   }
 });

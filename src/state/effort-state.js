@@ -1,7 +1,8 @@
-import { EFFORT_MEMORY_KEYS, getPresetEffort, NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL } from "./model-profiles.js";
+import { NOVELAI_V5_CURATED_MODEL, EFFORT_MEMORY_KEYS, getPresetEffort, NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL } from "./model-profiles.js";
 
 // Prompts and shared settings stay in the editor; only the official five fields are remembered.
 export function switchPresetEffort(preset, effort) {
+  if (preset.params.model === NOVELAI_V5_CURATED_MODEL && effort === "high") return structuredClone(preset);
   if (preset.params.model !== NOVELAI_V5_FULL_MODEL || !["high", "medium"].includes(effort)) throw new Error("Effort is available only for V5 Full.");
   const next = structuredClone(preset);
   const current = next.params.effort ?? "high";
@@ -23,7 +24,7 @@ export function effectiveGenerationPreset(preset, payload) {
   }
   const effort = getPresetEffort(next);
   if (payload.action === "infill") delete next.params.dataset;
-  next.params = { ...next.params, model: NOVELAI_V5_FULL_MODEL, effort,
+  next.params = { ...next.params, effort,
     width: payload.parameters.width, height: payload.parameters.height, scale: payload.parameters.scale,
     noise_schedule: payload.parameters.noise_schedule, qualityPreset: payload.parameters.qualityPresetId,
     steps: payload.parameters.steps, sampler: payload.parameters.sampler, seed: payload.parameters.seed, n_samples: 1 };

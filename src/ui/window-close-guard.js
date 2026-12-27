@@ -33,7 +33,7 @@ export function protectWindowClose(guard, notify) {
     target: window,
     confirmDiscard: () => confirmAction(t('Discard unsaved image edits and close the application? Save the editing session first to keep it.')),
     notifyBusy: () => notify(t('An image operation is still running or saving. Wait before closing.')),
-    close: () => window.close(),
+    close: () => window.closeAfterDiscard ? window.closeAfterDiscard() : window.close(),
   });
   return windowGuard.register(guard);
 }

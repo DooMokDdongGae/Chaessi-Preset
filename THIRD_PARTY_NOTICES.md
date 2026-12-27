@@ -13,7 +13,7 @@ Director prompt counting uses the first 48,894 byte-BPE merge rules from OpenAI 
 
 ## Model Context Protocol SDK and Zod
 
-The optional local, read-only MCP connection uses the official TypeScript SDK
+The optional local MCP connection uses the official TypeScript SDK
 and Zod for protocol transport and tool argument validation.
 
 - Project: `@modelcontextprotocol/sdk`

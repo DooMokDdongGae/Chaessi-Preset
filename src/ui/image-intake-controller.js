@@ -120,29 +120,34 @@ export function createImageIntakeController({
       applyCharacters: byId("imageIntakeApplyCharacters").checked,
       applyParams: byId("imageIntakeApplyParams").checked,
     };
-    const applied = await runAction(async () => {
+    if (!Object.values(options).some(Boolean)) {
+      setStatus("Select at least one metadata field.", false, true);
+      return;
+    }
+    await runAction(async () => {
       await applyMetadata(state.items[0], options);
       state.metadataApplied = true;
-      elements.applyMetadata.disabled = true;
+      elements.dialog.close("imported");
     });
-    if (applied && elements.dialog.open) {
-      setStatus("Metadata imported. You can still choose an image destination.", true);
-    }
   }
 
   async function runAction(action) {
     state.processing = true;
     setButtonsDisabled(true);
+    let failure;
     try {
       await action();
       return true;
     } catch (error) {
-      setStatus(error.message, false, true);
+      failure = error.message;
       showToast(error.message, true);
       return false;
     } finally {
       state.processing = false;
-      if (elements.dialog.open) setButtonsDisabled(false);
+      if (elements.dialog.open) {
+        setButtonsDisabled(false);
+        if (failure) setStatus(failure, false, true);
+      }
     }
   }
 

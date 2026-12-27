@@ -1,6 +1,6 @@
 import { createDefaultPreset } from "../state/preset-schema.js";
 import { DEFAULT_PARAMS, NOVELAI_V45_FULL_MODEL } from "../state/defaults.js";
-import { getModelProfile, isSupportedModel } from "../state/model-profiles.js";
+import { getModelProfile, isSupportedModel, isV5Model } from "../state/model-profiles.js";
 import { syncActiveModelState } from "../state/model-state.js";
 import { switchPresetEffort } from "../state/effort-state.js";
 
@@ -92,7 +92,7 @@ function normalizeImportedParams(currentParams, params, warnings) {
     warnings.push(`Imported model ${params.model} is unsupported; using ${NOVELAI_V45_FULL_MODEL}.`);
   }
   output.model = importedModel;
-  if (importedModel !== "nai-diffusion-5-full") { delete output.effort; delete output.dataset; }
+  if (!isV5Model(importedModel)) { delete output.effort; delete output.dataset; }
   return output;
 }
 

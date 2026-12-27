@@ -1,20 +1,71 @@
-# CHAESSI PRESET v3.9.1
+# Chaessi Preset v4.0.4 PUBLIC · MCP v1.1.0
 
-V5 Precise Reference と独立した参照ライブラリを備えた Windows x64 Portable です。V5 Full・High・テキスト生成で Character、Style、Character & Style、Outfit を組み合わせ、同じ衣装を優先・Strength・順序・有効状態を調整します。適用参照1枚につき出力画像1枚あたり5 Anlasが加算されます。生成前に適用数と推定総費用を確認してください。
+[한국어](README.ko.md) · [English](README.en.md) · [日本語](README.ja.md)
 
-[公式 v3.9.1 ダウンロード](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v3.9.1) · [更新方法](docs/UPDATING.md) · [変更点](.github/releases/v3.9.1.ja.md) · [全45章オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v3.9.1/?lang=ja&chapter=v5-reference)
+### プロンプトを作るAIから、画像制作ツールを使いこなすAIへ。
 
-公式 Portable ZIP を展開して `Chaessi-Preset-v3.9.1-x64.exe` を起動します。展開したファイルは同じフォルダに保管してください。転送には [Reader 1.1.1](https://github.com/DooMokDdongGae/Chaessi-Metadata-Reader/releases/tag/v1.1.1) を使います。検証に失敗するときは公式ZIPを再展開し、その実行ファイルを選び直してください。
+<img width="100%" alt="背景とキャラクターを分担して描き、一つの作品に仕上げる三つのAI" src=".github/assets/chaessi-preset-hero.webp">
+
+**この画像もChaessi Presetで制作しました。**
+
+左のAIは背景を、右のAIはキャラクターを描いています。
+中央のAIは、その二つの要素を一つの作品に仕上げて披露しています。
+
+このメインビジュアルも、人とAIの共同作業によって生まれました。
+AIが構図を考え、プロンプトを作成し、MCPを通じてChaessi Presetを直接操作して画像を生成しました。
+その後、ユーザーがプロンプトを調整し、インペイントを施して完成させました。
+
+Chaessi PresetにAIを接続すると、保存したプリセットの検索から画像生成、参照画像の設定、部分修正、仕上がりの比較やチェックまで、自然な言葉で依頼できます。
+
+すべての機能の場所や使い方を覚える必要はありません。
+思い描いたシーンを伝えて、AIと一緒に完成させましょう。
+
+[ダウンロード · Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v4.0.4/Chaessi-Preset-v4.0.4-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v4.0.4) · [変更履歴](docs/RELEASE-v4.0.4.ja.md)
+
+**Windows x64** 用の統合 ZIP を固定のフォルダにすべて展開し、`Chaessi-Preset-v4.0.4-x64.exe` を実行してください。通常の利用に AI・MCP・Node.js は不要です。オンライン生成にはご自身の NovelAI アカウントと利用権限が必要です。更新前に編集を保存してトレイから完全に終了し、データフォルダ全体をバックアップしてください。
+
+[AI 接続ガイド](docs/MCP.ja.md) · [開発者向け仕様](docs/MCP-Developer.ja.md) · [tools.json](mcp/tools.json) · [更新と復旧](docs/UPDATING.ja.md) · [オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ja)
+
+## 主な変更点
+
+- **モデル選択** — テキスト生成と画像からの生成（I2I）では V5 Full は High・Medium、V5 Curated は High に対応します。Curated の結果を部分修正するには原画像に指定し、自分で Full に切り替えて Inpaint のマスクを塗ります。自動では切り替わりません。V4.5 の資料は読み込み・編集・保存が可能です。新規生成には V5 を選んでください。
+- **キャラクター編集** — 読み込みでは保存した名前と肯定・否定プロンプトを一緒に反映します。追加では名前を残し、各欄の直近の有効なカーソル位置に挿入します。範囲選択中や位置が無効な場合は改行して追加します。連続追加や取り消しでも座標・有効状態・モデル・解像度・シードを保ちます。
+- **画像と履歴** — PNG メタデータから適用する項目を選べます。外部画像・JSON の入力に成功すると入力画面が閉じます。履歴の画像は単体・選択分・全件を原画のままメタデータごと保存できます。同名の場合は番号が付きます。
+- **起動設定** — アプリ情報 → 起動とバックグラウンドで、ウィンドウを閉じた後のトレイ常駐と Windows サインイン時のバックグラウンド起動を個別に設定できます。初期値は両方オフです。再起動操作で既存の画面を開き、トレイの **完全に終了** で終了できます。
+- **Chaessi Preset MCP v1.1.0** — 検索・編集・生成・確認に使える 78 のツールを提供します。作業者ごとに編集領域が独立し、保存資料とキューを共有します。処理中の1枚が終わるとユーザーの依頼を優先し、その後は各 AI が1枚ずつ交代します。アプリと MCP のバージョンは独立しています。
+
+## AI 接続の互換性
+
+| AI | 利用環境 | MCP 接続 |
+| --- | --- | --- |
+| ChatGPT | Desktop のローカル Work | ✅ 接続実証済み |
+| Codex | Desktop・CLI | ✅ 接続実証済み |
+| Claude | Desktop | 🟢 仕様上は直接接続可能 |
+| Claude | Claude Code | 🟢 仕様上は直接接続可能 |
+| Gemini | Antigravity CLI | 🟢 仕様上は直接接続可能 |
+| Gemini | ウェブ・モバイル | 🟡 リモート MCP URL が必要 |
+| ChatGPT | ウェブ・dot | 🟡 リモート接続が必要 |
+| Muse | クラウド | 🟡 専用中継を使用 |
+
+✅ 従来の非公開開発環境で接続を確認しました。今回の PUBLIC 版での各クライアントの実機試験や、すべての生成・編集・有料処理の検証を意味しません。🟢 公式仕様上はローカルで直接接続できますが、実機では未確認です。🟡 クラウドからの直接呼び出しにはリモート構成が必要です。Muse 専用中継は別途用意してください。OS・アカウント・プラン・地域・バージョン・プラットフォームの方針によって異なります。
+
+**PUBLIC 版の試験範囲** — 隔離環境の公式 SDK で78ツールの取得、状態・プリセット一覧の照会、再接続を確認しました。v3.9.1 の読み取り専用登録を残し、新サーバーの権限を個別に確認してください。
+
+**中継は必要ですか？** ローカル MCP を起動できるデスクトップ AI は Node.js で直接接続できます。クラウド AI にはリモート経路や中継が必要な場合があります。下記の公式ガイドと仕様書を AI に渡し、自分の PC に合う設定を依頼してください。中継・トンネルは同梱されず、自動登録もありません。
+
+接続前にクライアントの権限を確認してください。AI はプリセット・履歴・画像・プロンプトを読み取って外部に送信したり、保存資料を変更・削除したりできます。生成・編集では Anlas を消費する場合があります。まず「状態とプリセット一覧だけ確認して。変更や生成はしないで」と依頼してください。
+
+[AI 接続ガイド](docs/MCP.ja.md) · [開発者向け仕様](docs/MCP-Developer.ja.md) · [tools.json](mcp/tools.json) · [更新と復旧](docs/UPDATING.ja.md) · [オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ja)
+
+## 参照画像
+
+V5 Precise Reference と独立した参照ライブラリを備えた Windows x64 Portable です。V5 Full / Curated・High・テキスト生成で Character、Style、Character & Style、Outfit を組み合わせ、同じ衣装を優先・Strength・順序・有効状態を調整します。適用参照1枚につき出力画像1枚あたり5 Anlasが加算されます。生成前に適用数と推定総費用を確認してください。
 
 単体参照・構成全体の保存、読み込み、名前変更、名前を付けて保存、削除に対応します。Base/Character プリセットとは独立し、一時参照は明示的に保存した場合だけ保管します。韓国語・英語・日本語の案内をオフラインのヘルプセンターに同梱します。
 
 V5 Precise+Inpaint、V5 Vibe、新しい V4.5 Vibe UI・要求は非対応です。非対応のモデル・モードでは参照を保留し、既存 V4.5 資料の読み込みは維持します。Base/Character、設定、履歴、保存トークンの既存パスを維持します。実行ファイルとユーザーデータは別フォルダです。
 
-生成PNGのメタデータ保持と終了時の未保存編集確認を改善し、不要な開発用配布ファイルを整理しました。保存したPNG 4件は公式Inspect画面で認識を確認しました。原本Precise/Character PNGがない種類、一部の保存中busyタイミング、限定的な外部画像経路には既知の制限があります。過去の履歴の一括修復や、不明な生成情報の推測は行いません。
-
-[한국어](README.ko.md) · [English](README.en.md) · [日本語](README.ja.md)
-
-## 従来の作業台機能
+[Chaessi Metadata Reader v1.1.1](https://github.com/DooMokDdongGae/Chaessi-Metadata-Reader/releases/tag/v1.1.1)
 
 ## ワイド横長とロング縦長の画像サイズ
 
@@ -25,13 +76,13 @@ V5 Precise+Inpaint、V5 Vibe、新しい V4.5 Vibe UI・要求は非対応です
 | 標準 | 1216 × 832 | 1344 × 768 | 832 × 1216 | 768 × 1344 | 1024 × 1024 |
 | 大 | 1536 × 1024 | 1664 × 960 | 1024 × 1536 | 960 × 1664 | 1472 × 1472 |
 
-複数人や広い背景にはワイド横長、全身を収める縦の余白が欲しいときはロング縦長を試してください。実際の構図はプロンプトと生成結果によって変わります。初期値は832 × 1216です。小・壁紙・カスタム・縦横の交換も利用できます。保存済みのサイズや、設定したプロンプト・カメラはそのままです。大きなサイズは画素数が増え、費用が変わる場合があります。生成前に見積もりを確認してください。 [画像サイズのヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v3.9.1/?lang=ja&chapter=settings)
+複数人や広い背景にはワイド横長、全身を収める縦の余白が欲しいときはロング縦長を試してください。実際の構図はプロンプトと生成結果によって変わります。初期値は832 × 1216です。小・壁紙・カスタム・縦横の交換も利用できます。保存済みのサイズや、設定したプロンプト・カメラはそのままです。大きなサイズは画素数が増え、費用が変わる場合があります。生成前に見積もりを確認してください。 [画像サイズのヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ja&chapter=settings)
 
 <a id="reader-setup"></a>
 
 ## メタデータリーダーの設定と接続
 
-公式 Reader 1.1.1 と署名ファイルが揃った Preset 3.9.1 Portable を使い、展開したファイルを同じフォルダに保管してください。
+公式 Reader 1.1.1 と署名ファイルが揃った Preset 4.0.4 Portable を使い、展開したファイルを同じフォルダに保管してください。
 
 ### 初回設定
 
@@ -44,12 +95,12 @@ V5 Precise+Inpaint、V5 Vibe、新しい V4.5 Vibe UI・要求は非対応です
 ### 選んだ欄に文章を送る
 
 1. ChromeのNovelAI Inspectで画像を選び、リーダーの **NovelAI Inspect から取り込む** を押します。文章を編集し、送りたい範囲を選んで **選択部分を追加** を押します。
-2. ダウンロードしたPreset Portableを先に自分で起動します。リーダーの送信待ち一覧で **プリセットに接続** を押し、**起動中のプリセット** でバージョン・実行ファイルのパス・PIDを確認して **このプリセットに接続** を選びます。対応するフォルダー版では、登録済みEXEの起動を許可できます。
+2. 先に Preset Portable を開きます。ウィンドウは1つだけで、もう一度起動すると既存の画面が開きます。リーダーの送信待ち一覧で **プリセットに接続** を押し、**起動中のプリセット** でバージョン・実行ファイルのパス・PIDを確認して **このプリセットに接続** を選びます。対応するフォルダー版では、登録済みEXEの起動を許可できます。
 3. 行ごとにベースまたはキャラクターのポジティブ・除外欄と **末尾に追加** または **上書き** を選びます。Mediumはポジティブのみです。既存の欄と新しい番号を組み合わせたり、番号を飛ばしたり、大きい番号から指定したりできます。同じ欄に送る行の順序は **上へ／下へ** で調整します。
 4. **プリセットに送る** を一度押して、選んだPreset画面のプレビューを確認します。リーダーの後ろにある場合はWindowsのタスクバーでその画面に切り替えます。既存のキャラクターが2人で5番だけに送る場合、3・4番は空の無効（Off）スロットとして表示されます。変更前後の文章と作成する番号を確認し、**下書きに適用** または **キャンセル** を選びます。空文字で上書きする場合のみ別途確認が必要です。
 5. **リーダー転送を元に戻す** で、新規スロットを含めて取り消せます。残したい場合は作業台上部の **保存** を押してください。転送にNovelAIトークンや有料の画像生成は不要です。
 
-[受信画面の選択・再試行・取り消しの手順](https://doomokddonggae.github.io/Chaessi-Preset/v3.9.1/?lang=ja&chapter=reader-transfer)
+[リーダーの接続・再試行・取り消しの手順](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ja&chapter=reader-transfer)
 
 ## v3.8.4 — 部分修正の拡大とキャンバス拡張の操作改善
 
@@ -63,7 +114,7 @@ V5 Precise+Inpaint、V5 Vibe、新しい V4.5 Vibe UI・要求は非対応です
 
 ## 2026-10-28 — ワイルドカード機能追加
 
-既存の管理画面でランダム(Random)または順番(Sequential)を選べます。順番は登録順に繰り返し、次の候補を表示します。生成と履歴の保存が成功した後に1回進み、Sample・プレビュー・キャンセル・失敗では進みません。再起動後も位置を保持し、**最初から**でリセットできます。既存のワイルドカードはランダムのままです。[ワイルドカードのヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v3.8.4/?lang=ja&chapter=wildcards)
+既存の管理画面でランダム(Random)または順番(Sequential)を選べます。順番は登録順に繰り返し、次の候補を表示します。生成と履歴の保存が成功した後に1回進み、Sample・プレビュー・キャンセル・失敗では進みません。再起動後も位置を保持し、**最初から**でリセットできます。既存のワイルドカードはランダムのままです。[ワイルドカードのヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ja&chapter=wildcards)
 
 ## 作業をつなぐ
 
@@ -87,7 +138,7 @@ V5 Precise+Inpaint、V5 Vibe、新しい V4.5 Vibe UI・要求は非対応です
 | 画像仕上げ | Upscale、Enhance / Max✨ Enhance、Remove Background、Line Art、Sketch、Colorize、Emotion、Declutter、Outpainting、Focused Inpaint |
 | ローカル編集 | Canvasのペン・消しゴム・塗りつぶし・切り抜き・サイズ変更・Undo/Redo、Pixel Snapの格子整理。どちらもローカル0 Anlas |
 | 再利用 | 履歴PNG・生成条件・処理記録、PNG/WebPメタデータ読み込み、比較・保存・I2I/Inpaintへの受け渡し |
-| ヘルプ | 韓国語・英語・日本語の45章。検索・目次・関連項目移動・画像拡大。アプリ内文書はオフラインで使用可能 |
+| ヘルプ | 韓国語・英語・日本語に対応。検索・目次・関連項目移動・画像拡大。アプリ内文書はオフラインで使用可能 |
 
 ![実際の作業画面](web/help/assets/manuals/ja/docs-workbench.png)
 
@@ -123,14 +174,14 @@ HighではV5設定を調整できます。Mediumは固定設定を使い、手�
 
 ## 開始・更新・バックアップ
 
-1. [公式リリース](https://github.com/DooMokDdongGae/Chaessi-Preset/releases)から`Chaessi-Preset-v3.9.1-x64.zip`とチェックサムを取得します。
+1. [公式リリース](https://github.com/DooMokDdongGae/Chaessi-Preset/releases)から`Chaessi-Preset-v4.0.4-Windows-x64.zip`とチェックサムを取得します。
 2. ZIPを展開し、ファイルを同じフォルダに保管してEXEを実行し、言語を選びます。Portableに別途Node.jsは不要です。オンライン処理には自分のNovelAIアカウント・トークン・生成権限が必要です。 設定のNovelAI接続で自分のトークンを入力・保存し、接続状態を確認します。トークンはパスワードと同じように扱い、共有しないでください。
 3. プリセットを読み込むか文章を書き、High/Medium・サイズ・費用を確認して1枚生成します。最新結果や履歴からカメラ・画像ツールへ進みます。アプリ情報 → ヘルプセンターで操作を確認できます。
 4. 更新前に編集を保存して終了し、実際のデータフォルダ全体を別途バックアップします。データを残してEXEと同梱ファイルをまとめて交換します。戻すときは旧EXEとその版に合うバックアップを組み合わせます。
 
 既存プリセット・分類・Wildcard・履歴を一括強制変換しません。V4.5資料は読み込み・編集・保存できますが、**V4.5の新規生成には非対応で、V5へ明示的に切り替える必要があります**。旧版が新しいカメラ・構図記録をすべて理解するとは限りません。自動更新と終了後の未保存編集の自動復旧はありません。
 
-[更新の詳細](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/main/docs/UPDATING.md) · [第三者ライセンス告知](THIRD_PARTY_NOTICES.md) · [ライセンス](LICENSE)
+[更新の詳細](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/main/docs/UPDATING.ja.md) · [第三者ライセンス告知](THIRD_PARTY_NOTICES.md) · [ライセンス](LICENSE)
 
 ## 費用と制限
 
@@ -138,6 +189,12 @@ HighではV5設定を調整できます。Mediumは固定設定を使い、手�
 
 Customは64の倍数・合計3,145,728画素以下で、自動丸めはしません。Wallpaperに正方形はありません。構図編集は2D配置であり、3D復元・多層編集・遠近編集ではありません。Pixel Snapは既存格子の整理で、通常絵から新しいピクセルアートを創作しません。人数、継ぎ目、表情、マーカー位置、格子推定の精度は保証しません。
 
-このバージョンでは V5 Full High テキスト生成で V5 Precise Reference に対応します。Vibe Transfer、ControlNet、通常生成用V5 Curated選択、動画、複数枚バッチは非対応です。配布対象はWindows x64で、macOS/Linux配布・Windows Authenticode署名・自動更新はありません。未署名EXEの警告が出た場合は公式出所とチェックサムを確認し、保護機能を一括解除しないでください。
+このバージョンでは V5 Full・Curated High テキスト生成で V5 Precise Reference に対応します。Vibe Transfer、ControlNet、動画、複数枚バッチは非対応です。配布対象はWindows x64で、macOS/Linux配布・Windows Authenticode署名・自動更新はありません。未署名EXEの警告が出た場合は公式出所とチェックサムを確認し、保護機能を一括解除しないでください。
 
 公開用作品は原本と別のコピーにします。PNGの通常メタデータに加えアルファチャンネルに隠れた生成情報も確認してください。トークン、個人履歴、原文、データフォルダ全体を共有しないでください。
+
+## 旧バージョン
+
+[公式 v3.9.1 ダウンロード](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v3.9.1) · [更新方法](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v3.9.1/docs/UPDATING.md) · [変更点](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v3.9.1/.github/releases/v3.9.1.ja.md) · [全45章オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v3.9.1/?lang=ja&chapter=v5-reference)
+
+**v3.9.1** — 生成PNGのメタデータ保持と終了時の未保存編集確認を改善し、不要な開発用配布ファイルを整理しました。保存したPNG 4件は公式Inspect画面で認識を確認しました。原本Precise/Character PNGがない種類、一部の保存中busyタイミング、限定的な外部画像経路には既知の制限があります。過去の履歴の一括修復や、不明な生成情報の推測は行いません。

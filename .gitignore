@@ -65,7 +65,8 @@ nai_v45_full_poc.py
 
 # Private research / planning archive
 archive/
-docs/
+docs/*
+!docs/*402.md
 
 # Python
 __pycache__/
@@ -86,3 +87,6 @@ Thumbs.db
 
 # Generated public Help Center site
 .pages-site/
+
+automation-endpoint.json
+automation-endpoint.json.*.tmp

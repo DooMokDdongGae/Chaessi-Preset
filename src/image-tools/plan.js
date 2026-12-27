@@ -3,7 +3,7 @@ import {buildModeGeneratePayload,validateModeGeneratePayload} from '../adapters/
 import {switchPresetEffort} from '../state/effort-state.js';
 import {effectiveGenerationPreset} from '../state/effort-state.js';
 import {createDefaultPreset,validatePreset} from '../adapters/novelai-v45-full.js';
-import {NOVELAI_V5_FULL_MODEL} from '../state/model-profiles.js';
+import {isV5Model, NOVELAI_V5_CURATED_MODEL} from '../state/model-profiles.js';
 import {NOVELAI_V5_GENERATE_ENDPOINT} from '../state/defaults.js';
 import {MAGNITUDES,DIRECTOR_TOOLS,EMOTIONS,GENERATION_PIXEL_LIMIT,dimensions,directorSize,maxEnhanceSize,maxEnhanceResultSize,enhancePrompt,unit,upscalePrice,estimateGeneration} from './contracts.js';
 import {inspectToolPng,resizeToolPng,prepareFocus,prepareOutpaint,base64Png} from './image-assets.js';
@@ -58,7 +58,8 @@ export async function buildToolPlan({tool,source,origin,settings={},opusAvailabl
   }
   if(!['enhance','max-enhance','outpaint','focused-inpaint','composition'].includes(tool))throw new Error('Unsupported image tool.');
   if(!origin)throw new Error('Choose a prompt source before this operation.');
-  const validation=validatePreset(origin);if(!validation.ok||origin.params?.model!==NOVELAI_V5_FULL_MODEL)throw new Error('This operation requires a V5 prompt. Choose the current workbench prompt explicitly for legacy or plain PNG images.');
+  const validation=validatePreset(origin);if(!validation.ok||!isV5Model(origin.params?.model))throw new Error('This operation requires a V5 prompt. Choose the current workbench prompt explicitly for legacy or plain PNG images.');
+  if(origin.params.model===NOVELAI_V5_CURATED_MODEL && !['enhance','max-enhance'].includes(tool))throw new Error('This tool requires Inpaint. Curated Inpaint uses V4.5 and is unavailable.');
   if(!['high','medium'].includes(settings.effort??origin.params.effort??'high'))throw new Error('Choose High or Medium explicitly.');
   let preset=switchPresetEffort(structuredClone(origin),settings.effort??origin.params.effort??'high');
   preset.params.seed=Math.floor(Math.random()*4_294_967_295);

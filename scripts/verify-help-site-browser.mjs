@@ -18,9 +18,15 @@ async function verifyChapterDetails(page,c,locale){
  const captions=await page.locator('#article figcaption').allTextContents();assert(captions[0].startsWith(c.imageNote[locale]));
  assert.deepEqual(captions.slice(1,1+(c.illustrations||[]).length),(c.illustrations||[]).map(i=>i.caption[locale]));
  assert.equal(captions.length,1+(c.illustrations||[]).length+(c.id==='start'?1:0));
+ if (c.table) assert.deepEqual(await page.locator('#article table tr').evaluateAll(rows=>rows.map(r=>[...r.cells].map(cell=>cell.textContent))),c.table[locale]);
+ if (c.request || c.config) {
+   await page.locator('#article > button').click();
+   assert.equal(await page.evaluate(()=>getSelection().toString()),c.config || c.request[locale]);
+ }
+ if (c.links) assert.deepEqual(await page.locator('#article ul a').evaluateAll(as=>as.map(a=>[a.textContent,a.href])),c.links[locale]);
  const repo='https://github.com/DooMokDdongGae/Chaessi-Preset';
  assert.equal(await page.locator('#readme').getAttribute('href'),repo+'/blob/main/README.'+locale+'.md');
- assert.equal(await page.locator('#release').getAttribute('href'),repo+'/blob/main/.github/releases/v'+APP_VERSION+'.'+locale+'.md');
- assert.equal(await page.locator('#download').getAttribute('href'),repo+'/releases');
+ assert.equal(await page.locator('#release').getAttribute('href'),repo+'/blob/v'+APP_VERSION+'/docs/RELEASE-v'+APP_VERSION+'.'+locale+'.md');
+ assert.equal(await page.locator('#download').getAttribute('href'),repo+'/releases/download/v'+APP_VERSION+'/Chaessi-Preset-v'+APP_VERSION+'-Windows-x64.zip');
  for(const href of await page.locator('#contents a, #related a').evaluateAll(es=>es.map(e=>e.href))){const u=new URL(href);assert.equal(u.searchParams.get('lang'),locale);assert(manualChapters.some(c=>c.id===u.searchParams.get('chapter')));}
 }

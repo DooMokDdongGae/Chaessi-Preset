@@ -143,7 +143,9 @@ try {
       await page.locator(`[data-manual-chapter="${chapter.id}"]`).click();
       assert.equal(await page.locator('#manualArticle h3').textContent(), chapter[locale][0]);
       await page.waitForFunction(() => { const image = document.querySelector('#manualArticle img'); return image.complete && image.naturalWidth > 0; });
-      const response = await fetch(base + `/assets/manuals/${locale}/${chapter.image}.png`); assert.equal(response.status, 200);
+      const picture = chapter.imageFile ? `/assets/manuals/examples/${chapter.imageFile}` : `/assets/manuals/${locale}/${chapter.image}.png`;
+      assert.equal(await page.locator("#manualArticle img").first().getAttribute("src"), picture);
+      const response = await fetch(base + picture); assert.equal(response.status, 200);
     }
     await page.locator('#manualSearch').fill(chapterSearch(locale)); assert.equal(await page.locator('#manualContents button').count(), 1); await page.locator('#manualSearch').fill('');
     await page.locator('[data-manual-chapter="wildcards"]').click(); await page.locator('.manual-picture').click(); assert.equal(await page.locator('#manualImageZoom').isVisible(), true); await close('manualImageZoom');

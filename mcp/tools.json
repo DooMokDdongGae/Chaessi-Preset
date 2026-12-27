@@ -1,0 +1,3664 @@
+[
+  {
+    "name": "status",
+    "description": "Check connection, running app version and operator. No account call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "account_usage",
+    "description": "Query NovelAI Anlas balance and subscription usage. No purchase.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "_meta": {
+      "chaessi.dev/effect": "online"
+    }
+  },
+  {
+    "name": "generation_submit",
+    "description": "Queue the current workspace, one image per turn. May consume Anlas. Use a new unique request_id per intent. Check job_status after uncertain delivery. IDs deduplicate per actor during this app run only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "keep_camera_conflicts": {
+          "type": "boolean",
+          "description": "Keep conflicting manual terms after reviewing generation_preview."
+        }
+      },
+      "required": [
+        "request_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "_meta": {
+      "chaessi.dev/effect": "paid"
+    }
+  },
+  {
+    "name": "job_status",
+    "description": "Look up a receipt by job id or request_id. Omit both to list this operator’s jobs. Retrieve results separately with history_images.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "request_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "job_cancel",
+    "description": "Stop this operator’s queued or running request. Already sent work may still incur charges.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "delete"
+    }
+  },
+  {
+    "name": "library_list",
+    "description": "Search shared records by name, id or summary, filter by exact fields and page with offset/limit. Use history ids for original images.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "preset",
+            "character",
+            "base",
+            "uc",
+            "params",
+            "wildcard",
+            "history"
+          ]
+        },
+        "query": {
+          "type": "string"
+        },
+        "filter": {
+          "type": "object"
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "name-asc",
+            "name-desc",
+            "updated-desc",
+            "updated-asc",
+            "created-desc",
+            "created-asc"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "library_get",
+    "description": "Read a saved record, or a full preset revision. History includes actual prompts, settings, payload and metadata.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "preset",
+            "character",
+            "base",
+            "uc",
+            "params",
+            "wildcard",
+            "history"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "library_revisions",
+    "description": "List full preset save history.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "library_thumbnail",
+    "description": "Return the saved thumbnail at original quality.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "preset",
+            "character"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "library_create",
+    "description": "Save a new shared preset or wildcard. Ignores embedded ids. Omit data to use the current editor.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "preset",
+            "character",
+            "base",
+            "uc",
+            "params",
+            "wildcard"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Character index, zero based."
+        },
+        "data": {
+          "type": "object",
+          "description": "Complete record or prompt/undesired, params, character category/subCategory. Wildcard requires key and entries or text. Defaults to sequential on creation."
+        },
+        "from_workspace": {
+          "type": "boolean",
+          "description": "Use current editor as base. Defaults true when data omitted."
+        },
+        "thumbnail": {
+          "type": "object",
+          "properties": {
+            "data": {
+              "type": "string"
+            },
+            "mimeType": {
+              "type": "string",
+              "enum": [
+                "image/png",
+                "image/webp",
+                "image/jpeg"
+              ]
+            }
+          },
+          "required": [
+            "data",
+            "mimeType"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "library_update",
+    "description": "Replace a shared record. Supply updated_at from the last read to guard against overwrites.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "preset",
+            "character",
+            "base",
+            "uc",
+            "params",
+            "wildcard"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Character index, zero based."
+        },
+        "data": {
+          "type": "object",
+          "description": "Complete record or prompt/undesired, params, character category/subCategory. Wildcard requires key and entries or text. Defaults to sequential on creation."
+        },
+        "from_workspace": {
+          "type": "boolean",
+          "description": "Use current editor as base. Defaults true when data omitted."
+        },
+        "thumbnail": {
+          "type": "object",
+          "properties": {
+            "data": {
+              "type": "string"
+            },
+            "mimeType": {
+              "type": "string",
+              "enum": [
+                "image/png",
+                "image/webp",
+                "image/jpeg"
+              ]
+            }
+          },
+          "required": [
+            "data",
+            "mimeType"
+          ],
+          "additionalProperties": false
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "updated_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "library_delete",
+    "description": "Delete one shared record by kind and id, including associated files.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "preset",
+            "character",
+            "base",
+            "uc",
+            "params",
+            "wildcard",
+            "history"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "delete"
+    }
+  },
+  {
+    "name": "category_list",
+    "description": "List character categories and subcategories.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "category_add",
+    "description": "Create a category, or a subcategory when parent is supplied.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "parent": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "wildcard_preview",
+    "description": "Sample an entry without advancing the sequence. Set export_text for the UTF-8 text used by the app export.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "export_text": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "wildcard_reset",
+    "description": "Reset sequential selection for a saved wildcard.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "history_images",
+    "description": "Return selected original PNGs in order. For large transfers use one id at a time or history_chunk.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "history_chunk",
+    "description": "Read a byte range of one original PNG as base64, with total size and SHA256. Offset is in bytes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "offset",
+        "length"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "history_export",
+    "description": "Save selected (ids) or all (all=true) PNGs without overwrite to the app export folder.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        },
+        "all": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "history_delete",
+    "description": "Delete selected history records and their files.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]+$"
+          }
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "delete"
+    }
+  },
+  {
+    "name": "editor_options",
+    "description": "List model profiles, active generation modes, resolution presets and camera controls.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "workspace_get",
+    "description": "Read this operator’s current preset, prompts, camera, generation mode and undo state. Images are retrieved separately.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "workspace_edit",
+    "description": "Patch the current draft. Model and Effort switch first. Supplied characters replace the list. Prompts are literal.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "base": {
+          "type": "string"
+        },
+        "undesired": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object",
+          "properties": {
+            "model": {
+              "type": "string",
+              "enum": [
+                "nai-diffusion-5-full",
+                "nai-diffusion-5-curated"
+              ]
+            },
+            "effort": {
+              "type": "string",
+              "enum": [
+                "high",
+                "medium"
+              ]
+            },
+            "dataset": {
+              "type": "string",
+              "enum": [
+                "anime",
+                "furry"
+              ]
+            },
+            "width": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            },
+            "steps": {
+              "type": "integer"
+            },
+            "scale": {
+              "type": "number"
+            },
+            "cfg_rescale": {
+              "type": "number"
+            },
+            "sampler": {
+              "type": "string",
+              "enum": [
+                "k_euler_ancestral",
+                "k_euler",
+                "k_dpmpp_2s_ancestral",
+                "k_dpmpp_2m_sde",
+                "k_dpmpp_2m",
+                "k_dpmpp_sde"
+              ]
+            },
+            "seed": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "extra_noise_seed": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "n_samples": {
+              "type": "integer",
+              "enum": [
+                1
+              ]
+            },
+            "noise_schedule": {
+              "type": "string"
+            },
+            "qualityToggle": {
+              "type": "boolean"
+            },
+            "qualityPreset": {
+              "type": "string",
+              "enum": [
+                "standard",
+                "light",
+                "none"
+              ]
+            },
+            "ucPreset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "transparentBackground": {
+              "type": "boolean"
+            },
+            "sm": {
+              "type": "boolean"
+            },
+            "sm_dyn": {
+              "type": "boolean"
+            },
+            "dynamic_thresholding": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "characters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "prompt": {
+                "type": "string"
+              },
+              "undesired": {
+                "type": "string"
+              },
+              "position_mode": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "custom"
+                ]
+              },
+              "centers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "y": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "position_mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "custom"
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "workspace_reset",
+    "description": "Clear the temporary workbench including images and camera. Undoable. Saved data is retained.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "delete"
+    }
+  },
+  {
+    "name": "workspace_previous",
+    "description": "Swap the current preset with the preceding workbench. This is separate from step-by-step undo.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "workspace_restore",
+    "description": "Restore the last saved or loaded full preset for this operator.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "workspace_undo",
+    "description": "Undo the preceding draft operation, including image state.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "workspace_redo",
+    "description": "Reapply the undone draft operation.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "character_edit",
+    "description": "Patch or move a character by index. Omit index to add a slot. Use to for its final zero-based position.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based character slot. Omit for Base on prompt operations."
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based character slot. Omit for Base on prompt operations."
+        },
+        "character": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "undesired": {
+              "type": "string"
+            },
+            "position_mode": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "custom"
+              ]
+            },
+            "centers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "character_remove",
+    "description": "Remove a character from the temporary draft. No saved file is changed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based character slot. Omit for Base on prompt operations."
+        }
+      },
+      "required": [
+        "index"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "delete"
+    }
+  },
+  {
+    "name": "prompt_edit",
+    "description": "Replace a UTF-16 range with literal text or a stored wildcard by ID. With no range, replace the field. For insertion set start alone.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based character slot. Omit for Base on prompt operations."
+        },
+        "field": {
+          "type": "string",
+          "enum": [
+            "positive",
+            "undesired"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "wildcard_id": {
+          "type": "string"
+        },
+        "start": {
+          "type": "integer"
+        },
+        "end": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "field"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "prompt_transfer",
+    "description": "Apply Metadata Reader field transfers atomically with its append, replace and new-slot rules. Destination 0 is Base, 1 is first character.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "integer"
+                  },
+                  "number": {
+                    "type": "integer"
+                  },
+                  "field": {
+                    "type": "string",
+                    "enum": [
+                      "positive",
+                      "undesired"
+                    ]
+                  }
+                },
+                "required": [
+                  "image",
+                  "number",
+                  "field"
+                ],
+                "additionalProperties": false
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "0 for Base, 1 for the first character; subsequent numbers can create new slots."
+              },
+              "field": {
+                "type": "string",
+                "enum": [
+                  "positive",
+                  "undesired"
+                ]
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "replace",
+                  "append"
+                ]
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "number",
+              "field",
+              "mode",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "preset_apply",
+    "description": "Load a saved preset into this draft, optionally a full preset revision. Append uses remembered or supplied UTF-16 carets. Use null for newline fallback.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "preset",
+            "character",
+            "base",
+            "uc",
+            "params"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision_id": {
+          "type": "string"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Zero-based character slot. Omit for Base on prompt operations."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "replace",
+            "append"
+          ]
+        },
+        "prompt_offset": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "undesired_offset": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "history_apply",
+    "description": "Reuse a History seed, params, full draft, new camera or recorded camera. Use the image tools for source pixels.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "part": {
+          "type": "string",
+          "enum": [
+            "seed",
+            "params",
+            "preset",
+            "camera_new",
+            "camera_resume"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "part"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "import_parse",
+    "description": "Inspect raw NovelAI JSON with the app importer without changing the draft.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "raw_json": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": true
+            }
+          ]
+        }
+      },
+      "required": [
+        "raw_json"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "import_apply",
+    "description": "Apply raw JSON or the import_result from the app JSON/image reader. Omit options for all fields. camera_new starts a fresh camera from the imported draft.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "raw_json": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": true
+            }
+          ]
+        },
+        "import_result": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "camera_new": {
+          "type": "boolean"
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "applyBasePrompt": {
+              "type": "boolean"
+            },
+            "applyUndesired": {
+              "type": "boolean"
+            },
+            "applyCharacters": {
+              "type": "boolean"
+            },
+            "applyParams": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "camera_get",
+    "description": "Inspect current camera, generated copy and conflicts, list saved work, or fetch one work by id.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "list": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "camera_edit",
+    "description": "Patch camera, optionally reset first. Set enabled to apply it on generation. Does not overwrite prompt text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "reset": {
+          "type": "boolean"
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "excludeBaseTags": {
+              "type": "boolean"
+            },
+            "yaw": {
+              "type": "number"
+            },
+            "elevation": {
+              "type": "number"
+            },
+            "roll": {
+              "type": "number"
+            },
+            "tilt": {
+              "type": "number"
+            },
+            "pan": {
+              "type": "number"
+            },
+            "shot": {
+              "type": "string",
+              "enum": [
+                "close-up",
+                "upper body",
+                "cowboy shot",
+                "full body",
+                "wide shot"
+              ]
+            },
+            "height": {
+              "type": "string",
+              "enum": [
+                "none",
+                "eye-level",
+                "waist-level view",
+                "ground-level view"
+              ]
+            },
+            "weights": {
+              "type": "object",
+              "properties": {
+                "shot": {
+                  "type": "number"
+                },
+                "direction": {
+                  "type": "number"
+                },
+                "elevation": {
+                  "type": "number"
+                },
+                "height": {
+                  "type": "number"
+                },
+                "pan": {
+                  "type": "number"
+                },
+                "tilt": {
+                  "type": "number"
+                },
+                "roll": {
+                  "type": "number"
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "overrides": {
+              "type": "object",
+              "properties": {
+                "shot": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Use null to restore automatic wording."
+                },
+                "direction": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Use null to restore automatic wording."
+                },
+                "elevation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Use null to restore automatic wording."
+                },
+                "height": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Use null to restore automatic wording."
+                },
+                "pan": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Use null to restore automatic wording."
+                },
+                "tilt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Use null to restore automatic wording."
+                },
+                "roll": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Use null to restore automatic wording."
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "camera_save",
+    "description": "Save current camera, prompts and settings as new named work in the shared app library.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "camera_load",
+    "description": "Resume saved camera work in Text to Image mode.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "prompt_tokens",
+    "description": "Count the current editor text with the app model tokenizer and context ranges. No clipping.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "generation_preview",
+    "description": "Dry-run the current generation. Resolve random text, wildcards and camera, build payload, count tokens and estimate cost. No request, reservation or counter advancement.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "opus_available": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Optional value from account usage. If absent, eligible estimates are conditional."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "generation_cost",
+    "description": "Estimate Anlas for one image including effective reference fees. No network request.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "opus_available": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Optional value from account usage. If absent, eligible estimates are conditional."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "image_status",
+    "description": "Inspect working source, model-specific controls, mask coverage, background, local edits, composition and reference cards.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "image_source",
+    "description": "Set or clear the generation source and reset mask. Original bytes are kept. Choose one of data, history_id or from. Defaults to original. Indices start at 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "clear": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "text-to-image",
+            "image-to-image",
+            "inpaint"
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "image_settings",
+    "description": "Change generation mode and per-model image settings. Fixed backgrounds use Inpaint strength 1.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "text-to-image",
+            "image-to-image",
+            "inpaint"
+          ]
+        },
+        "i2iStrength": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1
+        },
+        "i2iNoise": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.99
+        },
+        "inpaintStrength": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1
+        },
+        "generationPadding": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32,
+          "multipleOf": 4
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "image_mask",
+    "description": "Replace with matching PNG, clear, or paint on the current mask in source pixels. RGB selects white on black, alpha selects opaque pixels. History masks use RGB.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "channel": {
+          "type": "string",
+          "enum": [
+            "rgb",
+            "alpha"
+          ]
+        },
+        "clear": {
+          "type": "boolean"
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "brush",
+                  "eraser"
+                ]
+              },
+              "size": {
+                "type": "number",
+                "minimum": 4,
+                "maximum": 240
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "tool",
+              "points"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "image_read",
+    "description": "Return selected image bytes. Optional offset and length read a base64 byte range. Choose one of data, history_id or from. Defaults to original. Indices start at 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "image_metadata",
+    "description": "Read metadata with the app importer for later import_result application. Choose one of data, history_id or from. Defaults to original. Indices start at 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "image_canvas",
+    "description": "Apply ordered edits. Omit input to continue on Canvas or start from original. Use image_read from canvas for preview.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "pen",
+                  "eraser",
+                  "fill",
+                  "crop",
+                  "resize"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[a-fA-F0-9]{6}$"
+              },
+              "size": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 500
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              },
+              "x": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "tool"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "actions"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "pixel_detect",
+    "description": "Suggest Pixel Snap grid and confidence without mutating the workspace. Choose one of data, history_id or from. Defaults to original. Indices start at 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "pixel_snap",
+    "description": "Create Pixel Snap preview. Use image_read from pixel for PNG. Choose one of data, history_id or from. Defaults to original. Indices start at 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "gridX": {
+              "type": "number"
+            },
+            "gridY": {
+              "type": "number"
+            },
+            "offsetX": {
+              "type": "number"
+            },
+            "offsetY": {
+              "type": "number"
+            },
+            "edges": {
+              "type": "string",
+              "enum": [
+                "keep",
+                "crop"
+              ]
+            },
+            "palette": {
+              "type": "string",
+              "enum": [
+                "preserve",
+                "auto",
+                "limit"
+              ]
+            },
+            "alpha": {
+              "type": "string",
+              "enum": [
+                "binary",
+                "preserve"
+              ]
+            },
+            "colors": {
+              "type": "integer"
+            },
+            "threshold": {
+              "type": "integer"
+            },
+            "scale": {
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "image_local_save",
+    "description": "Store current Canvas or Pixel Snap result in History with no NovelAI call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tool": {
+          "type": "string",
+          "enum": [
+            "canvas",
+            "pixel-snap"
+          ]
+        },
+        "prompt_source": {
+          "type": "string",
+          "enum": [
+            "original",
+            "current"
+          ]
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "director_tokens",
+    "description": "Count a Director prompt with the app CLIP tokenizer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "image_prepare",
+    "description": "Review a fixed image operation and estimate Anlas. May check account, never generates. Use composition_edit first for composition. Choose one of data, history_id or from. Defaults to original. Indices start at 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "tool": {
+          "type": "string",
+          "enum": [
+            "enhance",
+            "max-enhance",
+            "upscale",
+            "outpaint",
+            "focused-inpaint",
+            "composition",
+            "bg-removal",
+            "lineart",
+            "sketch",
+            "colorize",
+            "emotion",
+            "declutter",
+            "declutter-keep-bubbles"
+          ]
+        },
+        "prompt_source": {
+          "type": "string",
+          "enum": [
+            "current",
+            "original"
+          ]
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "effort": {
+              "type": "string",
+              "enum": [
+                "high",
+                "medium"
+              ]
+            },
+            "inpaint_strength": {
+              "type": "number"
+            },
+            "image_strength": {
+              "type": "number"
+            },
+            "image_noise": {
+              "type": "number"
+            },
+            "padding": {
+              "type": "integer"
+            },
+            "seam": {
+              "type": "integer"
+            },
+            "magnitude": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            "strength": {
+              "type": "number"
+            },
+            "noise": {
+              "type": "number"
+            },
+            "factor": {
+              "type": "number"
+            },
+            "prompt": {
+              "type": "string"
+            },
+            "emotion": {
+              "type": "string",
+              "enum": [
+                "neutral",
+                "happy",
+                "sad",
+                "angry",
+                "scared",
+                "surprised",
+                "tired",
+                "excited",
+                "nervous",
+                "thinking",
+                "confused",
+                "shy",
+                "disgusted",
+                "smug",
+                "bored",
+                "laughing",
+                "irritated",
+                "aroused",
+                "embarrassed",
+                "worried",
+                "love",
+                "determined",
+                "hurt",
+                "playful"
+              ]
+            },
+            "defry": {
+              "type": "integer"
+            },
+            "extension": {
+              "type": "object",
+              "properties": {
+                "top": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "left": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "right": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bottom": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "selection": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "y": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "width": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
+              "additionalProperties": false
+            },
+            "context": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "_meta": {
+      "chaessi.dev/effect": "prepare"
+    }
+  },
+  {
+    "name": "image_run",
+    "description": "Queue the reviewed operation once. May consume Anlas. Check job_status after uncertain delivery. IDs deduplicate per actor during this app run only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "prepared_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "request_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "prepared_id",
+        "request_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "_meta": {
+      "chaessi.dev/effect": "paid"
+    }
+  },
+  {
+    "name": "image_variant",
+    "description": "Save an existing alternate result to a new History item at zero cost.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "index"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "composition_edit",
+    "description": "Start with image input, current source, draft or restore_id. Continue by omitting inputs. Transform in frame pixels and radians, paint in frame pixels, set source/frame character bindings.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "restore_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "draft": {
+          "type": "object"
+        },
+        "use_current_preset": {
+          "type": "boolean"
+        },
+        "transform": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "angle": {
+              "type": "number"
+            },
+            "scale": {
+              "type": "number"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "source",
+              "frame"
+            ]
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "edge": {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "bottom",
+                  "left",
+                  "right"
+                ]
+              },
+              "delta": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "edge",
+              "delta"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "effort": {
+              "type": "string",
+              "enum": [
+                "high",
+                "medium"
+              ]
+            },
+            "inpaint_strength": {
+              "type": "number"
+            },
+            "image_strength": {
+              "type": "number"
+            },
+            "image_noise": {
+              "type": "number"
+            },
+            "padding": {
+              "type": "integer"
+            },
+            "seam": {
+              "type": "integer"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "strokes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "brush",
+                  "eraser"
+                ]
+              },
+              "size": {
+                "type": "number",
+                "minimum": 4,
+                "maximum": 240
+              },
+              "points": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "number"
+                    },
+                    "y": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "tool",
+              "points"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "clear_mask": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "composition_export",
+    "description": "Return the current composition as the app’s editable JSON draft including original PNG and manual mask.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "background_list",
+    "description": "List shared backgrounds and saved spots, or read one by id.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "background_read",
+    "description": "Read a shared background or spot PNG.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "mask_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "background_save",
+    "description": "Save the current source to the shared background library. Optionally lock and switch to Inpaint.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "lock": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "background_use",
+    "description": "Load a saved background in Inpaint. Optional mask_id applies a saved spot. Set lock to fix or release the source.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "mask_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "lock": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "background_lock",
+    "description": "Toggle fixed background. Locking saves an unsaved source and selects Inpaint.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "lock": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lock"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "background_rename",
+    "description": "Rename a saved background.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "background_spot_save",
+    "description": "Add the current mask as a named spot on the current saved background.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "background_delete",
+    "description": "Delete the shared background with its spots, or just mask_id if given. History is preserved.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "mask_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "delete"
+    }
+  },
+  {
+    "name": "background_pairs",
+    "description": "Export selected Inpaint results and original backgrounds in the existing ZIP format.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "reference_add",
+    "description": "Register a Precise Reference. Original bytes remain separate from V5 request crop. Choose one of data, history_id or from. Defaults to original. Indices start at 0.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "string",
+          "description": "Raw base64 PNG, JPEG or WebP, without data URI prefix. Canvas/tools/composition require PNG."
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "history_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "asset": {
+          "type": "string",
+          "enum": [
+            "image",
+            "source",
+            "mask",
+            "generationMask"
+          ]
+        },
+        "from": {
+          "type": "string",
+          "enum": [
+            "original",
+            "source",
+            "canvas",
+            "pixel",
+            "mask",
+            "binary",
+            "reference",
+            "composition",
+            "manual"
+          ]
+        },
+        "reference_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "character",
+            "character&style",
+            "style",
+            "outfit"
+          ]
+        },
+        "strength": {
+          "type": "number"
+        },
+        "fidelity": {
+          "type": "number"
+        },
+        "preferSameOutfit": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "reference_edit",
+    "description": "Update a reference card and/or move it to index (zero based).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "character",
+            "character&style",
+            "style",
+            "outfit"
+          ]
+        },
+        "strength": {
+          "type": "number"
+        },
+        "fidelity": {
+          "type": "number"
+        },
+        "preferSameOutfit": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "reference_remove",
+    "description": "Remove one registered reference or clear the current list with all=true. Leaves saved entries intact.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "all": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "delete"
+    }
+  },
+  {
+    "name": "reference_list",
+    "description": "List shared saved reference entries or read a single entry with asset slot numbers.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "single",
+            "set"
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "reference_asset",
+    "description": "Get original image, thumbnail or saved encoding bytes by entry id, version and asset slot.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "slot"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "read"
+    }
+  },
+  {
+    "name": "reference_save",
+    "description": "Save one registered card by card_id, or the whole current set if omitted.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "card_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "reference_replace",
+    "description": "Replace a saved entry of the same scope. Requires the current version.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "card_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "name",
+        "id",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "reference_rename",
+    "description": "Rename a shared entry using its current version.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "reference_use",
+    "description": "Append a saved single reference or load a set in place of the current cards.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "write"
+    }
+  },
+  {
+    "name": "reference_delete",
+    "description": "Delete saved entries by id and version.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "chaessi.dev/effect": "delete"
+    }
+  }
+]

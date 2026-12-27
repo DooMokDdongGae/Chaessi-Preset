@@ -1,3 +1,5 @@
+import { curatedPrompt } from "../adapters/curated-prompt.js";
+import { NOVELAI_V5_CURATED_MODEL, getModelProfile } from "../state/model-profiles.js";
 import { applyQualityToPrompt } from "../adapters/novelai-v5-full.js";
 
 export const NOVELAI_V45_FULL_TOKEN_PROFILE = Object.freeze({
@@ -31,6 +33,12 @@ export const NOVELAI_V5_FULL_TOKEN_PROFILE = Object.freeze({
   ]),
 });
 
+export const NOVELAI_V5_CURATED_TOKEN_PROFILE = Object.freeze({
+  ...NOVELAI_V5_FULL_TOKEN_PROFILE,
+  model: NOVELAI_V5_CURATED_MODEL,
+  promptLimit: getModelProfile(NOVELAI_V5_CURATED_MODEL).tokenLimit,
+});
+
 const RANDOM_BLOCK_PATTERN = /\|\|([\s\S]*?)\|\|/g;
 
 export function analyzePresetPromptTokens(
@@ -42,7 +50,7 @@ export function analyzePresetPromptTokens(
   const params = preset?.params ?? {};
   const medium = params.model === "nai-diffusion-5-full" && params.effort === "medium";
   const characters = Array.isArray(promptParts.characters)
-    ? promptParts.characters.slice(0, profile.model === "nai-diffusion-5-full" ? 32 : 6).filter((character) => character?.enabled !== false)
+    ? promptParts.characters.slice(0, getModelProfile(profile.model).maxCharacters).filter((character) => character?.enabled !== false)
     : [];
   const rawBaseVariants = expandRandomPrompt(
     promptParts.base,
@@ -50,7 +58,7 @@ export function analyzePresetPromptTokens(
     tokenizer,
   );
   const basePrompt = countVariantSet(
-    transformVariantSet(rawBaseVariants, (text) => applyQuality(text, params, profile)),
+    transformVariantSet(rawBaseVariants, (text) => curatedPrompt(preset, applyQuality(text, params, profile))),
     tokenizer,
   );
   const characterPrompts = characters.map((character) => countPromptText(

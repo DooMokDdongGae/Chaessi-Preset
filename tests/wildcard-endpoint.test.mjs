@@ -17,7 +17,7 @@ test("HTTP store, frozen preparation, and High/Medium request/History across V5 
   }
   try {
     for (let i = 0; i < 80; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch {} await new Promise(r => setTimeout(r, 100)); }
-    const tops = (await request("/api/wildcards", { key: "tops", text: "blue shirt\nwhite shirt" })).wildcard;
+    let tops = (await request("/api/wildcards", { key: "tops", text: "blue shirt\nwhite shirt" })).wildcard;
     await request("/api/wildcards", { key: "poses", text: "standing\nsitting" });
     await request("/api/wildcards", { key: "tops", text: "duplicate" }, 409);
     await request("/api/wildcards", { key: "empty", text: "\n" }, 400);
@@ -53,7 +53,7 @@ test("HTTP store, frozen preparation, and High/Medium request/History across V5 
         assert.equal(JSON.stringify(history).includes("||"), false);
         assert.equal(history.internal_preset.model_states, undefined);
         await request("/api/novelai/generate", { prepared_id: prepared.prepared_id }, 409);
-        await request("/api/wildcards", { ...tops, entries: tops.entries });
+        tops = (await request("/api/wildcards", { ...edited.wildcard, entries: tops.entries })).wildcard;
       }
     }
     const missing = createDefaultPreset({ params: { model: "nai-diffusion-5-full" }, prompt_parts: { base: "__not_here__" } });

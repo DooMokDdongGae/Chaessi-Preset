@@ -105,10 +105,10 @@ export function attachTransfer(window, origin) {
   contents.on("will-redirect", event => event.preventDefault());
   contents.on("did-navigate", retire);
   contents.on("render-process-gone", retire);
-  app.on("before-quit", retire);
+  app.on("will-quit", retire);
   window.once("closed", () => {
     retire();
-    app.off("before-quit", retire);
+    app.off("will-quit", retire);
     ipcMain.removeHandler("transfer:ready");
     ipcMain.removeHandler("transfer:finish");
     ipcMain.removeAllListeners("transfer:reply");

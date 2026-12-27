@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/src/ui/workbench.css" />
     <link rel="stylesheet" href="/src/ui/multilingual.css" />
     <link rel="stylesheet" href="/src/ui/image-tools.css" />
+    <link rel="stylesheet" href="/src/ui/background-lock.css" />
   </head>
   <body>
     <header class="app-header">
@@ -96,6 +97,7 @@
                   <select id="paramModel">
                     <option value="nai-diffusion-4-5-full" disabled>V4.5 Full (legacy data)</option>
                     <option value="nai-diffusion-5-full">V5 Full</option>
+                    <option value="nai-diffusion-5-curated">V5 Curated</option>
                   </select>
                 </label>
                 <label id="effortField">Effort <select id="paramEffort"><option value="high">High</option><option value="medium">Medium</option><option value="unknown" disabled>Unknown — choose Effort</option></select></label>
@@ -373,6 +375,47 @@
                   </div>
                   <p class="mode-help">Paint the area NovelAI should regenerate. Unpainted areas are preserved.</p>
                 </section>
+                <section class="background-lock-panel" id="backgroundLockPanel" aria-labelledby="backgroundLockHeading" hidden>
+                  <div class="section-row">
+                    <h3 id="backgroundLockHeading">Fixed background</h3>
+                    <label class="inline background-lock-toggle"><input type="checkbox" id="backgroundLockToggle" /> Lock this background</label>
+                  </div>
+                  <p class="mode-help">Paint only where the character goes. Leave light sources and the surrounding scene unpainted so the character follows the background's color, layout and light.</p>
+                  <p class="background-lock-status" id="backgroundLockStatus" role="status"></p>
+                  <p class="background-mask-coverage" id="backgroundMaskCoverage" role="status"></p>
+                  <details class="background-lock-section" open>
+                    <summary>Background library</summary>
+                    <div class="background-save-row">
+                      <input id="backgroundNameInput" type="text" maxlength="80" placeholder="Background name" />
+                      <button type="button" id="saveBackgroundButton">Save current source</button>
+                    </div>
+                    <div class="background-library-list" id="backgroundLibraryList"></div>
+                  </details>
+                  <details class="background-lock-section" open>
+                    <summary>Character spots</summary>
+                    <div class="background-spot-list" id="backgroundSpotList"></div>
+                    <div class="background-save-row">
+                      <input id="backgroundSpotName" type="text" maxlength="80" placeholder="Spot name" />
+                      <button type="button" id="saveBackgroundSpotButton">Save current mask as spot</button>
+                    </div>
+                  </details>
+                  <div class="background-repeat-row">
+                    <label class="inline">Repeat
+                      <input id="backgroundRepeatCount" type="number" min="1" max="20" step="1" value="4" />
+                    </label>
+                    <button type="button" class="primary" id="backgroundRepeatButton">Generate repeatedly</button>
+                    <button type="button" id="backgroundRepeatStopButton" hidden>Stop after current image</button>
+                    <output id="backgroundRepeatProgress" aria-live="polite"></output>
+                  </div>
+                  <details class="background-lock-section" open>
+                    <summary>Results on this background</summary>
+                    <div class="background-result-list" id="backgroundResultList"></div>
+                    <div class="actions compact-actions">
+                      <button type="button" id="exportBackgroundResultsButton" disabled>Export all as pairs (ZIP)</button>
+                    </div>
+                    <p class="mode-help">A pair ZIP holds the original background, the result, the result cut to the inpaint area, and the masks, all on the same canvas. Cut out the character and composite it in your own editor.</p>
+                  </details>
+                </section>
               </section>
               <section class="precise-reference-panel" id="preciseReferencePanel" tabindex="0" aria-labelledby="preciseReferenceHeading">
                 <div class="section-row">
@@ -427,13 +470,18 @@
               </div>
               <div class="actions compact-actions">
                 <button id="loadHistoryButton">Load History</button>
-                <button id="historyEnterSelectionButton" type="button">Select to delete</button>
+                <button id="historyEnterSelectionButton" type="button">Select images</button>
               </div>
             </div>
             <div id="historySelectionToolbar" class="history-selection-toolbar" hidden>
-              <strong id="historySelectionCount">0 selected</strong>
+              <div>
+                <strong id="historySelectionCount">0 selected</strong>
+                <div id="historySaveStatus" role="status" aria-live="polite"></div>
+              </div>
               <div class="actions compact-actions">
                 <button id="historySelectVisibleButton" type="button">Select displayed</button>
+                <button id="historySelectAllButton" type="button">Select all results</button>
+                <button id="historySaveSelectedButton" type="button" disabled>Save selected</button>
                 <button id="historyClearSelectionButton" type="button">Clear selection</button>
                 <button id="historyDeleteSelectedButton" class="danger-button" type="button" disabled>Delete selected</button>
                 <button id="historyCancelSelectionButton" type="button">Cancel</button>
@@ -622,6 +670,7 @@
           <button type="button" id="dialogSaveAsCharacterPresetButton">Save As</button>
           <button type="button" id="dialogRefreshCharacterPresetButton">Refresh List</button>
           <button type="button" id="dialogApplyCharacterPresetButton">Load Preset</button>
+          <button type="button" id="dialogAddCharacterPresetButton" title="Keep this slot and append the preset prompt">Add to Prompt</button>
           <button type="button" id="dialogDeleteCharacterPresetButton">Delete Selected</button>
           <button type="button" id="manageCharacterPresetCategoriesButton">Manage Categories</button>
         </div>
@@ -707,6 +756,15 @@
       <div class="dialog-header"><div><h2>App info</h2><p id="aboutVersion" data-no-i18n>Chaessi Preset —</p><p id="aboutChannel"></p></div><button type="button" id="aboutCloseButton">Close</button></div>
       <p>Read the complete guide, including Wildcards, without internet.</p>
       <div class="actions"><button type="button" id="openIntegratedManual">Open Help Center</button><button type="button" data-manual-jump="start">Getting started</button><button type="button" data-manual-jump="image-tools">Image tools guide</button></div>
+      <section class="desktop-settings" id="desktopSettings" aria-labelledby="desktopHeading" hidden>
+        <h3 id="desktopHeading">Startup and background</h3>
+        <label><input id="closeToTray" type="checkbox" disabled /> Keep running in the tray when the window closes</label>
+        <p class="summary">By default, closing the window quits the app. To stop the app in the background, choose Quit from the tray icon menu.</p>
+        <label><input id="launchAtLogin" type="checkbox" disabled /> Start in the background at Windows sign-in</label>
+        <p class="summary">If you move or rename the executable, turn startup off first and turn it back on at the new location.</p>
+        <p id="desktopStatus" role="status" aria-live="polite"></p>
+        <p class="summary">MCP is optional. Depending on its permissions, a connected AI can read presets and History, process prompts and images, save, change or delete presets, and spend Anlas to generate or edit images. Review permissions and approvals in your AI client.</p>
+      </section>
       <section class="support-card" aria-labelledby="supportHeading">
         <h3 id="supportHeading">Support Chaessi Preset</h3>
         <p class="summary" data-no-i18n>DooMokDdongGae</p>

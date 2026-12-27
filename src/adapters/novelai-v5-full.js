@@ -1,5 +1,6 @@
 import { NOVELAI_V5_GENERATE_ENDPOINT } from "../state/defaults.js";
-import { getEffectiveParams, getPresetEffort, getV5ApiModel, isV5ApiModel, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL } from "../state/model-profiles.js";
+import { curatedPrompt } from "./curated-prompt.js";
+import { isV5Model, NOVELAI_V5_CURATED_MODEL, getEffectiveParams, getPresetEffort, getV5ApiModel, isV5ApiModel, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL } from "../state/model-profiles.js";
 import { normalizeCenters, PRESET_SCHEMA } from "../state/preset-schema.js";
 import {resolutionError} from '../state/resolutions.js';
 
@@ -17,8 +18,11 @@ const UC_PRESETS = Object.freeze([
 ]);
 
 export function buildV5GeneratePayload(preset, { policy = "official" } = {}) {
-  if (preset?.params?.model !== NOVELAI_V5_FULL_MODEL) throw new Error("V5 adapter requires the V5 Full model.");
+  if (!isV5Model(preset?.params?.model)) throw new Error("V5 adapter requires a V5 model.");
   const params = getEffectiveParams(preset);
+  if (params.model === NOVELAI_V5_CURATED_MODEL && Number(params.scale) > 10) {
+    throw new Error("V5 Curated supports Guidance up to 10.");
+  }
   const medium = getPresetEffort(preset) === "medium";
   const preserveInpaint = policy === "chaessi-inpaint-strategy";
   const qualityId = Object.hasOwn(QUALITY, params.qualityPreset) ? params.qualityPreset : "standard";
@@ -27,6 +31,7 @@ export function buildV5GeneratePayload(preset, { policy = "official" } = {}) {
   const base = String(preset.prompt_parts?.base || "");
   const qualityParts = [transparent ? "transparent background" : "", quality.suffix].filter(Boolean);
   let input = preserveInpaint ? [base, ...qualityParts].filter(Boolean).join(", ") : applyQualityToPrompt(base, qualityParts.join(", "));
+  input = curatedPrompt(preset, input);
   const ucIndex = Math.max(0, Math.min(integer(params.ucPreset, 0), UC_PRESETS.length - 1));
   const ucPreset = UC_PRESETS[ucIndex];
   const negative = applyUcPreset(preserveInpaint && !medium ? base : input, medium ? "" : String(preset.prompt_parts?.undesired || ""), ucPreset);
@@ -89,12 +94,12 @@ export function validateV5Payload(payload) {
   const errors = [];
   const sizeError=resolutionError(payload?.parameters?.width,payload?.parameters?.height);
   if(sizeError)errors.push(sizeError);
-  if (![NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL].includes(payload?.model) || payload?.action !== "generate") errors.push("V5 T2I model or action is invalid");
+  if (![NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL].includes(payload?.model) || payload?.action !== "generate") errors.push("V5 T2I model or action is invalid");
   if (payload?.parameters?.params_version !== 4) errors.push("V5 params_version must be 4");
   if (payload?.parameters?.stream !== "msgpack" || payload?.parameters?.image_format !== "webp") errors.push("V5 stream transport parameters are invalid");
   if (payload?.parameters?.straight_alpha !== true || payload?.parameters?.legacy_uc !== false) errors.push("V5 alpha or UC compatibility fields are invalid");
   if (!Array.isArray(payload?.parameters?.characterPrompts) || payload.parameters.characterPrompts.length > 32) errors.push("V5 Character Prompt array is invalid");
-  if (payload?.parameters?.n_samples !== 1) errors.push("V5 Full supports one image per request");
+  if (payload?.parameters?.n_samples !== 1) errors.push("Generate one image per request");
   if (payload?.parameters?.image !== undefined || payload?.parameters?.mask !== undefined) errors.push("V5 T2I payload contains source assets");
   for (const key of ["director_reference_images", "reference_image_multiple", "controlnet_condition"]) if (payload?.parameters?.[key] !== undefined) errors.push(`V5 T2I payload contains unsupported ${key}`);
   errors.push(...validateMediumContract(payload));

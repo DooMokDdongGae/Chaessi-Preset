@@ -1,3 +1,4 @@
+import {NOVELAI_V5_CURATED_MODEL} from '../state/model-profiles.js';
 import {confirmAction} from './confirmation.js';
 import {protectWindowClose} from './window-close-guard.js';
 import {getJson,postJson} from '../api/client.js';
@@ -49,7 +50,12 @@ export function createImageToolsController({getLatest,getViewed,getPreset,onSave
   loadDirectorTokenizer().then(value=>{tokenizer=value;updateCount();}).catch(updateCount);$('toolDirectorPrompt').addEventListener('input',updateCount);
   function status(message,error=false){$('toolStatus').textContent=error?t('Error details: {details}',{details:message}):message;$('toolStatus').classList.toggle('error',error);}
   function invalidate(){prepared=null;$('toolRun').disabled=true;$('toolCost').textContent='Choose an image and review the operation.';}
-  function render(){const tool=$('toolKind').value;dialog.querySelectorAll('[data-tool-group]').forEach(node=>node.hidden=!node.dataset.toolGroup.split(' ').includes(tool));$('toolIndividualSettings').hidden=!$('toolIndividual').checked;$('toolMagnitude').disabled=busy||$('toolIndividual').checked;$('toolOutpaintComposition').disabled=busy||!source;$('toolSelection').hidden=tool!=='focused-inpaint'&&!(tool==='canvas'&&$('toolBrush').value==='select');drawSelection();}
+  function render(){
+    const model = $('toolPromptSource').value === 'current' ? $('paramModel').value : source?.originalModel;
+    const curated = model === NOVELAI_V5_CURATED_MODEL;
+    $('toolEffort').closest('label').hidden = curated;
+    if (curated) $('toolEffort').value = 'high';
+    const tool=$('toolKind').value;dialog.querySelectorAll('[data-tool-group]').forEach(node=>node.hidden=!node.dataset.toolGroup.split(' ').includes(tool));$('toolIndividualSettings').hidden=!$('toolIndividual').checked;$('toolMagnitude').disabled=busy||$('toolIndividual').checked;$('toolOutpaintComposition').disabled=busy||!source;$('toolSelection').hidden=tool!=='focused-inpaint'&&!(tool==='canvas'&&$('toolBrush').value==='select');drawSelection();}
   function rect(){return Object.fromEntries(['x','y','width','height'].map(key=>[key,num('toolRect-'+key)]));}
   function drawSelection(){const r=rect(),s=editor.size(),el=$('toolSelection');el.style.left=`${r.x/s.width*100}%`;el.style.top=`${r.y/s.height*100}%`;el.style.width=`${r.width/s.width*100}%`;el.style.height=`${r.height/s.height*100}%`;}
   async function canDiscard(){return !editor.isDirty()||confirmAction(t('Discard unsaved canvas edits?'));}
@@ -64,7 +70,7 @@ export function createImageToolsController({getLatest,getViewed,getPreset,onSave
     dialog.querySelector('.tool-image-stage').scrollTop=0;
     for(const [key,value] of Object.entries({x:0,y:0,width:Math.min(128,s.width),height:Math.min(128,s.height)}))$('toolRect-'+key).value=value;
     $('toolVariants').replaceChildren();['toolDownload','toolUseI2I','toolUseInpaint','toolUseNext'].forEach(id=>$(id).hidden=true);
-    if(item.id){const data=await getJson('/api/generations/'+encodeURIComponent(item.id));$('toolEffort').value=data.generation.internal_preset?.params?.effort??'high';$('toolPromptInfo').textContent=data.generation.internal_preset?.prompt_parts?.base??'';$('toolRestoreComposition').hidden=data.generation.image_operation?.tool!=='composition';}
+    if(item.id){const data=await getJson('/api/generations/'+encodeURIComponent(item.id));source={...item,originalModel:data.generation.internal_preset?.params?.model};$('toolEffort').value=data.generation.internal_preset?.params?.effort??'high';$('toolPromptInfo').textContent=data.generation.internal_preset?.prompt_parts?.base??'';$('toolRestoreComposition').hidden=data.generation.image_operation?.tool!=='composition';}
     else {$('toolPromptInfo').textContent='';$('toolEffort').value='high';$('toolRestoreComposition').hidden=true;}
     status('Ready.');render();
   }

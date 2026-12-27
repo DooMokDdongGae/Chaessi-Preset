@@ -1,0 +1,155 @@
+.background-lock-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(103, 232, 249, 0.04);
+}
+
+.background-lock-panel h3 {
+  margin: 0;
+}
+
+.background-lock-panel label.inline {
+  margin-bottom: 0;
+}
+
+.background-lock-toggle {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.background-lock-panel label.inline input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+
+.background-lock-status,
+.background-mask-coverage {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.background-lock-status.is-locked {
+  color: var(--cyan);
+}
+
+.background-mask-coverage[data-level="wide"],
+.background-mask-coverage[data-level="small"] {
+  color: var(--magenta);
+}
+
+.background-lock-section > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.background-save-row,
+.background-repeat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.background-save-row input[type="text"] {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.background-repeat-row input[type="number"] {
+  width: 4.5em;
+  margin-left: 6px;
+}
+
+.background-library-list,
+.background-result-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.background-card,
+.background-result {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.background-card.is-current {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 1px var(--cyan);
+}
+
+.background-card img,
+.background-result img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #000;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.background-card strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.background-card small,
+.background-result small {
+  color: var(--muted);
+}
+
+.background-result figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.background-spot-list {
+  display: grid;
+  gap: 4px;
+}
+
+.background-spot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.background-spot span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.background-spot.is-current span {
+  color: var(--cyan);
+  font-weight: 600;
+}
+
+.source-canvas-frame.is-source-locked {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+}
+
+.background-library-list > p,
+.background-result-list > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}

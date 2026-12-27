@@ -22,6 +22,8 @@ async function startChild(t, port, { normalStartup = false } = {}) {
     const fixture = await mkdtemp(path.join(cache, "startup-"));
     t.after(() => rm(fixture, { recursive: true, force: true }));
     for (const name of ["server.mjs", "package.json"]) await copyFile(path.join(project, name), path.join(fixture, name));
+    await mkdir(path.join(fixture, "mcp"));
+    await copyFile(path.join(project, "mcp", "actor.mjs"), path.join(fixture, "mcp", "actor.mjs"));
     await cp(path.join(project, "src"), path.join(fixture, "src"), { recursive: true });
     file = path.join(fixture, "server.mjs");
   }
@@ -31,7 +33,7 @@ async function startChild(t, port, { normalStartup = false } = {}) {
     execArgv: ["--import", new URL("./mock-pixel-resolution-provider.mjs", import.meta.url).href],
     env: {
       SystemRoot: process.env.SystemRoot,
-      PATH: process.env.PATH,
+      PATH: process.env.PATH, TEMP: profile, TMP: profile,
       PORT: String(port),
       CHAESSI_ELECTRON_SERVER: "1",
       ...(!normalStartup && { CHAESSI_PRIVATE_TEST_PROFILE: profile }),

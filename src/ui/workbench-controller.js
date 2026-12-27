@@ -188,7 +188,7 @@ export function createWorkbenchController() {
   move("#dialogCharacterPresetCards", browse);
   move("#dialogCharacterPresetPagination", browse);
   const browseActions = document.createElement("div"); browseActions.className = "actions";
-  for (const id of ["dialogRefreshCharacterPresetButton", "dialogApplyCharacterPresetButton"]) browseActions.append($(id));
+  for (const id of ["dialogRefreshCharacterPresetButton", "dialogApplyCharacterPresetButton", "dialogAddCharacterPresetButton"]) browseActions.append($(id));
   browse.append(browseActions);
   for (const node of [...presetForm.children]) {
     if (node.matches(".grid.two, .character-thumb-picker, .dialog-preview")) save.append(node);
@@ -207,7 +207,7 @@ export function createWorkbenchController() {
 
   const historyTools = document.createElement("div"); historyTools.className = "history-gallery-tools";
   historyTools.innerHTML = `<label>Search <input id="historySearch" type="search" placeholder="Seed, model, date…"></label>
-    <label>Model <select id="historyModelFilter"><option value="">All models</option><option value="nai-diffusion-4-5-full">V4.5</option><option value="nai-diffusion-5-full">V5</option></select></label>
+    <label>Model <select id="historyModelFilter"><option value="">All models</option><option value="nai-diffusion-4-5-full">V4.5</option><option value="nai-diffusion-5-full">V5 Full</option><option value="nai-diffusion-5-curated">V5 Curated</option></select></label>
     <label>Mode <select id="historyModeFilter"><option value="">All modes</option><option value="text-to-image">Text to Image</option><option value="image-to-image">Image to Image</option><option value="inpaint">Inpaint</option><option value="image-tool">Image tools</option></select></label>
     <label>Thumbnail size <input id="historyThumbSize" type="range" min="160" max="300" step="20" value="220"></label><span id="historyFilterCount" role="status"></span>`;
   $("panel-history").querySelector(".panel-heading").after(historyTools);

@@ -19,6 +19,15 @@ export function createToolCanvas(canvas,{onChange=()=>{},getMode=()=> 'view',get
   const finish=e=>{if(!drawing)return;drawing=false;if(!selectionMode()){dirty=true;onChange();}else onSelection(selection(start,point(e)));};
   canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',()=>{if(drawing&&!selectionMode()){dirty=true;onChange();}drawing=false;});
   return {
+    paint(points) {
+      const first=points[0];
+      if(getTool()==='fill')fill(first);
+      else {
+        stroke(first,{x:first.x+.01,y:first.y+.01});
+        for(let i=1;i<points.length;i++)stroke(points[i-1],points[i]);
+      }
+      dirty=true;onChange();
+    },
     async load(url){const image=new Image();image.src=url;await image.decode();if(image.width*image.height>LIMIT)throw new Error('Image dimensions exceed the tool limit.');canvas.width=image.width;canvas.height=image.height;ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0);undo=[];redo=[];dirty=false;},
     undo(){if(!undo.length)return;redo.push(snapshot());restore(undo.pop());},redo(){if(!redo.length)return;undo.push(snapshot());restore(redo.pop());},
     resize(width,height){if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width*height>LIMIT)throw new Error('Image dimensions exceed the tool limit.');checkpoint();const temp=document.createElement('canvas');temp.width=width;temp.height=height;temp.getContext('2d').drawImage(canvas,0,0,width,height);canvas.width=width;canvas.height=height;ctx.drawImage(temp,0,0);dirty=true;onChange();},
