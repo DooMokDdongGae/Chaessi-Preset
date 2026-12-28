@@ -89,7 +89,7 @@ test("normal PUBLIC startup updates the existing estimate with one mock account 
     paramModel: {value: "nai-diffusion-5-full"}, paramEffort: {value: "high"},
     paramWidth: {value: "1344"}, paramHeight: {value: "768"}, paramSteps: {value: "23"},
   };
-  globalThis.window = { promptTransfer: {} };
+  globalThis.window = { desktopPreferences: {} };
   globalThis.document = {
     createElement: () => ({ setAttribute() {} }),
     getElementById: id => nodes[id],

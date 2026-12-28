@@ -1,4 +1,5 @@
 import path from "node:path";
+import { historyFile, validSelection } from "../src/services/history-assets.js";
 import { constants } from "node:fs";
 import { copyFile, lstat, readdir, readFile, realpath } from "node:fs/promises";
 
@@ -17,9 +18,10 @@ async function copyUnique(source, destination, id) {
   }
 }
 
-// The renderer supplies IDs only. Index directory entries once, then read a
+// The renderer supplies IDs, role and zero-based index only. Index directory entries once, then read a
 // single selected sidecar at a time. Never put exported copies in userData.
-export async function exportHistory(profile, directory, ids) {
+export async function exportHistory(profile, directory, ids, {asset='image',index=0} = {}) {
+  if (!validSelection(asset,index)) throw new Error("INVALID_HISTORY_SELECTION");
   const root = await realpath(profile);
   const target = await realpath(directory);
   const relative = path.relative(root, target);
@@ -48,13 +50,13 @@ export async function exportHistory(profile, directory, ids) {
     if (!folder) continue;
     try {
       const sidecar = path.join(folder, id + ".json");
-      const image = path.join(folder, id + ".png");
-      if (!(await lstat(image)).isFile() || path.relative(image, await realpath(image)) ||
-          path.relative(sidecar, await realpath(sidecar))) continue;
-      const item = JSON.parse(await readFile(sidecar, "utf8"));
-      const stored = item.output?.image_filename;
-      if (item.generation_id !== id || (stored && path.relative(image, path.resolve(root, stored)))) continue;
-      await copyUnique(image, target, id);
+      if (!(await lstat(sidecar)).isFile() || path.relative(sidecar,await realpath(sidecar))) continue;
+      const item = JSON.parse(await readFile(sidecar,"utf8"));
+      if (item.generation_id !== id) continue;
+      const {file} = await historyFile(root,folder,item,asset,index);
+      if (!file) continue;
+      const suffix = asset === 'image' ? '' : '.'+asset+(['reference','variant'].includes(asset) ? '-'+index : '');
+      await copyUnique(file,target,id+suffix);
       saved++;
     } catch { /* A missing, locked or damaged record does not skip the next one. */ }
   }
@@ -63,15 +65,16 @@ export async function exportHistory(profile, directory, ids) {
 
 export function attachHistoryExport(window, origin, profile, dialog) {
   let busy = false;
-  window.webContents.ipc.handle("history:export", async (event, ids) => {
+  window.webContents.ipc.handle("history:export", async (event, request) => {
+    const {ids,asset='image',index=0} = Array.isArray(request) ? {ids:request} : request ?? {};
     if (busy || event.senderFrame !== window.webContents.mainFrame ||
         event.senderFrame.url !== origin + "/" || !Array.isArray(ids) || !ids.length ||
-        !ids.every(validId)) return { error: true };
+        !ids.every(validId) || !validSelection(asset,index)) return { error: true };
     busy = true;
     try {
       const choice = await dialog.showOpenDialog(window, { properties: ["openDirectory", "createDirectory"] });
       if (choice.canceled || !choice.filePaths.length) return { canceled: true };
-      return await exportHistory(profile, choice.filePaths[0], ids);
+      return await exportHistory(profile, choice.filePaths[0], ids, {asset,index});
     } catch (error) {
       return { error: true, profileDestination: error.message === "PROFILE_DESTINATION" };
     } finally {

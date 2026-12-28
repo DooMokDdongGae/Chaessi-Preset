@@ -1,3 +1,4 @@
+import {testConnection} from './ai-connect-fixture.mjs';
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { once } from "node:events";
@@ -64,7 +65,10 @@ async function start(t) {
     await rm(root, { recursive:true, force:true });
   });
   const calls = [];
-  child.on("message", event => { if (event.channel === "synthetic-provider") calls.push(event); });
+  child.on("message", event => {
+    if (event.channel === "synthetic-provider") calls.push(event);
+    if (event.channel === "ai-approval") child.send({channel:"ai-approval-result",id:event.id,digest:event.digest,approved:true});
+  });
   const [ready] = await once(child, "message", { signal: AbortSignal.timeout(15000) });
   const { port, secret } = JSON.parse(await readFile(path.join(root,"automation-public-endpoint.json"),"utf8"));
   assert.equal(port, ready.port);
@@ -79,7 +83,8 @@ async function start(t) {
     assert.ok(!JSON.stringify(value).includes("synthetic-queue-fixture"));
     return value;
   };
-  const raw = (actor, name, args = {}, extra) => post("/api/automation", { actor, name, args },
+  const connection=await testConnection(root);
+  const raw = (actor, name, args = {}, extra) => post("/api/automation", { actor, name, args, connection },
     { Authorization:"Bearer " + secret, Connection:"close", ...extra });
   const call = actor => async (name, args = {}) => {
     const response = await raw(actor, name, args);

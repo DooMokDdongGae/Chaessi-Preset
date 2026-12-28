@@ -1,8 +1,8 @@
 import {createHash} from 'node:crypto';
-import {buildModeGeneratePayload,validateModeGeneratePayload} from '../adapters/novelai-v45-generation-modes.js';
+import {buildModeGeneratePayload,validateModeGeneratePayload} from '../adapters/generation-modes.js';
 import {switchPresetEffort} from '../state/effort-state.js';
 import {effectiveGenerationPreset} from '../state/effort-state.js';
-import {createDefaultPreset,validatePreset} from '../adapters/novelai-v45-full.js';
+import {createDefaultPreset,validatePreset} from '../adapters/preset.js';
 import {isV5Model, NOVELAI_V5_CURATED_MODEL} from '../state/model-profiles.js';
 import {NOVELAI_V5_GENERATE_ENDPOINT} from '../state/defaults.js';
 import {MAGNITUDES,DIRECTOR_TOOLS,EMOTIONS,GENERATION_PIXEL_LIMIT,dimensions,directorSize,maxEnhanceSize,maxEnhanceResultSize,enhancePrompt,unit,upscalePrice,estimateGeneration} from './contracts.js';
@@ -42,7 +42,7 @@ export async function buildToolPlan({tool,source,origin,settings={},opusAvailabl
     const target=directorSize(size.width,size.height);plan.assets.image=await resizeToolPng(source,target.width,target.height);
     plan.payload={req_type:tool,use_new_shared_trial:true,image:'image',...target};plan.output_size=target;
     if(['colorize','emotion'].includes(tool)) {
-      const prompt=String(settings.prompt??'');if(prompt.length>1000)throw new Error('Director prompt is too long (official limit: 75 CLIP tokens).');
+      const prompt=String(settings.prompt??'');
       plan.director_prompt_tokens=await countDirectorTokens(prompt);
       if(plan.director_prompt_tokens>75)throw new Error(`Director prompt exceeds the 75-token context (${plan.director_prompt_tokens}).`);
       const defry=Number(settings.defry??0);if(!Number.isInteger(defry)||defry<0||defry>5)throw new Error('Defry must be an integer between 0 and 5.');
@@ -59,7 +59,7 @@ export async function buildToolPlan({tool,source,origin,settings={},opusAvailabl
   if(!['enhance','max-enhance','outpaint','focused-inpaint','composition'].includes(tool))throw new Error('Unsupported image tool.');
   if(!origin)throw new Error('Choose a prompt source before this operation.');
   const validation=validatePreset(origin);if(!validation.ok||!isV5Model(origin.params?.model))throw new Error('This operation requires a V5 prompt. Choose the current workbench prompt explicitly for legacy or plain PNG images.');
-  if(origin.params.model===NOVELAI_V5_CURATED_MODEL && !['enhance','max-enhance'].includes(tool))throw new Error('This tool requires Inpaint. Curated Inpaint uses V4.5 and is unavailable.');
+  if(origin.params.model===NOVELAI_V5_CURATED_MODEL && !['enhance','max-enhance'].includes(tool))throw new Error('This tool requires Inpaint. V5 Curated does not support Inpaint.');
   if(!['high','medium'].includes(settings.effort??origin.params.effort??'high'))throw new Error('Choose High or Medium explicitly.');
   let preset=switchPresetEffort(structuredClone(origin),settings.effort??origin.params.effort??'high');
   preset.params.seed=Math.floor(Math.random()*4_294_967_295);

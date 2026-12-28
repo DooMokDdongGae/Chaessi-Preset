@@ -1,4 +1,6 @@
-import {AjvJsonSchemaValidator} from '@modelcontextprotocol/sdk/validation/ajv';
+import {discover,makeRegistry} from '../actions/registry.js';
+import {createStudio} from '../studio/runtime.js';
+import {adapt} from '../actions/adapt.js';
 import {storeError,assertNoSecretMaterial} from '../services/file-store-utils.js';
 import {editorTools, edit, checkpoint, createWorkspace, snapshot} from './editor.js';
 import {imageTools, imageAction} from './image.js';
@@ -9,91 +11,100 @@ const key = {type:'string',minLength:1};
 const controls = {
   status:['Check connection, running app version and operator. No account call.','read',{}],
   account_usage:['Query NovelAI Anlas balance and subscription usage. No purchase.','online',{}],
-  generation_submit:['Queue the current workspace, one image per turn. May consume Anlas. Use a new unique request_id per intent. Check job_status after uncertain delivery. IDs deduplicate per actor during this app run only.','paid',
-    {request_id:key,count:{type:'integer',minimum:1},keep_camera_conflicts:{type:'boolean',description:'Keep conflicting manual terms after reviewing generation_preview.'}},['request_id']],
+  generation_submit:['Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. Local consent required. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.','paid',
+    {request_id:key,preview_id:key,raw:{type:'boolean'},max_anlas:{type:'integer',minimum:0,description:'Maximum total estimated Anlas for the entire batch.'},count:{type:'integer',minimum:1},keep_camera_conflicts:{type:'boolean',description:'Keep conflicting manual terms after reviewing generation_preview.'}},['request_id']],
   job_status:['Look up a receipt by job id or request_id. Omit both to list this operator’s jobs. Retrieve results separately with history_images.','read',{id:key,request_id:key}],
   job_cancel:['Stop this operator’s queued or running request. Already sent work may still incur charges.','delete',{id:key},['id']],
 };
 
-const overwrites = new Set(['library_update','reference_replace','wildcard_reset']);
-const registry = new Map();
-export const catalog = [];
-const validator = new AjvJsonSchemaValidator();
-for (const [group,handler] of [[controls,control],[libraryTools,libraryAction],[editorTools,edit],[imageTools,imageAction]]) {
-  for (const [name,[description,kind,properties,required=[]]] of Object.entries(group)) {
-    if (registry.has(name) || !['read','online','write','delete','paid','prepare'].includes(kind)) throw Error('Invalid tool: '+name);
-    const inputSchema = {type:'object',properties,required,additionalProperties:false};
-    const readOnlyHint = ['read','online'].includes(kind);
-    const annotations = {
-      readOnlyHint, destructiveHint:kind === 'delete' || kind === 'paid' || overwrites.has(name),
-      idempotentHint:readOnlyHint, openWorldHint:kind === 'prepare' || kind === 'online' || kind === 'paid',
-    };
-    catalog.push({name,description,inputSchema,annotations,_meta:{'chaessi.dev/effect':kind}});
-    registry.set(name,{handler,validate:validator.getValidator(inputSchema)});
-  }
-}
+const domains=[
+  ...adapt('control',controls,control),
+  ...adapt('library',libraryTools,libraryAction),
+  ...adapt('editor',editorTools,edit),
+  ...adapt('image',imageTools,imageAction),
+];
+const registry=makeRegistry([...domains,...await discover(undefined,domains)]);
+export const {catalog,contractVersion}=registry;
 
 function control(name,a,ctx) {
   const {queue,actor,api} = ctx;
   switch (name) {
-    case 'status': return {connected:true,actor,app_version:ctx.version};
+    case 'status': return {connected:true,actor,app_version:ctx.version,app_instance:ctx.appInstance,contract_version:ctx.contractVersion};
     case 'account_usage': return api('GET','/api/novelai/account-usage');
     case 'job_status':
       if (a.id) return queue.get(actor,a.id);
       if (a.request_id) {
         const job = queue.lookup(actor,a.request_id);
-        if (!job) throw storeError(404,'job_not_found','No such request in this app run.');
+        if (!job) throw storeError(404,'job_not_found','No such recorded request.');
         return job;
       }
       return {jobs:queue.list(actor)};
     case 'job_cancel': return queue.cancel(actor,a.id);
     case 'generation_submit': {
-      const previous = queue.lookup(actor,a.request_id);
-      if (previous) return previous;
-      const body = structuredClone(snapshot(ctx.ws));
-      return queue.submit(actor,a.request_id,a.count ?? 1,async (_index,signal) => {
-        signal.throwIfAborted();
-        const {preset, prepared_id, camera_input} = await api('POST','/api/novelai/prepare',body,actor,signal);
-        signal.throwIfAborted();
-        return api('POST','/api/novelai/generate',{
-          ...body,preset,prepared_id,camera_ack:a.keep_camera_conflicts ? camera_input?.review_key : undefined,
-        },actor,signal);
-      });
+      if (!a.request_id.trim()) throw storeError(400,'invalid_job','Supply a unique request_id.');
+      return ctx.billing.submit(actor,a,()=>snapshot(ctx.ws));
     }
   }
 }
 
-function rejectUnsafeKeys(value) {
-  if (!value || typeof value !== 'object') return;
-  for (const k of Object.keys(value)) {
-    if (['__proto__','prototype','constructor'].includes(k)) throw storeError(400,'invalid_key','Reserved property name.');
-    rejectUnsafeKeys(value[k]);
-  }
-}
-
 export function createEngine(context) {
-  const workspaces = new Map();
-  const tails = new Map();
-  return async (actor,name,args) => {
-    const entry = registry.get(name);
-    if (!isActor(actor) || !entry) throw storeError(400,'unknown_operation','Unknown operator or operation.');
-    // A receipt includes the actor. Fail before accepting work if the response guard would reject it.
-    assertNoSecretMaterial(actor,"actor");
-    rejectUnsafeKeys(args);
-    assertNoSecretMaterial(args,"operation input");
-    const validation = entry.validate(args);
-    if (!validation.valid) throw storeError(400,'invalid_arguments',validation.errorMessage);
-    if (!workspaces.has(actor)) workspaces.set(actor,createWorkspace());
-    const ws = workspaces.get(actor);
-    const ctx = {...context,ws,actor,checkpoint:() => checkpoint(ws),
-      api:(method,path,body,_actor,signal) => context.api(method,path,body,actor,signal)};
-    const run = () => entry.handler(name,args,ctx);
-    // Serialize edits and snapshots per actor. The queue keeps its own immutable
-    // request, so no editor lock is held during generation or status polling.
-    if (entry.handler === control && name !== 'generation_submit') return run();
-    if (entry.handler === libraryAction && !['library_create','library_update'].includes(name)) return run();
-    const task = (tails.get(actor) || Promise.resolve()).then(run);
-    tails.set(actor,task.then(() => {},() => {}));
+  const studio=createStudio(registry,context);
+  const workspaces=new Map();
+  const tails=new Map();
+  async function dispatch(actor,name,args,access,ui,parent=null) {
+    if(!ui&&!isActor(actor))throw storeError(400,'unknown_operation','Unknown operator or operation.');
+    assertNoSecretMaterial(actor,'actor');
+    const entry=registry.resolve(name,access);
+    let data=entry.prepare(args);
+    const policy=entry.tool._meta['chaessi.dev/action'];
+    const effect=entry.tool._meta['chaessi.dev/effect'];
+    if((parent||ui)&&policy.legacy)throw storeError(403,'permission_denied','Use an authorized studio connection.');
+    if(!parent&&access?.visibleTools&&!access.visibleTools.includes(name))
+      throw storeError(403,'permission_denied','Operation not permitted for this connection.');
+    if(!workspaces.has(actor))workspaces.set(actor,createWorkspace());
+    const ws=workspaces.get(actor);
+    const ctx={...context,ws,actor,contractVersion,checkpoint:()=>checkpoint(ws),
+      api:(method,path,body,_actor,signal)=>context.api(method,path,body,actor,signal)};
+    const run=async ()=>{
+      registry.resolve(name,access);
+      if(!policy.models.includes('*')&&!policy.models.includes(ws.preset.params.model))
+        throw storeError(400,'unsupported_model','Unsupported model for this operation.');
+      if(entry.canRun&&!await entry.canRun(data,ctx))throw storeError(409,'unsupported_condition','Requirements not met.');
+      if(name==='history_export'&&data.all){
+        const {reviewHistoryExport}=await import('./library.js');
+        data=entry.prepare(await reviewHistoryExport(data,ctx));
+      }
+      if(!ui&&!policy.legacy&&!parent?.approved&&policy.approval==='required'&&effect!=='paid'){
+        if(typeof context.approve!=='function')throw storeError(403,'approval_required','Approval is unavailable.');
+        const decision=await context.approve({actor,name,args:data,ws,effect});
+        if(decision?.approved!==true)throw storeError(403,'approval_denied','Approval denied.');
+        registry.resolve(name,access);
+      }
+      if(policy.legacy){
+        ctx.studio=(op,phase,input,executeName,reviewName)=>studio({
+          ctx,access,entry,op,phase,data:input,executeName,reviewName,
+          nested:(child,body,approved)=>dispatch(actor,child,body,access,false,{approved})});
+      }
+      const value=await entry.execute(data,ctx);
+      if(name==='status'&&!ui){
+        // Only disclose permissions of the authenticated connection. A particular
+        // review can expire sooner than the local one-time confirmation limit.
+        const visible=registry.list(access);
+        return entry.result({...value,tools:visible.map(t=>t.name),
+          permissions:[...new Set(visible.map(t=>t._meta['chaessi.dev/effect']))],
+          approval_required:visible.filter(t=>t._meta['chaessi.dev/action'].approval==='required').map(t=>t.name),
+          approval_max_seconds:300});
+      }
+      return entry.result(value);
+    };
+    if(parent||!entry.serial)return run();
+    const task=(tails.get(actor)||Promise.resolve()).then(run);
+    tails.set(actor,task.then(()=>{},()=>{}));
     return task;
-  };
+  }
+  const invoke=(actor,name,args,access)=>dispatch(actor,name,args,access,false);
+  invoke.ui=(name,args={})=>dispatch('user',name,args,undefined,true);
+  invoke.list=registry.list;
+  invoke.contractVersion=contractVersion;
+  return invoke;
 }

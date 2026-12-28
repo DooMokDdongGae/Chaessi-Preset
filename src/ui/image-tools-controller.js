@@ -3,6 +3,7 @@ import {confirmAction} from './confirmation.js';
 import {protectWindowClose} from './window-close-guard.js';
 import {getJson,postJson} from '../api/client.js';
 import {t} from './i18n.js';
+import {bindMediaControls,mediaLabel} from './media-controls.js';
 import {createToolCanvas} from './image-tools-canvas.js';
 import {loadDirectorTokenizer} from './director-tokenizer.js';
 import {EMOTIONS,MAGNITUDES,GENERATION_PIXEL_LIMIT} from '../image-tools/contracts.js';
@@ -20,8 +21,8 @@ export function createImageToolsController({getLatest,getViewed,getPreset,onSave
     <div data-tool-group="outpaint"><p>Extend the canvas; retain the existing Inpaint strategy.</p><div class="tool-grid">${['left','top','right','bottom'].map(side=>`<label>${side[0].toUpperCase()+side.slice(1)}<input id="toolExtend-${side}" type="number" min="0" max="2048" step="8" value="${side==='right'?128:0}"></label>`).join('')}</div><button id="toolOutpaintComposition" type="button">Outpaint with custom canvas</button></div>
     <div data-tool-group="focused-inpaint canvas"><p>Drag on the image or enter a rectangle.</p><div class="tool-grid">${['x','y','width','height'].map((key,i)=>`<label>${['X','Y','Selection width','Selection height'][i]}<input id="toolRect-${key}" type="number" min="0" value="${i<2?0:128}"></label>`).join('')}</div><label data-tool-group="focused-inpaint">Context (px)<input id="toolContext" type="number" min="0" max="1024" value="64"></label></div>
     <div data-tool-group="outpaint focused-inpaint"><label>Inpaint Strength<input id="toolInpaintStrength" type="number" min="0" max="1" step="0.05" value="1"></label><label>Image Strength<input id="toolImageStrength" type="number" min="0" max="1" step="0.05" value="0.7"></label><label>Image Noise<input id="toolImageNoise" type="number" min="0" max="1" step="0.05" value="0"></label><label>Padding (px)<input id="toolPadding" type="number" min="0" max="128" step="8" value="16"></label></div>
-    <div data-tool-group="canvas"><label>Brush<select id="toolBrush"><option value="pen">Pen</option><option value="eraser">Eraser</option><option value="fill">Fill</option></select></label><label>Color<input id="toolColor" type="color" value="#ff0000"></label><label>Brush size<input id="toolBrushSize" type="number" min="1" max="500" value="20"></label><div class="actions"><button id="toolUndo">Undo</button><button id="toolRedo">Redo</button><button id="toolCrop">Crop selection</button></div><div class="tool-grid"><label>Width<input id="toolCanvasWidth" type="number" min="1"></label><label>Height<input id="toolCanvasHeight" type="number" min="1"></label></div><button id="toolResize">Resize image</button></div>
-    <button type="button" id="toolReview">Review operation</button><div id="toolCost" class="summary" role="status">Choose an image and review the operation.</div><button type="button" id="toolRun" disabled>Run and save PNG</button><button type="button" data-open-manual="image-tools">Help</button></aside>
+    <div data-tool-group="canvas"><label>Brush<select id="toolBrush"><option value="pen">Pen</option><option value="eraser">Eraser</option><option value="fill">Fill</option></select></label><label>Color<input id="toolColor" type="color" value="#ff0000"></label><label><span data-media-label="alpha"></span><input id="toolAlpha" type="range" min="0" max="255" step="1" value="255"><output id="toolAlphaValue">255</output></label><label>Brush size<input id="toolBrushSize" type="number" min="1" max="512" value="20"></label><div class="actions"><button id="toolUndo">Undo</button><button id="toolRedo">Redo</button><button id="toolCrop">Crop selection</button></div><div class="tool-grid"><label>Width<input id="toolCanvasWidth" type="number" min="1"></label><label>Height<input id="toolCanvasHeight" type="number" min="1"></label></div><button id="toolResize">Resize image</button></div>
+    <button type="button" id="toolLocalPlan" data-media-label="offline"></button><button type="button" id="toolReview">Review operation</button><div id="toolCost" class="summary" role="status">Choose an image and review the operation.</div><button type="button" id="toolRun" disabled>Run and save PNG</button><button type="button" data-open-manual="image-tools">Help</button></aside>
     <section class="tool-image-stage"><div id="toolImageInfo" class="summary" data-no-i18n></div><div class="tool-canvas-wrap"><canvas id="toolCanvas"></canvas><div id="toolSelection" hidden></div></div><div id="toolVariants" class="actions"></div><div class="actions"><a id="toolDownload" download hidden>Save PNG</a><button id="toolUseI2I" hidden>Use for Image to Image</button><button id="toolUseInpaint" hidden>Use for Inpaint</button><button id="toolUseNext" hidden>Use result in another tool</button></div><div id="toolStatus" class="summary" role="status" aria-live="polite">Ready.</div></section></div>`;
   document.body.append(dialog);const $=id=>document.getElementById(id),num=id=>Number($(id).value);
   let source=null,prepared=null,busy=false,result=null,sourceUrl=null;
@@ -36,7 +37,7 @@ export function createImageToolsController({getLatest,getViewed,getPreset,onSave
   const pixelButton=document.createElement('button');pixelButton.type='button';pixelButton.id='toolPixelSnap';pixelButton.textContent='Pixel Snap';pixelButton.onclick=async()=>{try{await pixelSnap.open(await compositionInput());}catch(error){status(error.message,true);}};shortcuts.append(pixelButton);
   $('toolEmotion').replaceChildren(...EMOTIONS.map(value=>new Option(value[0].toUpperCase()+value.slice(1),value)));
   $('toolBrush').append(new Option('Select','select'));
-  const editor=createToolCanvas($('toolCanvas'),{onChange:()=>{invalidate();status('Unsaved canvas edits.');},getMode:()=>$('toolKind').value,getTool:()=>$('toolBrush').value,getColor:()=>$('toolColor').value,getSize:()=>$('toolBrushSize').value,onSelection:r=>{for(const [key,value]of Object.entries(r))$('toolRect-'+key).value=value;drawSelection();invalidate();}});
+  const editor=createToolCanvas($('toolCanvas'),{onChange:()=>{invalidate();status('Unsaved canvas edits.');},getMode:()=>$('toolKind').value,getTool:()=>$('toolBrush').value,getColor:()=>$('toolColor').value+num('toolAlpha').toString(16).padStart(2,'0'),getSize:()=>$('toolBrushSize').value,onSelection:r=>{for(const [key,value]of Object.entries(r))$('toolRect-'+key).value=value;drawSelection();invalidate();}});
   async function compositionInput(){
     if(!source||(!editor.isDirty()&&$('toolKind').value!=='canvas'))return source;
     // Carry the pixels currently shown by Canvas, without replacing its source
@@ -85,15 +86,16 @@ export function createImageToolsController({getLatest,getViewed,getPreset,onSave
     return s;
   }
   function setBusy(value){busy=value;dialog.querySelectorAll('button,input,select,textarea').forEach(el=>el.disabled=value);$('toolCanvas').style.pointerEvents=value?'none':'';$('toolRun').disabled=value||!prepared;render();}
-  async function review(){if(!source)return status(t('Choose PNG'),true);setBusy(true);try {
+  async function review(localOnly=false){if(!source)return status(t('Choose PNG'),true);setBusy(true);try {
     const body={tool:$('toolKind').value,settings:settings(),prompt_source:$('toolPromptSource').value};
     if(source.id)body.source_id=source.id;else body.source_png=await fileBase64(source.file);
     if(body.prompt_source==='current')body.preset=getPreset();
-    const response=await postJson('/api/image-tools/prepare',body);prepared=response;
+    if(localOnly)body.local_only=true;
+    const response=await postJson('/api/image-tools/prepare',body);prepared=localOnly?null:response;
     const p=response.plan,c=p.cost;
     $('toolPromptInfo').textContent=p.prompt_preview??'';
     $('toolCost').textContent=t(c.anlas===null?'Estimated cost unavailable.':c.kind==='conditional'?'Estimated {anlas} Anlas; may use Opus allowance.':'Estimated {anlas} Anlas',{anlas:c.anlas})+(c.stamina===true?' · '+t('Uses Opus allowance'):'')+` · ${p.expected_output_size.width} × ${p.expected_output_size.height}`;
-    status('Ready.');
+    status(localOnly?mediaLabel('offlineDone'):'Ready.');
   }catch(e){invalidate();status(e.message,true);}finally{setBusy(false);}}
   async function display(response){result=response;editor.markSaved();const meta=response.operation;status(t('PNG saved to History. Actual Anlas: {anlas}',{anlas:meta.actual_anlas??t('Unknown')}));$('toolImageInfo').textContent=`${meta.actual_output_size.width} × ${meta.actual_output_size.height} · ${getImageToolLabel(meta.tool)}`;
     // Keep input on screen until the user explicitly chooses to chain the result.
@@ -112,7 +114,13 @@ export function createImageToolsController({getLatest,getViewed,getPreset,onSave
   $('toolClose').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
   protectWindowClose({isBusy:()=>busy,isDirty:()=>editor.isDirty(),discard:()=>editor.markSaved()},message=>showToast(message,true));
   dialog.addEventListener('change',e=>{if(e.target.closest('aside')){invalidate();render();if(e.target.id==='toolKind')dialog.querySelector('.tool-image-stage').scrollTop=0;}});$('toolDirectorPrompt').addEventListener('input',invalidate);
-  $('toolReview').onclick=review;$('toolRun').onclick=run;$('toolUpload').onclick=()=>$('toolFile').click();$('toolFile').onchange=()=>{const file=$('toolFile').files[0];if(file)void load({file}).catch(e=>status(e.message,true));$('toolFile').value='';};
+  $('toolAlpha').oninput=()=>{$('toolAlphaValue').value=$('toolAlpha').value;};
+  bindMediaControls({dialog,load,status,markSaved:editor.markSaved,historyId:()=>source?.id,canvas:()=>{
+    if(!source)throw new Error(t('Choose PNG'));
+    return editor.base64();
+  }});
+  $('toolLocalPlan').onclick=()=>review(true);
+  $('toolReview').onclick=()=>review();$('toolRun').onclick=run;$('toolUpload').onclick=()=>$('toolFile').click();$('toolFile').onchange=()=>{const file=$('toolFile').files[0];if(file)void load({file}).catch(e=>status(e.message,true));$('toolFile').value='';};
   $('toolMagnitude').addEventListener('change',()=>{const value=MAGNITUDES[num('toolMagnitude')];$('toolStrength').value=value.strength;$('toolNoise').value=value.noise;});
   dialog.querySelector('[data-open-manual]').onclick=()=>document.dispatchEvent(new CustomEvent('chaessi:open-manual',{detail:{chapter:'tool-'+($('toolKind').value==='declutter-keep-bubbles'?'declutter':$('toolKind').value)}}));
   $('toolUndo').onclick=()=>editor.undo();$('toolRedo').onclick=()=>editor.redo();$('toolCrop').onclick=()=>{try{editor.crop(rect());}catch(e){status(e.message,true);}};$('toolResize').onclick=()=>{try{editor.resize(num('toolCanvasWidth'),num('toolCanvasHeight'));}catch(e){status(e.message,true);}};

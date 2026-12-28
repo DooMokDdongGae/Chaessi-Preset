@@ -6,6 +6,8 @@ import { assertNoSecretMaterial, storeError } from './file-store-utils.js';
 import { detectImageMimeFromBytes } from '../ui/image-intake.js';
 
 export const MAX_LIBRARY_PART_BYTES = 30 * 1024 * 1024;
+// Storage capacity is independent of the active generation limit.
+export const MAX_LIBRARY_CARDS = 64;
 const MAX_UPLOAD_BYTES = 1024 * 1024 * 1024;
 const MAX_PARTS = 4096;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -38,15 +40,25 @@ function fileName(value) {
   return value;
 }
 
-export function createReferenceLibrary({ rootDir }) {
+export function createReferenceLibrary({ rootDir, readOnly = false }) {
   const folder = path.join(rootDir, 'data', 'reference-library');
   const file = path.join(folder, 'library.sqlite');
   const uploads = new Map();
   let db;
 
+  function requireWritable() {
+    if (readOnly) throw storeError(403, 'read_only', 'The reference library is read-only.');
+  }
+
   function database(create = false) {
+    if (create) requireWritable();
     if (db) return db;
     if (!create && !existsSync(file)) return null;
+    if (readOnly) {
+      db = new DatabaseSync(file, { readOnly: true });
+      db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=5000;');
+      return db;
+    }
     if (create) mkdirSync(folder, { recursive: true });
     db = new DatabaseSync(file);
     db.exec(`
@@ -108,6 +120,7 @@ export function createReferenceLibrary({ rootDir }) {
   }
 
   function addPart(upload, slot, bytes) {
+    requireWritable();
     const state = touch(upload);
     if (!Number.isInteger(slot) || slot < 0 || slot >= MAX_PARTS || !bytes.length || bytes.length > MAX_LIBRARY_PART_BYTES) {
       throw bad('Invalid reference asset size or index.');
@@ -120,7 +133,7 @@ export function createReferenceLibrary({ rootDir }) {
 
   function snapshotFor(input, scope, upload) {
     if (!['single', 'set'].includes(scope) || !Array.isArray(input?.cards) || !input.cards.length ||
-        input.cards.length > 64 || (scope === 'single' && input.cards.length !== 1)) throw bad('Invalid reference selection.');
+        input.cards.length > MAX_LIBRARY_CARDS || (scope === 'single' && input.cards.length !== 1)) throw bad('Invalid reference selection.');
     const parts = new Map(db.prepare('SELECT slot, substr(bytes, 1, 16) AS header FROM pending WHERE upload=?').all(upload)
       .map(row => [row.slot, row.header]));
     function part(value) {
@@ -136,7 +149,7 @@ export function createReferenceLibrary({ rootDir }) {
       return { slot: source.slot, mimeType, name: fileName(source.name) };
     }
     const cards = input.cards.map(card => {
-      if (!card || !['precise', 'vibe'].includes(card.kind)) throw bad('Unknown reference kind.');
+      if (!card || card.kind !== 'precise') throw bad('Unknown reference kind.');
       const original = image(card.original);
       const thumbnail = image(card.thumbnail);
       const result = {
@@ -144,42 +157,38 @@ export function createReferenceLibrary({ rootDir }) {
         fileName: fileName(card.fileName || original?.name || thumbnail?.name || 'reference'),
         type: card.type, original, thumbnail,
       };
-      if (card.kind === 'precise') {
-        if (!original || !preciseTypes.includes(card.type)) throw bad('Invalid Precise Reference.');
-        if (card.fidelity !== undefined) result.fidelity = bounded(card.fidelity, -Infinity, Infinity, 'fidelity');
-        if (card.preferSameOutfit !== undefined) result.preferSameOutfit = boolean(card.preferSameOutfit);
-      } else {
-        if (card.type !== 'vibe' || !Array.isArray(card.encodings ?? [])) throw bad('Invalid Vibe reference.');
-        result.informationExtracted = bounded(card.informationExtracted, 0, 1, 'Information Extracted');
-        const keys = new Set();
-        result.encodings = (card.encodings || []).map(item => {
-          if (!item || typeof item.model !== 'string' || !/^[A-Za-z0-9._-]{1,100}$/.test(item.model)) throw bad('Invalid Vibe model.');
-          const info = bounded(item.informationExtracted, 0, 1, 'encoding Information Extracted');
-          const key = JSON.stringify([item.model, info]);
-          if (keys.has(key)) throw bad('Duplicate Vibe encoding.');
-          keys.add(key);
-          part(item.slot);
-          return { model: item.model, informationExtracted: info, slot: item.slot };
-        });
-        if (!original && !result.encodings.length) throw bad('An original image or reusable Vibe encoding is required.');
-      }
+      if (!original || !preciseTypes.includes(card.type)) throw bad('Invalid Precise Reference.');
+      if (card.fidelity !== undefined) result.fidelity = bounded(card.fidelity, 0, 1, 'fidelity');
+      if (card.preferSameOutfit !== undefined) result.preferSameOutfit = boolean(card.preferSameOutfit);
       return result;
     });
     if (parts.size) throw bad('Unclaimed reference asset.');
-    const result = { cards };
-    if (input.normalizeStrength !== undefined) result.normalizeStrength = boolean(input.normalizeStrength);
-    return result;
+    return { cards };
   }
 
   const summaryFields = 'id, name, scope, version, updated, count';
+  // Unsupported or damaged entries stay intact. Never expose or overwrite a partial set.
+  function supported(row) {
+    if (!row) return null;
+    let cards;
+    try { cards = JSON.parse(row.snapshot)?.cards; } catch { return null; }
+    if (!Array.isArray(cards) || cards.length !== row.count || !cards.length ||
+        !cards.every(card => card?.kind === 'precise' && card.original && preciseTypes.includes(card.type))) return null;
+    return { ...row, snapshot: { cards } };
+  }
   function list() {
-    return database()?.prepare(`SELECT ${summaryFields} FROM entries ORDER BY updated DESC, id`).all() || [];
+    const rows = database()?.prepare(`SELECT ${summaryFields}, snapshot FROM entries ORDER BY updated DESC, id`).iterate();
+    const items = [];
+    for (const row of rows || []) {
+      if (!supported(row)) continue;
+      const { snapshot, ...summary } = row;
+      items.push(summary);
+    }
+    return items;
   }
   function entry(id) {
-    if (!ID.test(id || '')) throw missing();
-    const row = database()?.prepare(`SELECT ${summaryFields} FROM entries WHERE id=?`).get(id);
-    if (!row) throw missing();
-    return row;
+    const { snapshot, ...summary } = get(id);
+    return summary;
   }
   function requireVersion(id, version) {
     const current = entry(id);
@@ -187,6 +196,7 @@ export function createReferenceLibrary({ rootDir }) {
     return current;
   }
   function save({ id, version, name, scope, snapshot, upload }) {
+    requireWritable();
     touch(upload);
     const title = validName(name);
     const config = snapshotFor(snapshot, scope, upload);
@@ -211,10 +221,14 @@ export function createReferenceLibrary({ rootDir }) {
   function get(id) {
     if (!ID.test(id || '')) throw missing();
     const row = database()?.prepare(`SELECT ${summaryFields}, snapshot FROM entries WHERE id=?`).get(id);
-    if (!row) throw missing();
-    return { ...row, snapshot: JSON.parse(row.snapshot) };
+    const saved = supported(row);
+    if (!saved) throw missing();
+    return saved;
   }
   function asset(id, version, slot) {
+    const saved = get(id);
+    if (saved.version !== version) throw stale();
+    if (!saved.snapshot.cards.some(c => c.original.slot === slot || c.thumbnail?.slot === slot)) throw missing();
     const row = database()?.prepare('SELECT e.version, a.bytes FROM entries e LEFT JOIN assets a ON a.entry=e.id AND a.slot=? WHERE e.id=?').get(slot, id);
     if (!row) throw missing();
     if (row.version !== version) throw stale();
@@ -222,6 +236,7 @@ export function createReferenceLibrary({ rootDir }) {
     return row.bytes;
   }
   function rename(id, version, name) {
+    requireWritable();
     const title = validName(name);
     assertNoSecretMaterial(title, 'reference name');
     if (!database()) throw missing();
@@ -232,6 +247,7 @@ export function createReferenceLibrary({ rootDir }) {
     });
   }
   function remove(items) {
+    requireWritable();
     if (!Array.isArray(items) || !items.length || items.length > 1000) throw bad('Select references to delete.');
     if (!database()) throw missing();
     return transaction(() => {

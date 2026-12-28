@@ -4,24 +4,25 @@ import {pixelResolutionMessages} from './pixel-resolution-translations.js';
 import {backgroundLockMessages} from './background-lock-translations.js';
 // English source text is the stable presentation key. User data is never a key.
 const rows = `
-Undo Reader transfer	리더 전송 되돌리기	リーダー転送を元に戻す
-Reader prompt transfer	리더 프롬프트 전송	リーダーからのプロンプト転送
-Reader connection unavailable. Check the local registry permissions and restart Preset.	리더에 연결할 수 없습니다. 로컬 등록 폴더의 접근 권한을 확인하고 프리셋을 다시 실행하세요.	リーダーに接続できません。ローカル登録フォルダーのアクセス権を確認してプリセットを再起動してください。
-Transfer order	적용 순서	適用順
-Apply to draft	초안에 적용	下書きに適用
-Current text	현재 문구	現在のテキスト
-Final text	적용 후 문구	適用後のテキスト
-Separator: comma and space	구분자 · 쉼표와 공백 한 칸	区切り文字 · コンマと半角スペース
-Applying will create Character slots {numbers}.	적용하면 캐릭터 {numbers}번 슬롯이 생성됩니다.	適用するとキャラクター枠 {numbers} が作成されます。
-Skipped Character slots {numbers} will be created empty and turned off.	건너뛴 캐릭터 {numbers}번 슬롯은 비어 있는 꺼짐 상태로 생성됩니다.	間にあるキャラクター枠 {numbers} は空のオフ状態で作成されます。
-Allow empty replacement for {target}	{target}에 빈 문자열 덮어쓰기 허용	{target}の空文字での上書きを許可
-Transfer applied to the current draft.	현재 초안에 전송 문구를 적용했습니다.	現在の下書きに転送内容を適用しました。
-Transfer cancelled.	전송을 취소했습니다.	転送を取り消しました。
-The draft changed. Refresh the targets in Reader and preview again.	초안이 변경됐습니다. 리더에서 대상을 새로 조회한 뒤 다시 미리 보세요.	下書きが変更されました。リーダーで転送先を更新して再度プレビューしてください。
-The transfer preview expired.	전송 미리보기 시간이 만료됐습니다.	転送プレビューの有効期限が切れました。
-Unable to apply the transfer.	전송 내용을 적용할 수 없습니다.	転送内容を適用できませんでした。
-Transfer undone.	전송 전 초안으로 되돌렸습니다.	転送前の下書きに戻しました。
-The draft changed. Undo cannot replace the current edits.	초안이 변경되어 되돌릴 수 없습니다. 현재 편집 내용은 유지됩니다.	下書きが変更されたため元に戻せません。現在の編集内容を保持します。
+Prompt tools	프롬프트 도구	プロンプトツール
+Raw prompt	원문 그대로 사용	原文をそのまま使用
+Prompt field	프롬프트 입력란	プロンプト欄
+Inspect tags	태그 분석	タグを解析
+Preview wildcards	와일드카드 미리보기	ワイルドカードのプレビュー
+Apply all edits	모든 편집 적용	編集をまとめて適用
+Switch fields to edit together. Previous work undoes the whole edit.	입력란을 바꿔 가며 함께 편집하세요. 이전 작업으로 한 번에 되돌릴 수 있습니다.	欄を切り替えてまとめて編集できます。前の作業で一括して元に戻せます。
+Save prompts and cards only	문구와 카드만 저장	プロンプトとカードのみ保存
+Prompts and cards only	문구와 카드만	プロンプトとカードのみ
+Load prompts and cards while keeping your current settings.	현재 설정을 유지하고 문구와 카드만 불러옵니다.	現在の設定を維持してプロンプトとカードを読み込みます。
+Restore saved settings too	저장된 설정도 복원	保存済みの設定も復元
+This preset has no generation settings.	이 프리셋에는 생성 설정이 없습니다.	このプリセットに生成設定はありません。
+Unsupported preset model.	지원하지 않는 프리셋 모델입니다.	このモデルのプリセットはサポートされていません。
+Character count exceeds model capacity.	모델의 캐릭터 수 한도를 초과합니다.	モデルのキャラクター数の上限を超えています。
+Raw prompts require a V5 High model.	원문 모드에는 V5 High 모델이 필요합니다.	原文モードにはV5 Highモデルが必要です。
+Raw prompts cannot add transparent background or furry dataset tags.	원문 모드에서는 투명 배경과 furry 데이터셋을 사용할 수 없습니다.	原文モードでは透明背景とfurryデータセットは使用できません。
+Turn off camera input to use raw prompts.	원문 모드를 사용하려면 카메라 입력을 꺼 주세요.	原文モードを使うにはカメラ入力をオフにしてください。
+Draft changed. Reopen the editor.	초안이 변경되었습니다. 편집기를 다시 열어 주세요.	下書きが変更されました。エディターを開き直してください。
+Duplicate tag	중복 태그	重複タグ
 Append	뒤에 추가	末尾に追加
 Replace	덮어쓰기	上書き
 Image {n}	이미지 {n}	画像{n}
@@ -165,16 +166,12 @@ Furry	퍼리	獣人
 Restore saved	저장 상태로 복원	保存状態に戻す
 Previous work	이전 작업	前の作業
 Saved revisions	이전 저장 기록	過去の保存記録
-V4.5 Full (read only)	V4.5 Full (읽기 호환)	V4.5 Full（読み込み互換）
-V4.5 Full (legacy data)	V4.5 Full (과거 데이터)	V4.5 Full（旧データ）
-Precise Reference is retained for legacy data only and is unavailable for V5 generation.	정밀 참조는 과거 데이터 호환용으로 보존되며 V5 생성에는 사용되지 않습니다.	精密参照は旧データの互換用に保持し、V5 の生成には使用しません。
 Medium: 14 Steps, Euler Ancestral and Heavy UC. Your custom UC is preserved but unused.	Medium: 14 스텝, Euler Ancestral, Heavy UC 고정. 직접 작성한 UC는 보존되지만 생성에 사용하지 않습니다.	Medium：14ステップ、Euler Ancestral、Heavy UC 固定。入力した UC は保持しますが生成には使用しません。
 Unsaved changes — Save updates this preset; Save As keeps a separate copy.	저장하지 않은 변경 사항 — 저장은 현재 프리셋을 갱신하고, 다른 이름으로 저장은 별도 사본을 만듭니다.	未保存の変更 — 保存で現在のプリセットを更新し、名前を付けて保存で別のコピーを作ります。
 Saved work — edit, generate one PNG, then save your changes.	저장 상태 — 프롬프트를 수정하고 PNG 한 장으로 확인한 뒤 변경 사항을 저장하세요.	保存状態 — 編集して PNG 1枚で確認し、変更を保存してください。
 Loading a revision changes the workbench. Save to keep it; Previous work restores your draft.	이전 저장 기록을 불러오면 작업대가 바뀝니다. 저장하면 유지되고, 이전 작업으로 수정 중인 내용을 복원할 수 있습니다.	過去の保存記録を読み込むと作業画面が変わります。保存で確定し、前の作業で編集中の内容に戻せます。
 No earlier saved revisions.	이전 저장 기록이 없습니다.	過去の保存記録はありません。
 Saved revision not found.	이전 저장 기록을 찾지 못했습니다.	過去の保存記録が見つかりません。
-V4.5 presets and History are preserved. Switch to V5 Full before generating.	V4.5 프리셋과 히스토리는 보존됩니다. 생성하려면 V5 Full로 전환하세요.	V4.5 のプリセットと履歴は保持します。生成するには V5 Full に切り替えてください。
 V5 Full: generate one PNG at a time. Inpaint keeps the existing cost-saving strategy.	V5 Full: PNG를 한 장씩 생성합니다. 부분 수정은 기존 비용 절감 전략을 유지합니다.	V5 Full：PNG を1枚ずつ生成します。部分修正は既存のコスト削減方式を維持します。
 Choose High or Medium before generating: Effort is unknown.	Effort를 확인할 수 없습니다. 생성 전에 High 또는 Medium을 선택하세요.	Effort を確認できません。生成前に High または Medium を選択してください。
 Generate one image at a time.	이미지는 한 장씩 생성하세요.	画像は1枚ずつ生成してください。
@@ -246,23 +243,11 @@ Mask tool	마스크 도구	マスクのツール
 Add files, drop images here, or focus this panel and paste.	파일을 추가하거나 이미지를 끌어 놓으세요. 이 영역에서 붙여넣기도 가능합니다.	ファイルを追加するか、画像をドロップします。この領域に貼り付けることもできます。
 No Precise References selected.	선택한 정밀 참조가 없습니다.	精密参照が選択されていません。
 Image references	이미지 참조	画像参照
-Vibe Transfer	바이브 전송	Vibe Transfer
-Normalize strengths	강도 정규화	強さを正規化
-Add Vibe	바이브 추가	Vibe を追加
-Add or drop an image or NovelAI Vibe file. Paste an image while this panel is focused.	이미지 또는 NovelAI 바이브 파일을 추가하거나 끌어 놓으세요. 이 영역에 이미지를 붙여넣을 수도 있습니다.	画像または NovelAI Vibe ファイルを追加・ドロップできます。この領域を選択して画像を貼り付けることもできます。
 {n} reference slots available.	사용 가능한 참조 슬롯 {n}개.	使用できる参照スロットは {n} 件です。
-Choose Precise Reference or Vibe Transfer for multiple images.	여러 이미지는 정밀 참조 또는 바이브 전송을 선택하세요.	複数の画像には精密参照または Vibe Transfer を選択してください。
-No Vibes selected.	등록된 바이브가 없습니다.	Vibe が登録されていません。
-Information Extracted	정보 추출량	情報抽出量
+Choose Precise Reference for multiple images.	여러 이미지는 정밀 참조를 선택하세요.	複数の画像には精密参照を選択してください。
 Outfit	의상	衣装
 Prefer same outfit	같은 의상 선호	同じ衣装を優先
 Fidelity	충실도	忠実度
-Encode · up to 2 Anlas	인코딩 · 최대 2 Anlas	エンコード · 最大 2 Anlas
-Encoding…	인코딩 중…	エンコード中…
-Encoding ready	인코딩 준비됨	エンコード済み
-Encoding required	인코딩 필요	エンコードが必要
-The combined Vibe Strength is too large.	바이브 강도의 합이 너무 큽니다.	Vibe の強さの合計が大きすぎます。
-Vibe encoding ready · {n} Anlas	바이브 인코딩 준비됨 · {n} Anlas	Vibe エンコード完了 · {n} Anlas
 {applied} ready / {total} registered	사용 준비 {applied}개 / 등록 {total}개	準備済み {applied}件 / 登録 {total}件
 Generation strength {value}	생성 적용 강도 {value}	生成時の強さ {value}
 Reference fee {n} Anlas per image	이미지당 참조 비용 {n} Anlas	画像1枚あたりの参照料金 {n} Anlas
@@ -270,20 +255,13 @@ Reference fee {n} Anlas per image	이미지당 참조 비용 {n} Anlas	画像1�
 V5 Inpaint ignores Precise Reference. Your cards are kept.	V5 부분 수정에는 정밀 참조가 적용되지 않습니다. 등록한 카드는 유지됩니다.	V5 のインペイントでは精密参照を適用しません。登録したカードは保持します。
 Precise Reference transmission is unavailable in this build. Your cards are kept.	이 빌드에서는 정밀 참조 전송을 사용할 수 없습니다. 등록한 카드는 유지됩니다.	このビルドでは精密参照を送信できません。登録したカードは保持します。
 Precise Reference is held for this model or mode.	현재 모델 또는 모드에서 정밀 참조 적용을 보류합니다.	このモデルまたはモードでは精密参照を保留します。
-Vibe Transfer requires V4.5 Full Text to Image.	바이브 전송은 V4.5 Full의 텍스트 생성에서 사용할 수 있습니다.	Vibe Transfer は V4.5 Full のテキスト生成で利用できます。
-Vibe Transfer is unavailable in this build.	이 빌드에서는 바이브 전송을 사용할 수 없습니다.	このビルドでは Vibe Transfer を利用できません。
 {width} × {height} · center crop {w} × {h}	{width} × {height} · 중앙 자르기 {w} × {h}	{width} × {height} · 中央切り抜き {w} × {h}
 References outside the current model and mode are held.	현재 모델과 모드에서 사용할 수 없는 참조는 적용을 보류합니다.	現在のモデルとモードでは使用できない参照を保留します。
-Encode the enabled Vibes before generating.	생성 전에 켜둔 바이브를 인코딩하세요.	生成前に有効な Vibe をエンコードしてください。
-Enable and encode a Vibe in V4.5 Text to Image.	V4.5 텍스트 생성에서 바이브를 켜고 인코딩하세요.	V4.5 のテキスト生成で Vibe を有効にしてエンコードしてください。
-V4.5 Text to Image requires an encoded Vibe.	V4.5 텍스트 생성에는 인코딩한 바이브가 필요합니다.	V4.5 のテキスト生成にはエンコード済みの Vibe が必要です。
 Estimated {anlas} Anlas · {discounted} with Opus	예상 {anlas} Anlas · Opus 적용 시 {discounted} Anlas	推定 {anlas} Anlas · Opus 適用時 {discounted} Anlas
-Generate {width} × {height} with Vibe Transfer? Estimated {n} Anlas.	바이브 전송으로 {width} × {height} 이미지를 생성할까요? 예상 {n} Anlas.	Vibe Transfer で {width} × {height} の画像を生成しますか？ 推定 {n} Anlas。
 Up to {n} reference cards can be registered.	참조 카드는 최대 {n}개 등록할 수 있습니다.	参照カードは最大 {n}件まで登録できます。
 An original reference image is required.	레퍼런스 원본 이미지가 필요합니다.	参照元画像が必要です。
 Reference image exceeds the local pixel limit.	참조 이미지가 앱의 픽셀 한도를 초과합니다.	参照画像がアプリの画素数上限を超えています。
 Reference PNG exceeds the request size limit.	참조 PNG가 요청 크기 한도를 초과합니다.	参照 PNG がリクエストサイズの上限を超えています。
-Invalid Vibe encoding response.	바이브 인코딩 응답을 확인할 수 없습니다.	Vibe エンコードの応答を確認できません。
 No additional reference cost.	추가 참조 비용 없음.	参照の追加費用なし。
 Type	유형	種類
 Style	그림체	画風
@@ -535,6 +513,19 @@ Load History	히스토리 불러오기	履歴を読み込む
 Refresh	새로고침	更新
 Select images	이미지 선택	画像を選択
 Select all results	검색 결과 전체 선택	検索結果をすべて選択
+Image role	이미지 종류	画像の種類
+Result image	결과 이미지	結果画像
+Original source	원본 이미지	元画像
+Request source	요청용 원본	リクエスト用元画像
+Selection mask	선택 마스크	選択マスク
+Generation mask	생성 마스크	生成マスク
+Manual mask	수동 마스크	手動マスク
+Applied mask	최종 적용 마스크	適用済みマスク
+Reference image	참조 이미지	参照画像
+Result variant	결과 변형	結果のバリエーション
+Image number	이미지 번호	画像番号
+Choose an image number starting at 1.	이미지 번호는 1부터 입력하세요.	画像番号は1から入力してください。
+Choose a valid original PNG up to 16,777,216 pixels.	16,777,216픽셀 이하의 유효한 원본 PNG를 선택하세요.	16,777,216ピクセル以下の有効な元のPNG画像を選んでください。
 Save selected	선택 항목 저장	選択項目を保存
 Saving selected images…	선택한 이미지 저장 중…	選択画像を保存中…
 Saved {saved}, failed {failed}.	저장 성공 {saved}개, 실패 {failed}개	保存成功 {saved} 件、失敗 {failed} 件
@@ -729,9 +720,6 @@ Switched to {model}. Incompatible data remains preserved.	{model}로 바꿨습�
 This model supports {n} Character Prompt slots.	이 모델은 캐릭터 슬롯 {n}개를 지원합니다.	このモデルはキャラクタースロットを {n}個使えます。
 {model}: up to {n} Character Prompt slots.	{model}: 캐릭터 슬롯 최대 {n}개.	{model}: キャラクタースロットは最大 {n}個。
 {n} additional V5 character slots are preserved but excluded from {model} generation.	추가 V5 캐릭터 슬롯 {n}개는 보존되지만 {model} 생성에서 제외됩니다.	追加の V5 スロット {n}個は保持されますが、{model} の生成からは除外されます。
-V5 Full: Text to Image, Image to Image, and Inpaint are available. Precise Reference and SMEA are preserved but disabled.	V5: 텍스트 생성, 이미지 생성, 부분 수정을 지원합니다. 정밀 참조와 SMEA 설정은 보존되지만 사용하지 않습니다.	V5: テキスト生成、画像生成、部分修正に対応します。精密参照と SMEA の設定は保持しますが使用しません。
-V4.5 Full: existing Text to Image, Image to Image, Inpaint, and Precise Reference remain available.	V4.5: 텍스트 생성, 이미지 생성, 부분 수정, 정밀 참조를 지원합니다.	V4.5: テキスト生成、画像生成、部分修正、精密参照に対応します。
-V5 Full Precise Reference is not supported. References are preserved for V4.5.	V5는 정밀 참조를 지원하지 않습니다. 참조는 V4.5용으로 보존됩니다.	V5 は精密参照に対応していません。参照は V4.5 用に保持します。
 Could not save Preset category preferences on this device. This selection may not survive an app restart.	카테고리 선택을 저장하지 못했습니다. 재시작하면 유지되지 않을 수 있습니다.	カテゴリ選択を保存できませんでした。再起動すると保持されない場合があります。
 Add-only category management. Existing names are not changed or deleted.	카테고리는 추가만 할 수 있습니다. 기존 이름은 바뀌거나 삭제되지 않습니다.	カテゴリは追加できます。既存の名前は変更・削除しません。
 Slot {n}	슬롯 {n}	スロット {n}
@@ -779,8 +767,6 @@ Object.assign(messages,compositionMessages);
 Object.assign(messages,pixelResolutionMessages);
 Object.assign(messages,cameraInputMessages);
 Object.assign(messages,backgroundLockMessages);
-messages['Saved Vibe references are kept but not applied. This build supports V5 Full High Precise Reference.']={en:'Saved Vibe references are kept but not applied. This build supports V5 Full High Precise Reference.',ko:'저장된 바이브 참조는 보존되지만 적용되지 않습니다. 이 빌드는 V5 Full High 정밀 참조를 지원합니다.',ja:'保存済みの Vibe 参照は保持しますが適用しません。このビルドは V5 Full High の精密参照に対応しています。'};
-messages['Choose Precise Reference or Vibe Transfer for multiple images.']={en:'Choose Precise Reference for multiple images.',ko:'여러 이미지는 정밀 참조를 선택하세요.',ja:'複数の画像には精密参照を選択してください。'};
 messages['Legacy PDF reference. Open Help Center for current features.']={en:'Legacy PDF reference. Open Help Center for current features.',ko:'기존 PDF 참고 자료입니다. 최신 기능은 도움말 센터에서 확인하세요.',ja:'従来のPDF参考資料です。最新機能はヘルプセンターを開いてください。'};
 for (const [key, en] of Object.entries({ '여성 캐릭터': 'Female characters', '남성 캐릭터': 'Male characters', '여성 의상': 'Female outfits', '남성 의상': 'Male outfits', '구도·카메라': 'Composition / Camera', '배경·소품': 'Background / Props', '조명': 'Lighting', '그림체': 'Art style', '품질': 'Quality', '기타': 'Other' })) messages[key].en = en;
 for (const key of Object.keys(messages).filter(key => key.includes(' / ') && /[가-힣]/.test(key))) messages[key].en = key.split(' / ')[0];

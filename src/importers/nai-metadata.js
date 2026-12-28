@@ -6,23 +6,25 @@ import os from "node:os";
 import path from "node:path";
 import { parseRawJsonImport } from "./raw-json-import.js";
 
-export function parseNovelAiPngMetadata(buffer) {
+// Studio inspection must never consult user-installed interpreters or expand unbounded text.
+const localTextLimit = { maxOutputLength: 1024 * 1024 };
+export function parseNovelAiPngMetadata(buffer, { localOnly = false } = {}) {
   const warnings = [];
   try {
-    const metadata = readPngMetadataChunks(buffer);
+    const metadata = readPngMetadataChunks(buffer, localOnly);
     const texts = Object.entries(metadata.text).map(([keyword, text]) => ({ keyword, text }));
     const operationText = metadata.text['Chaessi Image Operation'];
     if (operationText) {
       const source = JSON.parse(operationText);
       if (source.schema !== 'chaessi.image-operation.v1') throw new Error('Unknown Chaessi image operation schema.');
       const origin = source.prompt_origin;
-      const parsed = origin ? parseRawJsonImport({ ...origin, model: origin.params?.model, parameters: origin.params }) : emptyPngImportResult({ hasPngTextChunks: true, warnings: ['This edited PNG has no prompt source.'] });
+      const parsed = origin ? parseRawJsonImport(origin) : emptyPngImportResult({ hasPngTextChunks: true, warnings: ['This edited PNG has no prompt source.'] });
       if (origin) {
         const safeOrigin = parsed.parsed.raw_payload;
         parsed.parsed.base_prompt = safeOrigin.prompt_parts?.base || '';
         parsed.parsed.undesired = safeOrigin.prompt_parts?.undesired || '';
         parsed.parsed.characters = safeOrigin.prompt_parts?.characters || [];
-        parsed.parsed.params = { ...parsed.parsed.params, ...safeOrigin.params };
+        parsed.parsed.params = { ...parsed.parsed.params, ...safeOrigin.params, model: parsed.parsed.params.model };
       }
       parsed.source_type = 'chaessi_image_operation_png';
       parsed.metadata_source = 'png_text:Chaessi Image Operation';
@@ -35,7 +37,8 @@ export function parseNovelAiPngMetadata(buffer) {
     const hasPngTextChunks = texts.length > 0;
 
     if (candidate) {
-      const parsed = parseRawJsonImport(candidate.text);
+      const data = JSON.parse(candidate.text);
+      const parsed = parseRawJsonImport(data, { pngSource: metadata.text.Source });
       parsed.source_type = "novelai_png";
       parsed.metadata_source = candidate.keyword.startsWith("png_") ? candidate.keyword : `png_text:${candidate.keyword}`;
       parsed.detected = {
@@ -53,10 +56,10 @@ export function parseNovelAiPngMetadata(buffer) {
       return parsed;
     }
 
-    const stealthCandidate = extractStealthPngMetadata(buffer);
+    const stealthCandidate = extractStealthPngMetadata(buffer, { localOnly });
     if (stealthCandidate) {
       try {
-        const parsed = parseRawJsonImport(stealthCandidate.text);
+        const parsed = parseRawJsonImport(stealthCandidate.text, { pngSource: metadata.text.Source });
         parsed.source_type = "novelai_png";
         parsed.metadata_source = stealthCandidate.format;
         parsed.detected = {
@@ -167,7 +170,7 @@ function looksJsonLike(value) {
   return value.startsWith("{") || value.startsWith("[");
 }
 
-function readPngMetadataChunks(buffer) {
+function readPngMetadataChunks(buffer, localOnly) {
   if (!Buffer.isBuffer(buffer)) buffer = Buffer.from(buffer);
   if (!isPng(buffer)) {
     throw new Error("Not a PNG file.");
@@ -193,11 +196,11 @@ function readPngMetadataChunks(buffer) {
     if (type === "zTXt") {
       const nul = data.indexOf(0);
       if (nul > 0 && data[nul + 1] === 0) {
-        text[data.subarray(0, nul).toString("latin1")] = inflateSync(data.subarray(nul + 2)).toString("utf8");
+        text[data.subarray(0, nul).toString("latin1")] = inflateSync(data.subarray(nul + 2), localOnly ? localTextLimit : undefined).toString("utf8");
       }
     }
     if (type === "iTXt") {
-      const parsed = parseInternationalText(data);
+      const parsed = parseInternationalText(data, localOnly);
       if (parsed) text[parsed.keyword] = parsed.text;
     }
     if (type === "eXIf") {
@@ -216,7 +219,7 @@ function readPngMetadataChunks(buffer) {
   return { text, hasExif };
 }
 
-function parseInternationalText(data) {
+function parseInternationalText(data, localOnly) {
   const nul = data.indexOf(0);
   if (nul <= 0 || nul + 2 >= data.length) return null;
   const keyword = data.subarray(0, nul).toString("latin1");
@@ -231,7 +234,7 @@ function parseInternationalText(data) {
   cursor = translatedEnd + 1;
   const rawText = data.subarray(cursor);
   const text = compressionFlag === 1 && compressionMethod === 0
-    ? inflateSync(rawText).toString("utf8")
+    ? inflateSync(rawText, localOnly ? localTextLimit : undefined).toString("utf8")
     : rawText.toString("utf8");
   return { keyword, text };
 }
@@ -292,13 +295,14 @@ function decodeExifText(bytes) {
 
 function extractJsonCandidatesFromText(text) {
   const candidates = [];
-  const needles = ['{"input"', '{"prompt"', '{"v4_prompt"', '{"raw_payload"', '{"generation"', '{"parameters"'];
-  for (const needle of needles) {
-    let start = text.indexOf(needle);
-    while (start >= 0) {
-      const candidate = extractBalancedJson(text, start);
-      if (candidate) candidates.push(candidate);
-      start = text.indexOf(needle, start + needle.length);
+  // Read the enclosing preset before any nested character prompt.
+  const start = /\{\s*"(?:input|prompt|v4_prompt|raw_payload|generation|parameters|params|prompt_parts|model)"/g;
+  let match;
+  while ((match = start.exec(text))) {
+    const candidate = extractBalancedJson(text, match.index);
+    if (candidate && isJson(candidate)) {
+      candidates.push(candidate);
+      start.lastIndex = match.index + candidate.length;
     }
   }
   return [...new Set(candidates)];
@@ -338,13 +342,14 @@ function isJson(value) {
   }
 }
 
-export function extractStealthPngMetadata(buffer) {
-  const decoded = decodePngRgbaPixels(buffer);
+export function extractStealthPngMetadata(buffer, { localOnly = false } = {}) {
+  const decoded = decodePngRgbaPixels(buffer, localOnly);
   if (decoded) {
-    const result = extractStealthMetadataFromRgba(decoded);
+    const result = extractStealthMetadataFromRgba(decoded, localOnly);
     if (result) return result;
   }
 
+  if (localOnly) return null;
   const scriptPath = fileURLToPath(new URL("./webp-stealth-extract.py", import.meta.url));
   if (!existsSync(scriptPath)) return null;
 
@@ -367,7 +372,7 @@ export function extractStealthPngMetadata(buffer) {
   return null;
 }
 
-function decodePngRgbaPixels(buffer) {
+function decodePngRgbaPixels(buffer, localOnly) {
   try {
     let width = 0;
     let height = 0;
@@ -399,7 +404,9 @@ function decodePngRgbaPixels(buffer) {
       return null;
     }
 
-    const inflated = inflateSync(Buffer.concat(idatParts));
+    if (localOnly && (width * height < 152 || width * height > 4194304)) return null;
+    const inflated = inflateSync(Buffer.concat(idatParts), localOnly ? { maxOutputLength: 24 * 1024 * 1024 } : undefined);
+    if (localOnly && inflated.length !== (width * 4 + 1) * height) return null;
     const channels = 4;
     const bytesPerPixel = 4;
     const stride = width * channels;
@@ -445,7 +452,7 @@ function paethPredictor(left, up, upLeft) {
   return upLeft;
 }
 
-function extractStealthMetadataFromRgba({ data, width, height, channels }) {
+function extractStealthMetadataFromRgba({ data, width, height, channels }, localOnly) {
   if (!width || !height || channels < 4) return null;
   const magics = ["stealth_pngcomp", "stealth_pnginfo"];
   const readBit = (bitIndex) => {
@@ -475,7 +482,7 @@ function extractStealthMetadataFromRgba({ data, width, height, channels }) {
 
   const payloadBytes = readBytes(payloadBitOffset, payloadByteLength);
   const text = magic === "stealth_pngcomp"
-    ? gunzipSync(payloadBytes).toString("utf8")
+    ? gunzipSync(payloadBytes, localOnly ? localTextLimit : undefined).toString("utf8")
     : payloadBytes.toString("utf8");
   return {
     format: magic,

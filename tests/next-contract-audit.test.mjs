@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {catalog} from '../src/automation/engine.js';
+import {auditContracts,checkHandlers,captureUI,checkUI,equalSurfaces} from '../scripts/action-audit.mjs';
+import {verifyBaseline} from '../scripts/next-contract-baseline.mjs';
+const reviewed=JSON.parse(readFileSync(new URL('./next-contract-reviewed.json',import.meta.url)));
+test('removing only a required approval, handler or input option blocks the build',async()=>{
+  const altered=structuredClone(catalog);
+  const policy=altered.find(t=>t.name==='library_delete')._meta['chaessi.dev/action'];
+  policy.approval='none';
+  assert.throws(()=>auditContracts(altered,reviewed.contracts),/permissions changed/);
+  assert.throws(()=>equalSurfaces(altered,catalog),/PRIVATE/);
+  const removed=structuredClone(catalog);
+  delete removed.find(t=>t.name==='composite_edit').inputSchema.properties.transform;
+  assert.throws(()=>auditContracts(removed,reviewed.contracts),/transform/);
+  const handlers=(await captureUI()).handlers;
+  handlers.delete('status');
+  assert.throws(()=>checkHandlers(handlers,catalog),/status/);
+  const reversed=structuredClone(catalog);
+  reversed.find(t=>t.name==='library_delete')._meta['chaessi.dev/effect']='read';
+  assert.throws(()=>verifyBaseline(reversed),/effect/);
+});
+test('independent reviewed controls and declared option coverage detect UI-only changes',async()=>{
+  const actual=await captureUI();
+  checkUI(actual,reviewed.ui,catalog);
+  actual.names.set('composite_edit',[{file:'test',field:'missing_option'}]);
+  assert.throws(()=>checkUI(actual,reviewed.ui,catalog),/missing_option/);
+  actual.names.delete('composite_edit');
+  actual.names.set('unlisted',[{file:'test'}]);
+  assert.throws(()=>checkUI(actual,reviewed.ui,catalog),/unlisted/);
+});

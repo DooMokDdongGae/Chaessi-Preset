@@ -1,10 +1,10 @@
-# Chaessi Preset v4.0.4 PUBLIC · MCP v1.1.0
+# Chaessi Preset v5.0.0 · Chaessi Preset MCP v5.0.0
 
 [한국어](README.ko.md) · [English](README.en.md) · [日本語](README.ja.md)
 
 ### 프롬프트를 만드는 AI에서, 이미지 제작 도구를 사용하는 AI로.
 
-<img width="100%" alt="배경과 캐릭터를 나누어 그리고 한 작품으로 완성하는 세 AI" src=".github/assets/chaessi-preset-hero.webp">
+<img width="100%" alt="배경과 캐릭터를 나누어 그리고 한 작품으로 완성하는 세 AI" src=".github/assets/chaessi-preset-hero.png">
 
 **이 이미지도 Chaessi Preset으로 제작했습니다.**
 
@@ -22,52 +22,37 @@ AI가 장면을 기획하고 프롬프트를 구성한 뒤, MCP를 통해 Chaess
 모든 기능의 위치와 사용법을 외울 필요는 없습니다.
 만들고 싶은 장면을 설명하고, AI와 함께 완성해 보세요.
 
-[다운로드 · Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v4.0.4/Chaessi-Preset-v4.0.4-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v4.0.4) · [변경 내역](docs/RELEASE-v4.0.4.ko.md)
+[Windows x64 ZIP 다운로드](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [변경 내역](CHANGELOG.md)
 
-**Windows x64**에서 통합 ZIP 전체를 고정 폴더에 풀고 `Chaessi-Preset-v4.0.4-x64.exe`를 실행하세요. 일반 작업에는 AI·MCP·Node.js가 필요 없습니다. 온라인 생성에는 본인의 NovelAI 계정과 권한이 필요합니다. 기존 사용자는 먼저 편집을 저장하고 트레이까지 종료한 뒤 실제 데이터 폴더 전체를 백업하세요.
+[AI 연결 안내](docs/MCP.ko.md) · [개발자 명세](docs/MCP-Developer.ko.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [업데이트·복구](docs/UPDATING.ko.md) · [온라인 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=ko)
 
-[AI 연결 안내](docs/MCP.ko.md) · [개발자 명세](docs/MCP-Developer.ko.md) · [tools.json](mcp/tools.json) · [업데이트·복구](docs/UPDATING.ko.md) · [온라인 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ko)
+## 5.0.0 주요 변경 사항
 
-## 주요 변경 사항
+- **NovelAI V5 전용** — 새 작업은 V5 Full High로 시작합니다. Full Medium과 Curated High도 선택할 수 있습니다. Curated 결과를 인페인트할 때는 원본을 지정하고 직접 Full로 전환하세요. V4.5 지원과 메타 리더 연결·문구 전송은 종료됐습니다. 기존 파일은 삭제하지 않으며 PNG 메타데이터 읽기와 JSON 가져오기는 계속 지원합니다.
+- **독립 합성** — 배경과 전경을 각각 불러와 위치·크기·회전·좌우 반전을 조절하세요. 마스크와 경계를 다듬어 로컬에서 0 Anlas로 합성한 뒤 히스토리에 저장하고 다시 편집할 수 있습니다. 생성형 부분 수정과 배경 제거는 별도 작업이며 비용이 들 수 있습니다.
+- **원문과 프리셋** — 원문 모드에서는 무작위 묶음과 와일드카드를 펼치지 않고 품질·제외 문구도 자동으로 추가하지 않습니다. 공백과 가중치를 보존합니다. 일반 프리셋을 불러와도 현재 모델·시드·해상도·생성 설정을 유지합니다. 문구와 카드만 저장하거나 저장된 설정까지 명시적으로 복원할 수 있습니다.
+- **편집과 히스토리** — 캐릭터를 불러오면 이름과 긍정·부정 문구가 함께 바뀝니다. 추가하면 이름과 좌표를 유지합니다. 편집 충돌을 확인하고 묶음 편집을 한 번에 되돌릴 수 있습니다. 히스토리에서는 기록에 남아 있는 원본·요청용 이미지·마스크·참조·변형을 따로 확인하고 내보낼 수 있습니다. 과거에 저장되지 않은 파일은 복구되지 않습니다.
+- **AI 연결과 MCP** — 앱에서 ChatGPT 데스크톱, 뮤즈 또는 다른 AI를 선택합니다. Chaessi Preset MCP 5.0.0은 전권 연결 기준 **213개 도구**를 제공합니다. 편집·검색·이미지·기록 도구를 복구했고, 38개 작업은 검토와 실행을 분리했습니다. 검토만으로는 실행되지 않습니다. 실제 목록은 연결 권한에 따라 달라집니다.
 
-- **모델 선택** — V5 Full은 High·Medium, V5 Curated는 High로 텍스트 생성과 이미지 기반 생성(I2I)을 지원합니다. Curated 결과를 부분 수정하려면 원본으로 지정하고 직접 Full로 바꾼 뒤 Inpaint 마스크를 칠하세요. 자동 전환은 없습니다. V4.5 자료는 읽고 편집·저장할 수 있지만 새 생성에는 V5가 필요합니다.
-- **캐릭터 편집** — 불러오면 저장한 이름과 긍정·부정 프롬프트가 함께 바뀝니다. 추가하면 이름을 유지하고 각 칸의 마지막 유효한 커서 위치에 삽입합니다. 선택 범위가 있거나 위치가 없으면 다음 줄에 붙입니다. 연속 추가와 실행 취소 중에도 좌표·활성 상태와 모델·해상도·시드는 그대로입니다.
-- **이미지와 기록** — PNG 메타데이터에서 적용할 항목을 선택합니다. 외부 이미지·JSON 입력이 성공하면 입력 창이 닫힙니다. 히스토리에서 한 장, 선택한 여러 장 또는 전체를 원본과 메타데이터 그대로 저장합니다. 이름이 겹치면 번호가 붙습니다.
-- **실행 설정** — 앱 정보 → 실행 설정에서 창을 닫아도 트레이에 상주할지, Windows 로그인 시 백그라운드에서 시작할지 따로 선택합니다. 기본은 둘 다 꺼짐입니다. 다시 실행하면 기존 창을 엽니다. 트레이에서 **완전 종료**할 수 있습니다.
-- **Chaessi Preset MCP v1.1.0** — 78개 도구로 검색부터 편집·생성·결과 확인까지 지원합니다. 작업자마다 편집 공간이 분리되며 저장 자료와 생성 대기열을 공유합니다. 진행 중인 한 장이 끝나면 사용자 요청을 먼저 처리하고 AI끼리 한 장씩 돌아갑니다. 앱과 MCP 버전은 따로 관리합니다.
+## 설치와 수동 업데이트
 
-## AI 연결 호환성
+다운로드한 ZIP의 SHA-256을 배포 페이지에 게시된 값과 대조하세요. 일치하지 않으면 실행하지 마세요. `Chaessi-Preset-v5.0.0-Windows-x64.zip`을 새 폴더에 모두 풀고 `Chaessi-Preset-v5.0.0-x64.exe`를 실행하세요. 실행 파일과 검증 파일 4개, `mcp` 폴더를 함께 보관하세요. 일반 편집에는 AI나 Node.js가 필요 없습니다. 온라인 생성에는 본인의 NovelAI 계정과 이용 권한이 필요합니다.
 
-| AI | 사용 환경 | MCP 연결 |
-| --- | --- | --- |
-| ChatGPT | Desktop 로컬 Work | ✅ 실증 완료 |
-| Codex | Desktop·CLI | ✅ 실증 완료 |
-| Claude | Desktop | 🟢 규격상 직접 연결 가능 |
-| Claude | Claude Code | 🟢 규격상 직접 연결 가능 |
-| Gemini | Antigravity CLI | 🟢 규격상 직접 연결 가능 |
-| Gemini | 웹·모바일 | 🟡 원격 MCP 주소 필요 |
-| ChatGPT | 웹·닷 | 🟡 원격 연결 필요 |
-| Muse | 클라우드 | 🟡 전용 중계기 사용 |
+기존 사용자는 진행 중인 작업을 마치고 편집을 저장한 뒤 트레이에서 앱을 완전히 종료하세요. 기존 앱 폴더와 실제 데이터 폴더를 각각 백업합니다. 새 ZIP을 별도 폴더에 풀어 확인하고 **기존 설치 경로**에 새 배포 파일 전체를 한 세트로 교체하세요. 이때 앱과 MCP가 함께 갱신됩니다. 기존 `mcp/server.mjs` 경로와 작업자·권한을 유지하고 AI를 다시 연결하세요. 등록이 유효하면 재등록할 필요가 없습니다. 문제가 생기면 이전 배포 파일 전체를 복원하세요.
 
-✅ 기존 비공개 개발 환경의 연결 실증입니다. 이번 PUBLIC 배포본의 클라이언트별 시험이나 모든 이미지 생성·편집·결제 검증을 뜻하지 않습니다. 🟢 공식 규격상 로컬 직접 연결이 가능하며 실연결은 확인하지 않았습니다. 🟡 클라우드에서 직접 호출하려면 원격 구성이 필요합니다. Muse 전용 중계기는 별도입니다. OS·계정·요금제·지역·버전·플랫폼 정책에 따라 달라집니다.
+## AI와 작업하기
 
-**PUBLIC 시험 범위** — 격리 환경에서 공식 SDK로 78개 도구 목록, 상태·프리셋 목록 조회와 재연결을 확인했습니다. v3.9.1의 읽기 전용 등록은 보존하고 새 서버의 권한을 따로 검토하세요.
+**AI 연결**에서 대상을 고르고 접근 범위를 확인하세요. 처음에는 읽기만 허용한 뒤 첫 요청문을 복사해 대상 AI에 보내세요. 같은 연결에서 상태를 두 번, 도구 목록을 한 번 확인하도록 요청하고 AI의 응답을 확인하세요. 로컬 MCP에는 Node.js가 필요하며 클라우드 AI는 별도 중계기가 필요할 수 있습니다.
 
-**중계기가 필요한가요?** 로컬 MCP를 실행하는 데스크톱 AI는 Node.js로 직접 연결할 수 있습니다. 클라우드 AI에는 별도 원격 경로나 중계기가 필요할 수 있습니다. 아래 공식 연결 안내와 명세를 AI에게 전달하고 내 PC에 맞게 설정해 달라고 요청하세요. 중계기·터널은 포함되지 않으며 자동 등록하지 않습니다.
+> 저장한 수채화 프리셋을 찾아 저녁 거리의 배경과 인물 프롬프트를 각각 작성해 줘. 참조 이미지를 골라 비용을 먼저 알려 줘. 생성은 내가 승인한 다음에 진행해 줘.
 
-연결 전 클라이언트의 권한을 확인하세요. AI가 프리셋과 히스토리, 이미지와 프롬프트를 읽거나 외부로 전달하고 저장 자료를 변경·삭제할 수 있습니다. 이미지 생성·편집은 Anlas를 쓸 수 있습니다. 처음에는 “상태와 프리셋 목록만 확인하고 변경·생성하지 마”라고 요청하세요.
+AI가 배경과 인물을 생성한 뒤에는 두 이미지를 합성하고, 어색한 경계만 부분 수정한 다음 원본과 비교해 달라고 요청해 보세요. 작업자별 편집 공간은 분리되며 저장한 자료와 대기열은 공유합니다. 저장·삭제·유료 요청의 대상과 Anlas 상한을 확인한 뒤 승인하세요. 전송 결과가 불명확하면 재시작 후에도 다시 보내지 말고 작업 상태와 히스토리를 먼저 확인하세요.
 
-[AI 연결 안내](docs/MCP.ko.md) · [개발자 명세](docs/MCP-Developer.ko.md) · [tools.json](mcp/tools.json) · [업데이트·복구](docs/UPDATING.ko.md) · [온라인 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ko)
+## 편집을 이어 갈 때
 
-## 참조 이미지
-
-V5 Precise Reference와 독립 레퍼런스 보관함을 제공하는 Windows x64 Portable입니다. V5 Full / Curated · High · 텍스트 생성에서 Character, Style, Character & Style, Outfit을 섞어 쓰고 같은 의상 선호·Strength·순서·활성 상태를 조절합니다. 참조당 출력 한 장에 5 Anlas가 추가되며 생성 전 적용 수와 총 예상 비용을 확인하세요.
-
-개별 참조와 구성 전체를 저장·불러오기·이름 변경·다른 이름으로 저장·삭제할 수 있습니다. 보관함은 Base/Character 프리셋과 독립적이며 직접 저장하지 않은 임시 참조는 자동 보관하지 않습니다. 앱 안의 도움말 센터에는 한·영·일 안내가 오프라인으로 포함됩니다.
-
-V5 Precise+Inpaint, V5 Vibe와 신규 V4.5 Vibe UI·요청은 제공하지 않습니다. 미지원 모델·모드에서는 참조를 보류하며 기존 V4.5 데이터 읽기는 유지합니다. Base/Character, 설정, History와 저장 토큰의 기존 경로를 유지합니다. 실행파일 폴더와 사용자 데이터 폴더는 별도입니다.
-
-[Chaessi Metadata Reader v1.1.1](https://github.com/DooMokDdongGae/Chaessi-Metadata-Reader/releases/tag/v1.1.1)
+- **참조** — Precise Reference는 V5 Full High의 텍스트 생성과 Curated High의 텍스트 생성·I2I에서 사용합니다. 충실도는 0~1이며 기본값은 1입니다. 캐릭터·화풍·의상과 강도·순서를 검토하고 한 장의 참조 또는 구성을 보관하세요. 적용한 참조 수에 따라 비용이 달라집니다.
+- **선택과 저장** — 전체 목록을 저장하기 전 개수와 범위를 다시 확인하세요. 도중에 목록이 바뀌면 새 목록에서 다시 선택합니다. 흰 배경 미리보기는 원본 대신 보관하지 마세요. 히스토리와 원본을 연결한 채로 후속 부분 수정을 진행합니다.
+- **실행** — 앱 정보에서 트레이 상주와 Windows 로그인 시 시작을 따로 선택할 수 있습니다. 창을 닫고도 작업이 남아 있으면 트레이를 확인합니다. 완전 종료 전에는 임시 편집을 저장하세요.
 
 ## 와이드·롱 이미지 크기
 
@@ -78,31 +63,7 @@ V5 Precise+Inpaint, V5 Vibe와 신규 V4.5 Vibe UI·요청은 제공하지 않�
 | 보통 | 1216 × 832 | 1344 × 768 | 832 × 1216 | 768 × 1344 | 1024 × 1024 |
 | 크게 | 1536 × 1024 | 1664 × 960 | 1024 × 1536 | 960 × 1664 | 1472 × 1472 |
 
-여러 인물과 넓은 배경에는 와이드 가로, 전신을 세로로 담을 공간이 필요할 때는 롱 세로를 써 보세요. 실제 구도는 프롬프트와 생성 결과에 따라 달라집니다. 초기값은 832 × 1216이며 작게·배경화면·직접 입력과 가로·세로 교환도 사용할 수 있습니다. 저장된 프리셋의 치수와 카메라·프롬프트는 자동으로 바뀌지 않습니다. 크게는 픽셀 수가 많아 비용이 달라질 수 있으니 생성 전 예상치를 확인하세요. [이미지 크기 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ko&chapter=settings)
-
-<a id="reader-setup"></a>
-
-## 메타데이터 리더 설치와 연결
-
-공식 Reader 1.1.1과 서명 파일이 함께 있는 Preset 4.0.4 Portable을 사용하세요. ZIP을 풀어 모든 파일을 같은 폴더에 보관합니다.
-
-### 처음 한 번 설정하기
-
-1. `Chaessi-Metadata-Reader-Setup-x64.exe`를 설치하고 시작 메뉴에서 리더를 여세요.
-2. `Chaessi-Metadata-Reader-Chrome-Extension.zip`을 계속 보관할 폴더에 풉니다. Chrome의 `chrome://extensions`에서 개발자 모드를 켜고 **압축해제된 확장 프로그램을 로드합니다**로 `manifest.json`이 들어 있는 폴더를 고르세요.
-3. 리더의 **Chrome 연결 설정 → 연결 키 복사**를 누르세요. 같은 Chrome 프로필에서 확장의 **리더의 연결 키**에 붙여 넣고 **최초 연결 저장**과 **NovelAI Inspect 접근 허용**을 누르세요.
-
-[리더 설치·최초 연결 안내](https://github.com/DooMokDdongGae/Chaessi-Metadata-Reader/blob/main/README.ko.md#ai-setup)
-
-### 문구를 원하는 칸으로 보내기
-
-1. Chrome의 NovelAI Inspect에서 이미지를 선택하고 리더의 **NovelAI Inspect 가져오기**를 누르세요. 글을 편집하고 원하는 부분을 선택해 **선택 문구 담기**를 누릅니다.
-2. Preset Portable을 먼저 여세요. 한 번에 창 하나만 열리며 다시 실행하면 기존 창이 나타납니다. 리더의 보낼 문구 목록에서 **프리셋 연결**을 누르고, **실행 중인 프리셋**에서 버전·실행 경로·PID를 확인해 **이 프리셋 연결**을 누릅니다. 호환되는 폴더형 실행본은 등록한 EXE로 실행을 승인할 수 있습니다.
-3. 행마다 받을 베이스·캐릭터의 긍정/제외 칸과 **추가** 또는 **덮어 쓰기**를 정하세요. Medium은 긍정만 받습니다. 기존 칸과 새 번호를 자유롭게 섞거나 큰 번호부터 배치할 수 있습니다. 같은 칸에 여러 문구를 보낼 때에는 **위로/아래로**로 적용 순서를 정하세요.
-4. **프리셋으로 보내기**를 한 번 누르고 선택했던 Preset 창의 미리보기를 보세요. 리더 뒤에 있으면 작업 표시줄에서 그 창으로 전환하세요. 캐릭터가 2개일 때 5번으로만 보내면 3·4번은 빈 비활성(Off) 슬롯으로 표시됩니다. 전후 문구와 생성될 번호를 확인해 **초안에 적용**하거나 **취소**하세요. 빈 문구로 덮어쓸 때만 별도 확인이 필요합니다.
-5. **리더 전송 되돌리기**는 적용 내용과 새 슬롯을 함께 복구합니다. 보관하려면 작업대 위쪽의 **저장**을 직접 누르세요. 전송에 NovelAI 토큰이나 유료 생성은 필요하지 않습니다.
-
-[Reader 연결, 재시도 및 되돌리기 안내](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ko&chapter=reader-transfer)
+여러 인물과 넓은 배경에는 와이드 가로, 전신을 세로로 담을 공간이 필요할 때는 롱 세로를 써 보세요. 실제 구도는 프롬프트와 생성 결과에 따라 달라집니다. 초기값은 832 × 1216이며 작게·배경화면·직접 입력과 가로·세로 교환도 사용할 수 있습니다. 저장된 프리셋의 치수와 카메라·프롬프트는 자동으로 바뀌지 않습니다. 크게는 픽셀 수가 많아 비용이 달라질 수 있으니 생성 전 예상치를 확인하세요.
 
 ## v3.8.4 — 부분수정과 아웃페인팅 조작 개선
 
@@ -112,21 +73,9 @@ V5 Precise+Inpaint, V5 Vibe와 신규 V4.5 Vibe UI·요청은 제공하지 않�
 
 Base와 각 Character 번호별 프롬프트 칸이 프리셋 목록의 표시 범위·전체 보기·스크롤 위치·정렬 상태를 독립적으로 기억합니다. 프리셋을 적용하거나 창을 다시 열면 해당 칸의 마지막 위치가 복원됩니다. **더 보기**로 50개씩 늘리거나 **전체 보기**로 조건에 맞는 항목을 모두 표시하세요. 검색·분류·정렬 변경 시에는 해당 칸의 스크롤이 처음으로 이동합니다. 앱을 다시 실행하면 각 칸은 50개 표시와 맨 위에서 시작합니다.
 
-[Release Notes](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/main/.github/releases/v3.8.4.ko.md)
-
 ## 2026-10-28 Wildcard 기능 추가
 
-Wildcard 관리에서 무작위(Random) 또는 순차(Sequential)를 선택할 수 있습니다. 순차는 등록 순서를 반복하며 다음 후보를 표시합니다. 생성과 History 저장이 성공한 뒤 한 번 진행하고, Sample·미리보기·취소·실패는 순번을 소비하지 않습니다. 재시작 후에도 순번을 유지하며 **처음부터**로 초기화할 수 있습니다. 기존 Wildcard는 계속 Random입니다. [Wildcard 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ko&chapter=wildcards)
-
-## 한 작업을 이어가기
-
-프리셋 구성 → 프롬프트 편집 → V5 생성 → 결과 확인 → 카메라·문구 수정 → 이미지 도구 → History → 다음 작업에 재사용.
-
-**그림 출처:** 아래 workflow는 v3.8.1의 과거 예제이며 v3.8.2 신규 카메라 결과가 아닙니다.
-
-![사용자 작품에서 이어가는 실제 작업](assets/manuals/examples/workflow.webp)
-
-① 사용자 원본 ② 카메라 문구를 바꾼 실제 새 생성 ③ 원본을 축소·회전하고 빈 공간을 생성한 결과 ④ 실제 배경 제거. 모두 하나의 선형 처리 순서는 아니며 같은 원본에서 갈라지는 작업 예입니다. 카메라는 이미지 자체를 자동 I2I로 전송하지 않습니다.
+Wildcard 관리에서 무작위(Random) 또는 순차(Sequential)를 선택할 수 있습니다. 순차는 등록 순서를 반복하며 다음 후보를 표시합니다. 생성과 History 저장이 성공한 뒤 한 번 진행하고, Sample·미리보기·취소·실패는 순번을 소비하지 않습니다. 재시작 후에도 순번을 유지하며 **처음부터**로 초기화할 수 있습니다. 기존 Wildcard는 계속 Random입니다.
 
 ## 주요 기능
 
@@ -141,10 +90,6 @@ Wildcard 관리에서 무작위(Random) 또는 순차(Sequential)를 선택할 �
 | 로컬 편집 | Canvas 펜·지우개·채우기·자르기·크기 변경·Undo/Redo, Pixel Snap 격자 정돈. 두 기능은 로컬 0 Anlas |
 | 결과 재사용 | History PNG·생성 조건·이미지 도구 기록, PNG/WebP 메타데이터 읽기, 결과 비교·저장·I2I/Inpaint 연결 |
 | 도움말 | 한국어·영어·일본어, 검색·목차·문맥 이동·그림 확대. 앱 내 문서는 오프라인 사용 가능 |
-
-![실제 작업대](web/help/assets/manuals/ko/docs-workbench.png)
-
-사용자가 제공한 도움말용 작품을 작업대에 표시한 v3.8.2 화면입니다. 문구와 설정은 조작 설명용이며 이 작품의 원래 생성 조건이나 새 카메라 결과를 나타내지 않습니다.
 
 ## v3.8.2 절대 카메라
 
@@ -164,7 +109,7 @@ v3.7.0을 바탕으로 카메라를 새로 구성했습니다. v3.8.0/3.8.1처�
 
 정확한 3D 회전, 좌우 구별, 동일 인물·포즈·배경 유지는 보장하지 않습니다. 좌우 설정이 같은 문구를 만들 수 있고 높이·팬·틸트 표현은 실험적입니다. 자유 문장의 모든 의미 충돌을 자동으로 찾을 수 없으므로 최종 문구를 읽어 보세요.
 
-[새로운 절대 카메라](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/main/docs/CAMERA.ko.md)
+[새로운 절대 카메라](docs/CAMERA.ko.md)
 
 ## 생성 설정과 데이터 보관
 
@@ -174,29 +119,12 @@ High에서는 V5 설정을 조절할 수 있습니다. Medium은 정해진 설�
 
 저장한 NovelAI 토큰은 운영체제의 보호 기능을 이용해 암호화합니다. 생성이나 서버 이미지 도구를 실행하면 필요한 이미지·문구·설정을 NovelAI로 전송합니다. Canvas와 Pixel Snap, 저장된 자료 열람과 앱 내 도움말은 로컬에서 사용할 수 있습니다. 선택 사항인 MCP 연결로 저장된 프리셋과 History를 읽을 수도 있습니다.
 
-## 시작·업데이트·백업
-
-1. [공식 배포 목록](https://github.com/DooMokDdongGae/Chaessi-Preset/releases)에서 `Chaessi-Preset-v4.0.4-Windows-x64.zip`과 체크섬을 받습니다.
-2. ZIP을 풀어 파일을 함께 보관한 뒤 EXE를 실행하고 언어를 고릅니다. Portable 실행에는 별도 Node.js 설치가 필요 없습니다. 온라인 생성에는 본인의 NovelAI 계정·토큰과 사용 권한이 필요합니다. 설정의 NovelAI 연결에서 본인 토큰을 입력하고 저장한 뒤 연결 상태를 확인합니다. 토큰은 비밀번호처럼 다루고 공유하지 마세요.
-3. 프리셋을 선택하거나 글을 쓰고 High/Medium·크기·비용을 확인해 한 장을 생성합니다. 최근 결과나 History에서 카메라 또는 이미지 도구로 이어갑니다. 앱 정보 → 도움말 센터에서 실제 조작을 확인하세요.
-4. 업데이트 전 필요한 편집을 저장하고 앱을 종료한 뒤 실제 데이터 폴더 전체를 별도 백업합니다. 데이터는 유지하고 EXE와 동봉 파일을 함께 교체합니다. 되돌릴 때는 이전 EXE와 그 버전에 맞는 백업을 함께 사용합니다.
-
-기존 프리셋·분류·Wildcard·History를 강제로 일괄 변환하지 않습니다. V4.5 자료는 읽기·편집·저장할 수 있지만 **신규 V4.5 생성은 지원하지 않으므로 V5로 명시적으로 전환**해야 합니다. 구버전이 새 카메라·구도 기록을 모두 이해한다고 가정하지 마세요. 자동 업데이트와 종료 후 미저장 편집 자동 복구는 제공하지 않습니다.
-
-[업데이트 상세](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/main/docs/UPDATING.ko.md) · [서드파티 고지](THIRD_PARTY_NOTICES.md) · [라이선스](LICENSE)
-
 ## 비용과 한계
 
 앱 사용과 NovelAI 이용료는 별개입니다. 서버 요청에는 설정과 계정에 따라 Anlas 또는 V5 Stamina가 사용될 수 있습니다. 표시된 비용은 예상값이며 큰 이미지나 작은 인페인트 마스크가 항상 무료는 아닙니다. 실패한 유료 요청은 자동 재시도하지 않습니다.
 
 Custom 크기는 64의 배수·총 3,145,728픽셀 이하이고 자동 반올림하지 않습니다. Wallpaper Square는 없습니다. 구도 편집은 2D 이미지 배치이며 3D 복원·다중 레이어·원근 편집기가 아닙니다. Pixel Snap은 기존 격자 정돈이며 일반 그림을 새로운 픽셀아트로 창작하지 않습니다. 인원수·배경 연결·표정·마커 위치·자동 격자 추천의 정확도는 보장하지 않습니다.
 
-이 버전의 V5 Precise Reference는 V5 Full·Curated High 텍스트 생성에서 지원합니다. Vibe Transfer, ControlNet, 영상·다중 배치 생성은 지원하지 않습니다. 현재 배포 대상은 Windows x64이며 macOS/Linux 배포·Windows Authenticode 서명·자동 업데이트는 제공하지 않습니다. 미서명 EXE의 보안 경고가 나타나면 공식 출처와 체크섬을 확인하고 보안 기능을 일괄 해제하지 마세요.
-
 공개용 작품은 원본과 별도 사본으로 보관하세요. PNG의 일반 메타데이터뿐 아니라 알파 채널에 숨겨진 생성 정보도 확인해야 합니다. 토큰·개인 History·원본 프롬프트·전체 데이터 폴더를 공유하지 마세요.
 
-## 이전 버전
-
-[공식 v3.9.1 다운로드](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v3.9.1) · [업데이트 안내](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v3.9.1/docs/UPDATING.md) · [변경사항](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v3.9.1/.github/releases/v3.9.1.ko.md) · [45장 온라인 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v3.9.1/?lang=ko&chapter=v5-reference)
-
-**v3.9.1** — 이번 수정판은 생성 PNG의 메타데이터 보존과 종료 시 미저장 편집 확인을 개선하고, 불필요한 배포용 개발 자료를 정리했습니다. 다운로드 PNG 4건의 공식 Inspect 인식은 확인했으나 원본 Precise/Character PNG가 없는 유형, 일부 저장 중 busy 타이밍과 제한된 외부 이미지 경로는 알려진 제한입니다. 기존 History를 일괄 복구하거나 없는 생성정보를 추측하지 않습니다.
+[License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

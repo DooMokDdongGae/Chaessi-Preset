@@ -7,7 +7,7 @@ import {
   GENERATION_MODES,
   NOVELAI_V5_FULL_INPAINT_MODEL,
   validateModeGeneratePayload,
-} from "./src/adapters/novelai-v45-generation-modes.js";
+} from "./src/adapters/generation-modes.js";
 import {
   decodePngPixels,
   encodeRgbaPng,

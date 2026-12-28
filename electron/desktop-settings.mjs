@@ -38,20 +38,35 @@ export function createLoginControl(app, { isolated, ...runtime }) {
   };
 }
 
+export function validPreference(key,value) {
+  if (key === "language") return ["ko", "en", "ja"].includes(value);
+  return ["closeToTray", "launchAtLogin"].includes(key) && typeof value === "boolean";
+}
+
 export function desktopSettings(profile, login) {
   const file = path.join(profile, "desktop-public.json");
   let closeToTray = false;
-  try { closeToTray = JSON.parse(readFileSync(file, "utf8")).closeToTray === true; }
+  let language;
+  try {
+    const saved = JSON.parse(readFileSync(file, "utf8"));
+    closeToTray = saved.closeToTray === true;
+    if (validPreference("language", saved.language)) language = saved.language;
+  }
   catch { /* Missing or invalid preferences use normal window close. */ }
 
+  function initializeLanguage(initial) {
+    if (!validPreference("language",initial)) throw Error("Invalid language");
+    language ??= initial;
+    return language;
+  }
   function read() {
-    const state = { closeToTray, launchAtLogin: false, loginAvailable: Boolean(login), simulated: Boolean(login?.simulated) };
+    const state = { language: language ?? "en", closeToTray, launchAtLogin: false, loginAvailable: Boolean(login), simulated: Boolean(login?.simulated) };
     try { state.launchAtLogin = login?.read() ?? false; }
     catch { state.loginAvailable = false; state.error = "login"; }
     return state;
   }
   function change(key, value) {
-    if (typeof value !== "boolean" || !["closeToTray", "launchAtLogin"].includes(key)) throw Error("Invalid preference");
+    if (!validPreference(key,value)) throw Error("Invalid preference");
     if (key === "launchAtLogin") {
       if (!login) return read();
       try { login.set(value); }
@@ -62,16 +77,17 @@ export function desktopSettings(profile, login) {
     }
     const temp = file + "." + randomUUID() + ".tmp";
     try {
-      writeFileSync(temp, JSON.stringify({ closeToTray: value }), { mode: 0o600, flag: "wx" });
+      const next = { closeToTray, language, [key]: value };
+      writeFileSync(temp, JSON.stringify(next), { mode: 0o600, flag: "wx" });
       renameSync(temp, file);
-      closeToTray = value;
+      ({ closeToTray, language } = next);
       return read();
     } catch {
       try { unlinkSync(temp); } catch {}
       return { ...read(), error: "save" };
     }
   }
-  return { read, change, get closeToTray() { return closeToTray; } };
+  return { read, change, initializeLanguage, get closeToTray() { return closeToTray; } };
 }
 
 const labels = {

@@ -1,87 +1,34 @@
-# Chaessi Preset MCP v1.1.0 · Connection and workflows
+# Connect AI · Chaessi Preset
 
 [한국어](MCP.ko.md) · [English](MCP.en.md) · [日本語](MCP.ja.md)
 
-[Download · Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v4.0.4/Chaessi-Preset-v4.0.4-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v4.0.4) · [README](../README.en.md) · [Developer reference](MCP-Developer.en.md)
+Choose one target in **Connect AI**. You can edit without AI. Check the path and permissions of any existing connection first.
 
-MCP is a standard for AI clients to discover and call app tools. Connecting is optional. **Keep the v3.9.1 read-only entry separate.** The new server can save, delete and initiate paid work. Back up existing settings and review the new entry’s permissions and approval prompts.
+Extract the entire ZIP to a stable folder. Keep the executable, signature files and `mcp` folder together. Keep the existing actor, permissions and path to `mcp/server.mjs`. Do not register a temporary extraction path. Run `Chaessi-Preset-v5.0.0-x64.exe` under the same Windows account.
 
-## 1. Prepare a local connection
+### ChatGPT desktop
 
-1. Extract the entire ZIP and open the app first under the same Windows account. Keep `mcp` beside the EXE. The app can stay in the tray. MCP uses the running app’s generation engine.
-2. Install Windows x64 Node.js 24 LTS from [Node.js](https://nodejs.org/en/download). The ZIP includes the SDK. Reopen PowerShell and check the version and both paths below. Substitute the folder where you extracted the ZIP.
+1. Check existing registrations and access. Choose **Allow reading only** for lookup, then **Agree and connect**. Register once if ChatGPT and Codex share settings. Keep any same-name entry for a different app intact.
+2. If prompted, fully quit and reopen ChatGPT desktop after setup. Select **Copy first request**, paste it in local Work and send it yourself. If copying fails, select this sentence.
 
-```powershell
-node.exe --version
-(Get-Command node.exe).Source
-Resolve-Path -LiteralPath 'C:\Apps\Chaessi Preset\mcp\server.mjs'
-```
+> Connect to Chaessi Preset and check its current status.
 
-## 2. Choose one client
+3. Setup and copying alone cannot confirm connectivity. Ask for status twice and the tool list once in the same session, then select **Check again**. Select **I saw the reply** only after seeing it in that AI. A web session cannot verify a local registration.
 
-With STDIO the client launches Node.js and exchanges messages over standard input and output. Supply a command and arguments. Avoid temporary unpack folders and the Electron executable.
+### Muse and other AI
 
-- In [ChatGPT Desktop local Work](https://learn.chatgpt.com/docs/extend/mcp) or [Codex](https://developers.openai.com/codex/mcp/), use **Settings → MCP servers → Add server → STDIO** and a new name. Copy the `command` and three separate `args` values below. A path with spaces is one argument. Clients on the same host can share settings, so avoid adding the entry again through the CLI.
-- In [Claude Desktop](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers), open `%APPDATA%\Claude\claude_desktop_config.json` via **Settings → Developer → Edit Config**. Merge just the `preset-local` entry into the existing `mcpServers`. Quit completely and reopen.
-- For command-line setup run only the matching line for [Codex CLI](https://developers.openai.com/codex/mcp/), [Claude Code](https://code.claude.com/docs/en/mcp) or [Antigravity CLI](https://antigravity.google/docs/mcp/). Check `/mcp` in Claude Code or Antigravity.
+- **Muse** checks for an existing relay first. Keep existing settings if there is no immediate reply. Use **Ask Muse** to have it prepare its own connection and describe any changes needed in the app for Codex.
+- Under **Another AI**, select **Copy connection request** and send it to the target AI. Preserve existing settings. Seek consent before enabling external access, registration, spending or extra permissions. Test only status and tool discovery.
 
-```json
-{
-  "mcpServers": {
-    "preset-local": {
-      "command": "C:\\Program Files\\nodejs\\node.exe",
-      "args": [
-        "C:\\Apps\\Chaessi Preset\\mcp\\server.mjs",
-        "--actor",
-        "assistant-a"
-      ]
-    }
-  }
-}
-```
+### Safeguards
 
-```powershell
-codex mcp add preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-a
-claude mcp add --transport stdio preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-b
-agy mcp add preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-c
-```
+You can ask the AI to check display language, tray behavior and sign-in startup in the desktop app. Request one change at a time and approve it in the app. All actors share these settings.
 
-## 3. Test without spending and disconnect
+The app assigns an actor ID. The same ID shares an editor. Distinct IDs have independent drafts. Display names do not authenticate anyone. Saved presets, libraries, History and the queue are shared. User requests take priority after the current image, then AI actors take turns one image at a time.
 
-Start a new local conversation. Ask “Call `status` twice and only list `kind=preset` with `limit=1` using `library_list`. Hide private content. Make no changes and generate nothing.” An empty list is fine. Check `connected=true`, your actor, app 4.0.4 and MCP 1.1.0. The same connection returns the same `instance`. Reconnecting may change it.
+Allowed prompts and images may reach external services. Connecting does not approve changes, deletion or paid work. Check the proposed action, count, Anlas ceiling and expiry before agreeing. Even after disconnecting, submitted work may incur charges. Revoke external access to any relay too. For uncertain delivery, check History and job status before taking further action, even after restart.
 
-- Missing tools? Check duplicate entries, permissions, both paths, spaces and Node.js version. Restart the client. If tools appear but `connection_failed` occurs, open the app under the same account and check status first.
-- Account lookup goes online. Cost estimates are provisional. After interrupted paid work, check `job_status` under the same actor, History and balance. Never resend automatically. Even after `job_cancel`, work already sent may incur charges.
-- Disable or remove only this server in the client and restart it. For remote access revoke the connection, stop the relay, tunnel and public route, revoke credentials and verify that external access is blocked.
-
-## AI compatibility
-
-| AI | Environment | MCP connection |
-| --- | --- | --- |
-| ChatGPT | Desktop, local Work | ✅ Connection tested |
-| Codex | Desktop and CLI | ✅ Connection tested |
-| Claude | Desktop | 🟢 Direct by specification |
-| Claude | Claude Code | 🟢 Direct by specification |
-| Gemini | Antigravity CLI | 🟢 Direct by specification |
-| Gemini | Web and mobile | 🟡 Remote MCP URL required |
-| ChatGPT | Web and dot | 🟡 Remote connection required |
-| Muse | Cloud | 🟡 Dedicated relay |
-
-✅ Connection tested in an earlier private development environment. This does not certify each client against the PUBLIC build or cover all generation, editing or paid operations. 🟢 Local connection supported by the published protocol, untested here. 🟡 Direct calls from the cloud require remote setup. The Muse relay is separate. Availability varies by OS, account, plan, region, version and platform policy.
-
-**PUBLIC checks** — In isolation, the official SDK verified discovery of 78 tools, status, preset listing and reconnection. Keep the v3.9.1 read-only entry separate and review the new server’s permissions.
-
-**Do I need a relay?** Desktop clients that run local MCP can connect directly through Node.js. Cloud AI may require a remote route or a relay. Give your AI the official guide and specification below and ask it to tailor the setup to your PC. No relay or tunnel is bundled. Registration is manual.
-
-Check client permissions first. AI may read and transmit presets, History, images and prompts or change and delete saved records. Generation and editing may spend Anlas. Start with “Check only the status and preset list. Don’t change anything or generate images.”
-
-## Actor names and shared data
-
-Pass `--actor` at startup. Give each role a distinct name such as `assistant-a`, `director` or `背景班`. Names are case-sensitive and contain 1–48 Unicode code points after NFC normalization. Begin with a letter (L) or decimal digit (Nd). Combining marks (M), `-` and `_` are also allowed after the first character. Spaces, dots, path separators and default-ignorable characters are excluded. Reserved names, checked case-insensitively after NFKC, are `user`, `constructor`, `prototype`, `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9` and `LPT1`–`LPT9`.
-
-The same name shares the draft, undo history, jobs and request IDs for the current app session. The latest edit takes effect. Different names isolate prompts, characters, positions, models, settings, active references, images, masks and Undo. Saved presets, categories, libraries, History and results are shared. Actor names confer no authentication. On conflicting saves, reload and review the latest record.
-
-The queue runs one image at a time, A → B → C → A, or continuously for a single waiting actor. User requests go first after the current image. Disconnecting a client leaves others and accepted jobs running. A full app exit clears temporary edits and job receipts.
+[Connect AI](MCP.en.md) · [Developer guide](MCP-Developer.en.md) · [Update and recovery](UPDATING.en.md)
 
 ## Describe the result you want
 
@@ -115,8 +62,4 @@ A route reaches the PC. A relay bridges the service protocol to local STDIO. Som
 
 **Protect your data.** Block unauthenticated access. Expose only essential tools. Keep the PC and app off the public internet. Protect addresses and credentials and keep NovelAI tokens in the app. Even locally connected AI may process images and prompts in the cloud. Arbitrary OS command access is unnecessary. The app does not operate or guarantee the safety of external servers.
 
-## Copy this setup request to your AI
-
-> Connect the official Chaessi Preset MCP on my PC to the AI I use. Read the linked guide and tool specification and check my computer and the service’s supported connections. Prefer local access. If remote access is necessary, configure a secure route and relay suited to my setup. Preserve existing features and data and use the official tool list and call formats unchanged. Protect credentials and private material. Tell me before any signup or expense. Verify only status and the preset list after setup. Do not generate paid images or modify existing data.
-
-[Connect AI](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/MCP.en.md) · [Developer reference](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/MCP-Developer.en.md) · [tools.json](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/mcp/tools.json) · [Update and recovery](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/UPDATING.en.md) · [Online help](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=en)
+[README](../README.en.md)

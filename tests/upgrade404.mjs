@@ -1,5 +1,6 @@
 // Run with Node 24 and a trusted, unmodified public v3.9.1 source checkout:
 // node tests/upgrade404.mjs <path-to-v3.9.1>
+// For a V5 reference-library check only: node tests/upgrade404.mjs <path-to-v4.0.4> --references-only
 // Only old JavaScript modules are read. No server, installed profile or OS credential service is used.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +10,8 @@ import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { decodePngPixels, pngPixelsToRgba } from '../src/services/generation-image-utils.js';
+import { planReferences } from '../src/ui/reference-session.js';
+import { encodeRgbPng, decodePngPixels, pngPixelsToRgba } from '../src/services/generation-image-utils.js';
 import { appendPngText } from '../src/services/generation-png.js';
 import { buildPairEntries, PAIR_FILES } from '../src/services/background-pair-export.js';
 import { createBackgroundLibrary } from '../src/services/background-library.js';
@@ -107,11 +109,66 @@ async function settings(base, values, write) {
   }
 }
 
+function seedReferences(library) {
+  const original = encodeRgbPng(Buffer.alloc(128 * 64 * 3, 141), 128, 64);
+  const second = appendPngText(encodeRgbPng(Buffer.alloc(64 * 128 * 3, 42), 64, 128), 'Comment', 'synthetic reference');
+  const preview = encodeRgbPng(Buffer.alloc(16 * 32 * 3, 71), 16, 32);
+  const precise = { kind: 'precise', type: 'character&style', strength: 1.25, fidelity: 0.55,
+    enabled: true, preferSameOutfit: false, original: { slot: 0, mimeType: 'image/png', name: '합성.png' } };
+  const style = { kind: 'precise', type: 'style', strength: 0.75, fidelity: 0.8, enabled: false,
+    original: { slot: 1, mimeType: 'image/png', name: '夕方.png' },
+    thumbnail: { slot: 2, mimeType: 'image/png', name: 'preview.png' } };
+  const references = [];
+  try {
+    for (const [scope, cards, assets] of [
+      ['single', [precise], [original]],
+      ['set', [style, precise], [original, second, preview]],
+    ]) {
+      const upload = library.begin();
+      assets.forEach((bytes, slot) => library.addPart(upload, slot, bytes));
+      const entry = library.save({ upload, name: scope, scope, snapshot: { cards } });
+      if (scope === 'set') library.rename(entry.id, entry.version, '참조 · 夕方');
+      references.push({ record: library.get(entry.id), assets });
+    }
+    return references;
+  } finally { library.close(); }
+}
+
+function verifyReferences(library, references) {
+  try {
+    const listed = library.list();
+    assert.equal(listed.length, 2);
+    for (const { record, assets } of references) {
+      const { snapshot, ...summary } = record;
+      assert.deepEqual({ ...listed.find(row => row.id === record.id) }, summary);
+      const restored = library.get(record.id);
+      assert.deepEqual(restored, record);
+      assets.forEach((bytes, slot) => {
+        assert.deepEqual(Buffer.from(library.asset(record.id, record.version, slot)), bytes);
+      });
+      const { cards } = restored.snapshot;
+      assert.deepEqual(cards.map(c => c.type), record.scope === 'set' ? ['style', 'character&style'] : ['character&style']);
+      if (record.scope === 'set') {
+        assert.equal(record.version, 2);
+        assert.equal(cards[0].enabled, false);
+        assert.equal(cards[0].thumbnail.slot, 2);
+        assert.throws(() => library.asset(record.id, 1, 0), error => error.statusCode === 409);
+      }
+      const context = { model: 'nai-diffusion-5-full', mode: 'text-to-image', effort: 'high', capabilities: { v5HighPrecise: true } };
+      const active = planReferences(cards, context);
+      assert.deepEqual(active.precise.map(c => [c.original.name, c.strength, c.fidelity, c.preferSameOutfit]),
+        [['합성.png', 1.25, 0.55, false]]);
+      assert.equal(active.fee, 5);
+      assert.equal(planReferences(cards, { ...context, effort: 'medium' }).fee, 0);
+    }
+  } finally { library.close(); }
+}
+
 async function seed(base, rootDir) {
   const stores = await openStores(base, rootDir);
   const { createDefaultPreset } = await load(base, 'src/state/preset-schema.js');
   const { encodeRgbPng, encodeRgbaPng } = await load(base, 'src/services/generation-image-utils.js');
-  const { buildModeGeneratePayload } = await load(base, 'src/adapters/novelai-v45-generation-modes.js');
+  const { buildModeGeneratePayload } = await import('../src/adapters/generation-modes.js');
   const { resolveGenerationPrompts, usedSequentialChoices } = await load(base, 'src/services/generation-prompt-resolver.js');
   const width = 128, height = 64, pixels = width * height;
   const source = encodeRgbPng(Buffer.alloc(pixels * 3, 141), width, height);
@@ -124,7 +181,7 @@ async function seed(base, rootDir) {
     position_mode: 'custom', centers: [{ x: 0.21, y: 0.77 }] };
   const presets = [];
   for (const params of [
-    { model: 'nai-diffusion-4-5-full' },
+    { model: 'nai-diffusion-5-full', effort: 'high', dataset: 'furry' },
     { model: 'nai-diffusion-5-full', effort: 'medium' },
     { model: 'nai-diffusion-5-full', effort: 'high' },
   ]) {
@@ -192,23 +249,7 @@ async function seed(base, rootDir) {
     operation = { record: await stores.history.getGeneration(result.id),
       image: await readFile(path.join(rootDir, result.image_path)) };
   } finally { hook.deregister(); }
-  const precise = { kind: 'precise', type: 'character&style', strength: 1, fidelity: 0.55, enabled: true,
-    original: { slot: 0, mimeType: 'image/png', name: '합성.png' } };
-  const vibe = { kind: 'vibe', type: 'vibe', strength: 1, informationExtracted: 0.4, enabled: false,
-    fileName: 'sample', original: null, thumbnail: { slot: 1, mimeType: 'image/png', name: 'preview.png' },
-    encodings: [{ slot: 2, model: 'nai-diffusion-4-5-full', informationExtracted: 0.4 }] };
-  const references = [];
-  try {
-    for (const [scope, cards, assets] of [
-      ['single', [precise], [source]],
-      ['set', [vibe, precise], [source, image, Buffer.from([4, 5, 6])]],
-    ]) {
-      const upload = stores.references.begin();
-      assets.forEach((bytes, slot) => stores.references.addPart(upload, slot, bytes));
-      const entry = stores.references.save({ upload, name: scope, scope, snapshot: { cards } });
-      references.push({ record: stores.references.get(entry.id), assets });
-    }
-  } finally { stores.references.close(); }
+  const references = seedReferences(stores.references);
   const values = {};
   await settings(base, values, true);
   await writeFile(path.join(rootDir, 'synthetic-browser-settings.json'), JSON.stringify(values));
@@ -221,36 +262,59 @@ async function seed(base, rootDir) {
     image, mask, generationMask, source, status };
 }
 
-test('Read a cloned v3.9.1 profile without rewriting the original records', async t => {
-  assert.ok(process.argv[2], 'Pass a trusted public v3.9.1 source checkout');
+const referencesOnly = process.argv[3] === '--references-only';
+const expectedVersion = referencesOnly ? '4.0.4' : '3.9.1';
+const referenceTest = 'V5 Precise single and ordered set retain options, versions, original PNGs and thumbnails';
+test(referencesOnly ? 'Read cloned v4.0.4 V5 references only' : 'Read a cloned v3.9.1 profile without rewriting the original records', async t => {
+  assert.ok(process.argv[2], 'Pass a trusted public v' + expectedVersion + ' source checkout');
   const baseline = path.resolve(process.argv[2]);
   const oldPackage = await json(path.join(baseline, 'package.json'));
   const newPackage = await json(path.join(app, 'package.json'));
-  assert.equal(oldPackage.version, '3.9.1');
+  assert.equal(oldPackage.version, expectedVersion);
   assert.equal(oldPackage.productName, newPackage.productName);
-  assert.equal(oldPackage.build.appId, newPackage.build.appId);
+  // The isolated review build deliberately has a different installation identity.
+  if (referencesOnly && newPackage.version.startsWith('0.0.0-next.')) {
+    assert.equal(oldPackage.build.appId, 'app.chaessi.preset');
+    assert.equal(newPackage.build.appId, 'app.chaessi.preset.next.review');
+  } else {
+    assert.equal(oldPackage.build.appId, newPackage.build.appId);
+  }
   assert.equal(oldPackage.dependencies.sharp, newPackage.dependencies.sharp);
-  await t.test('Reader transfer protocol and destinations', async () => {
-    const oldReceiver = await load(baseline, 'electron/transfer-receiver.mjs');
-    const current = await load(app, 'electron/transfer-receiver.mjs');
-    assert.equal(current.protocol, oldReceiver.protocol);
-    const body = { requestId: crypto.randomUUID(), revision: 'sample', items: [{
-      source: { image: 1, number: 0, field: 'positive' }, slot: 'new:3',
-      field: 'undesired', mode: 'append', text: '  雲\n안개  ',
-    }] };
-    oldReceiver.validatePreview(structuredClone(body));
-    current.validatePreview(structuredClone(body));
-  });
   const temp = await mkdtemp(path.join(tmpdir(), 'upgrade-복제 '));
   t.after(() => rm(temp, { recursive: true, force: true, maxRetries: 3 }));
   const original = path.join(temp, 'baseline');
   const rootDir = path.join(temp, 'copy');
-  const old = await seed(baseline, original);
+  const openReferences = async (base, rootDir) =>
+    (await load(base, 'src/services/reference-library.js')).createReferenceLibrary({ rootDir });
+  const old = referencesOnly ? { references: seedReferences(await openReferences(baseline, original)) } : await seed(baseline, original);
   const hashes = await snapshot(original);
   await cp(original, rootDir, { recursive: true });
   assert.deepEqual(await snapshot(rootDir), hashes);
-  const stores = await openStores(app, rootDir);
   const read = relative => readFile(path.join(rootDir, relative));
+  async function verifyReadHashes(readHashes) {
+    await t.test('Only SQLite change counters may differ, with the same behavior in the old reader', async () => {
+      const db = path.join('data', 'reference-library', 'library.sqlite');
+      const before = await readFile(path.join(original, db));
+      const current = await read(db);
+      const control = path.join(temp, 'old reader');
+      await cp(original, control, { recursive: true });
+      const peer = await openReferences(baseline, control);
+      try { assert.equal(peer.list().length, 2); }
+      finally { peer.close(); }
+      assert.deepEqual(readHashes, await snapshot(control));
+      // File change counter and version-valid-for number, both big-endian uint32.
+      for (const offset of [24, 92]) current.writeUInt32BE(before.readUInt32BE(offset), offset);
+      assert.deepEqual(current, before);
+      assert.deepEqual({ ...readHashes, [db]: hashes[db] }, hashes);
+    });
+  }
+  if (referencesOnly) {
+    await t.test(referenceTest, async () => verifyReferences(await openReferences(app, rootDir), old.references));
+    await verifyReadHashes(await snapshot(rootDir));
+    assert.deepEqual(await snapshot(original), hashes);
+    return;
+  }
+  const stores = await openStores(app, rootDir);
   await t.test('All saved models, custom positions, revisions and full thumbnails', async () => {
     assert.equal((await stores.presets.listPresets()).length, 3);
     for (const preset of old.presets) {
@@ -325,17 +389,7 @@ test('Read a cloned v3.9.1 profile without rewriting the original records', asyn
     assert.deepEqual(await readFile(path.join(output, id + '.png')), old.image);
     assert.deepEqual(await readFile(path.join(output, record.generation_id + '.png')), image);
   });
-  await t.test('Single and grouped SQLite references including legacy Vibe bytes', () => {
-    try {
-      assert.equal(stores.references.list().length, 2);
-      for (const { record, assets } of old.references) {
-        assert.deepEqual(stores.references.get(record.id), record);
-        assets.forEach((bytes, slot) => {
-          assert.deepEqual(Buffer.from(stores.references.asset(record.id, record.version, slot)), bytes);
-        });
-      }
-    } finally { stores.references.close(); }
-  });
+  await t.test(referenceTest, () => verifyReferences(stores.references, old.references));
   await t.test('Language, sort and per-slot filters with simulated browser storage', async () => {
     await settings(app, await json(path.join(rootDir, 'synthetic-browser-settings.json')), false);
   });
@@ -345,21 +399,7 @@ test('Read a cloned v3.9.1 profile without rewriting the original records', asyn
     assert.equal(await token.loadProviderToken('novelai'), 'fixture');
   });
   const readHashes = await snapshot(rootDir);
-  await t.test('Only SQLite change counters may differ, with the same behavior in the old reader', async () => {
-    const db = path.join('data', 'reference-library', 'library.sqlite');
-    const before = await readFile(path.join(original, db));
-    const current = await read(db);
-    const control = path.join(temp, 'old reader');
-    await cp(original, control, { recursive: true });
-    const peer = await openStores(baseline, control);
-    try { assert.equal(peer.references.list().length, 2); }
-    finally { peer.references.close(); }
-    assert.deepEqual(readHashes, await snapshot(control));
-    // File change counter and version-valid-for number, both big-endian uint32.
-    for (const offset of [24, 92]) current.writeUInt32BE(before.readUInt32BE(offset), offset);
-    assert.deepEqual(current, before);
-    assert.deepEqual({ ...readHashes, [db]: hashes[db] }, hashes);
-  });
+  await verifyReadHashes(readHashes);
   await t.test('Import an existing inpaint source and mask into the new background library, reopen and verify', async () => {
     const library = createBackgroundLibrary({ rootDir });
     assert.deepEqual(await library.list(), []);

@@ -10,7 +10,7 @@ import { createPresetStore } from '../src/services/preset-store.js';
 import { createCharacterPresetStore } from '../src/services/character-preset-store.js';
 import { createGenerationStore } from '../src/services/generation-store.js';
 import { createWildcardStore } from '../src/services/wildcard-store.js';
-import { buildModeGeneratePayload } from '../src/adapters/novelai-v45-generation-modes.js';
+import { buildModeGeneratePayload } from '../src/adapters/generation-modes.js';
 import { encodeRgbPng } from '../src/services/generation-image-utils.js';
 import { sortPresets } from '../src/ui/preset-sorting.js';
 import { messages } from '../src/ui/translations.js';
@@ -22,8 +22,8 @@ const folder = path.join(root, '.cache', 'multilingual-verification', `run-${Dat
 const source = path.join(folder, 'source.png');
 await writeFile(source, encodeRgbPng(Buffer.alloc(512 * 512 * 3, 155), 512, 512));
 const picture = process.env.CHAESSI_GUIDE_IMAGE ? await readFile(process.env.CHAESSI_GUIDE_IMAGE) : await readFile(source);
-const legacy = createDefaultPreset({ metadata: { name: 'Chaessi · Studio', id: 'guide_studio' }, params: { model: 'nai-diffusion-4-5-full', scale: 4, seed: 321, width: picture.readUInt32BE(16), height: picture.readUInt32BE(20) }, prompt_parts: { base: 'adult woman, glasses, brown hair, white shirt, beige cardigan, bookshelf, soft light', undesired: 'lowres, text', characters: [{ name: 'Chaessi (peach)', prompt: 'glasses, brown hair, white shirt', undesired: 'blurry', centers: [{ x: .35, y: .5 }] }, { name: 'Companion', prompt: 'blue shirt', centers: [{ x: .7, y: .5 }] }] } });
-const presetStore = createPresetStore({ rootDir: folder }); const saved = await presetStore.savePreset(legacy);
+const studio = createDefaultPreset({ metadata: { name: 'Chaessi · Studio', id: 'guide_studio' }, params: { model: 'nai-diffusion-5-curated', scale: 4, seed: 321, width: picture.readUInt32BE(16), height: picture.readUInt32BE(20) }, prompt_parts: { base: 'adult woman, glasses, brown hair, white shirt, beige cardigan, bookshelf, soft light', undesired: 'lowres, text', characters: [{ name: 'Chaessi (peach)', prompt: 'glasses, brown hair, white shirt', undesired: 'blurry', centers: [{ x: .35, y: .5 }] }, { name: 'Companion', prompt: 'blue shirt', centers: [{ x: .7, y: .5 }] }] } });
+const presetStore = createPresetStore({ rootDir: folder }); const saved = await presetStore.savePreset(studio);
 const names = ['Zebra 10', 'Zebra 2', 'Apple', '가나다', '나무', 'あさ', 'かぜ', 'アオ', 'Save', 'Delete'];
 for (let index = 0; index < names.length; index++) await presetStore.savePreset(createDefaultPreset({ metadata: { id: `sort_${index}`, name: names[index], created_at: `2026-09-${String(index + 1).padStart(2, '0')}T00:00:00Z` } }));
 const characterStore = createCharacterPresetStore({ rootDir: folder });
@@ -32,7 +32,7 @@ await characterStore.saveCharacterPreset({ id: 'custom_name', name: 'Save', cate
 const wildcardStore = createWildcardStore({ rootDir: folder });
 await wildcardStore.save({ key: 'tops', name: 'Tops', text: 'white shirt\nblack shirt\nblue shirt' });
 const generationStore = createGenerationStore({ rootDir: folder });
-const history = await generationStore.saveGeneration({ preset: legacy, payload: buildModeGeneratePayload(legacy), imageBytes: picture, responseInfo: { generation_id: 'guide_history', created_at: '2026-10-09T00:00:00Z' } });
+const history = await generationStore.saveGeneration({ preset: studio, payload: buildModeGeneratePayload(studio), imageBytes: picture, responseInfo: { generation_id: 'guide_history', created_at: '2026-10-09T00:00:00Z' } });
 const probe = net.createServer(); probe.listen(0, '127.0.0.1'); await once(probe, 'listening'); const port = probe.address().port; await new Promise(resolve => probe.close(resolve));
 const base = `http://127.0.0.1:${port}`, checks = [], errors = [], failed = [];
 let app, page;
@@ -47,7 +47,7 @@ async function launch() {
 }
 async function close(id) { await page.locator(`#${id}`).evaluate(el => el.close()); await page.locator(`#${id}`).waitFor({ state: 'hidden' }); }
 async function language(locale) { await page.locator('#uiLanguage').selectOption(locale); await page.waitForFunction(locale => document.documentElement.lang === locale, locale); }
-async function loadLegacy() { await page.locator('#openPresetLoadButton').click(); await page.locator(`[data-load-preset="${saved.metadata.id}"]`).click(); await page.locator('#presetLoadDialog').waitFor({ state: 'hidden' }); }
+async function loadStudio() { await page.locator('#openPresetLoadButton').click(); await page.locator(`[data-load-preset="${saved.metadata.id}"]`).click(); await page.locator('#presetLoadDialog').waitFor({ state: 'hidden' }); }
 async function openCharacter(index = 0) { await page.locator(`[data-character-index="${index}"] [data-character-preset-save]`).click(); await page.locator('#characterPresetDialog').waitFor({ state: 'visible' }); await page.waitForFunction(() => document.querySelector('#dialogCharacterCategoryFilter').options.length > 2); }
 const captureGuides = process.env.CHAESSI_CAPTURE_GUIDES !== '0';
 async function snapshot(locale, name) { const dir = captureGuides ? path.join(root, 'assets', 'manuals', locale) : path.join(folder, 'screenshots', locale); await mkdir(dir, { recursive: true }); await page.screenshot({ path: path.join(dir, name + '.png') }); }
@@ -59,8 +59,10 @@ try {
   assert.equal(await page.locator('#paramModel option').first().getAttribute('value'), 'nai-diffusion-5-full');
   assert.equal((await get('/api/preset/default')).preset.params.qualityPreset, 'standard');
   pass('Fresh actual Electron workbench defaults to V5 and its profile; model menu lists V5 first');
-  await loadLegacy(); assert.equal(await page.locator('#paramModel').inputValue(), 'nai-diffusion-4-5-full'); assert.equal(await page.locator('#paramScale').inputValue(), '4');
-  pass('Existing v3.4.2 V4.5 preset restores model, scale, prompts and characters unchanged');
+  await loadStudio(); assert.equal(await page.locator('#paramModel').inputValue(), 'nai-diffusion-5-full'); assert.equal(await page.locator('#paramScale').inputValue(), '7');
+  assert.equal(await page.locator('#basePrompt').inputValue(), studio.prompt_parts.base);
+  assert.equal(await page.locator('[data-character-field="prompt"]').count(), 2);
+  pass('Curated preset applies prompts and cards while preserving the active Full settings');
   const prompt = 'Save, Delete, white shirt, __tops__, ||standing|sitting||';
   await page.locator('#basePrompt').fill(prompt); await page.locator('#presetName').fill('Save');
   await page.locator('[data-character-index="0"] [data-character-field="name"]').fill('Delete');
@@ -79,7 +81,7 @@ try {
     assert.equal(await page.locator('#savePresetButton').textContent(), messages.Save[locale]);
     assert.equal(await page.locator('#advancedSettingsButton').textContent(), messages['More settings'][locale]);
   }
-  pass('KO/EN/JA switching translates controls and preserves exact user names, prompts, characters, V4.5 settings, source and painted mask');
+  pass('KO/EN/JA switching translates controls and preserves exact user names, prompts, characters, V5 settings, source and painted mask');
   await page.locator('[data-generation-mode="text-to-image"]').click();
   for (const locale of ['ko', 'en', 'ja']) {
     await language(locale); await page.locator('#openPresetLoadButton').click();
@@ -106,7 +108,7 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.session.flushStorageData()); await app.close(); app = null;
   for (let i = 0; i < 100; i++) { try { await fetch(base + '/api/health'); } catch { break; } await new Promise(resolve => setTimeout(resolve, 50)); }
   await launch(); assert.equal(await page.locator('#uiLanguage').inputValue(), 'ja'); assert.equal(await page.locator('#mainPresetSort').inputValue(), 'created-desc');
-  await loadLegacy(); await openCharacter(); assert.equal(await page.locator('#dialogCharacterSubCategoryFilter').inputValue(), 'Casual / 캐주얼'); await close('characterPresetDialog');
+  await loadStudio(); await openCharacter(); assert.equal(await page.locator('#dialogCharacterSubCategoryFilter').inputValue(), 'Casual / 캐주얼'); await close('characterPresetDialog');
   pass('Actual Electron restart preserves language, sort preference and numbered Character category independently of loaded preset');
   // Capture real current UI for the offline guide in every language.
   await page.locator('[data-workspace-view="history"]').click(); await page.locator('#loadHistoryButton').click();

@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { MAX_PRECISE_REFERENCES } from "./novelai-v45-precise-reference.js";
 import { decodeBase64Png, readPngSize } from "../services/generation-image-utils.js";
 import { referenceInputPng } from "../services/generation-png.js";
 import { v5ReferenceCrop } from "../state/v5-reference-buckets.js";
 import { NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL } from "../state/model-profiles.js";
+
+import { MAX_REFERENCES as MAX_PRECISE_REFERENCES } from "../ui/reference-session.js";
 
 function invalid(message) {
   return Object.assign(new Error(message), { statusCode: 400, type: "invalid_v5_reference", publicMessage: message });
@@ -23,6 +24,8 @@ export async function attachV5Precise(payload, references) {
   const summary = [];
   for (const ref of active) {
     if (!ref || !Number.isFinite(ref.strength)) throw invalid("A finite reference strength is required.");
+    const fidelity = ref.fidelity === undefined ? 1 : ref.fidelity;
+    if (!Number.isFinite(fidelity) || fidelity < 0 || fidelity > 1) throw invalid("Reference fidelity must be between 0 and 1.");
     const character = ref.type === "character" || ref.type === "character&style";
     if (ref.prefer_same_outfit !== undefined && (!character || typeof ref.prefer_same_outfit !== "boolean")) {
       throw invalid("Prefer same outfit is only available for character references.");
@@ -47,7 +50,7 @@ export async function attachV5Precise(payload, references) {
     // EXIF orientation may swap these dimensions during the shared pixel-only conversion.
     const { width, height } = readPngSize(pixels, "Precise Reference");
     images.push(pixels);
-    summary.push({ type: ref.type, caption: caption[ref.type], strength: ref.strength,
+    summary.push({ type: ref.type, caption: caption[ref.type], strength: ref.strength, fidelity,
       ...(character ? { prefer_same_outfit: prefer } : {}), width, height,
       sha256: createHash("sha256").update(pixels).digest("hex") });
   }
@@ -55,7 +58,7 @@ export async function attachV5Precise(payload, references) {
     director_reference_descriptions: summary.map(ref => ({ caption: { base_caption: ref.caption, char_captions: [] }, legacy_uc: false })),
     director_reference_strength_values: summary.map(ref => ref.strength),
     director_reference_information_extracted: summary.map(() => 1),
-    director_reference_secondary_strength_values: summary.map(() => 0),
+    director_reference_secondary_strength_values: summary.map(ref => 1 - ref.fidelity),
   });
   return { images, summary };
 }

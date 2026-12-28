@@ -1,4 +1,4 @@
-import { isV5Model } from "../state/model-profiles.js";
+import { NOVELAI_V5_FULL_MODEL } from "../state/model-profiles.js";
 import {
   getBrushCursorMetrics,
   interpolateStrokePoints,
@@ -33,7 +33,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
     undoStack: [],
     redoStack: [],
     i2iStrength: 0.7,
-    i2iNoise: 0.05,
+    i2iNoise: 0,
     inpaintStrength: 1,
     generationPadding: 16,
     cursorPoint: null,
@@ -131,6 +131,14 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
       updateBrushCursor();
     });
     elements.generationPadding.addEventListener("input", updateGenerationPadding);
+    byId("previewGenerationMask").onclick = async () => {
+      try {
+        updateMaskPaintedState();
+        if (!state.source || !state.maskPainted) throw new Error("Paint at least one mask area before generating.");
+        const {previewMask} = await import("./media-controls.js");
+        await previewMask(exportSelectionMaskPngBase64(), state.generationPadding);
+      } catch (error) { showToast(error.message,true); }
+    };
     document.querySelectorAll("[data-mask-tool]").forEach((button) => {
       button.addEventListener("click", () => setMaskTool(button.dataset.maskTool));
     });
@@ -624,7 +632,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
   }
 
   function activateModelSettings() {
-    const model = getModel?.() || "nai-diffusion-4-5-full";
+    const model = getModel?.() ?? NOVELAI_V5_FULL_MODEL;
     if (state.activeModel === model) return;
     if (state.activeModel) {
       state.settingsByModel.set(state.activeModel, {
@@ -662,17 +670,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
   }
 
   function exportSourcePngBase64() {
-    if (isV5Model(getModel?.())) {
-      return elements.sourceCanvas.toDataURL("image/png").split(",")[1];
-    }
-    const output = document.createElement("canvas");
-    output.width = elements.sourceCanvas.width;
-    output.height = elements.sourceCanvas.height;
-    const context = output.getContext("2d", { alpha: false });
-    context.fillStyle = "#000";
-    context.fillRect(0, 0, output.width, output.height);
-    context.drawImage(elements.sourceCanvas, 0, 0);
-    return output.toDataURL("image/png").split(",")[1];
+    return elements.sourceCanvas.toDataURL("image/png").split(",")[1];
   }
 
   return {
@@ -708,7 +706,7 @@ export function createGenerationModeController({ showToast, getLatestImagePath, 
 export function defaultModeSettings(model) {
   return {
     i2iStrength: 0.7,
-    i2iNoise: isV5Model(model) ? 0 : 0.05,
+    i2iNoise: 0,
     inpaintStrength: 1,
     generationPadding: 16,
   };

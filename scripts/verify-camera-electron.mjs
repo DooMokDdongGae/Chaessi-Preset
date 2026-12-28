@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {cameraFixture} from './camera-fixtures.mjs';
 import {createGenerationStore} from '../src/services/generation-store.js';
-import {buildModeGeneratePayload} from '../src/adapters/novelai-v45-generation-modes.js';
+import {buildModeGeneratePayload} from '../src/adapters/generation-modes.js';
 import {encodeRgbPng} from '../src/services/generation-image-utils.js';
 import {createHash} from 'node:crypto';
 import {createCameraStore} from '../src/services/camera-store.js';

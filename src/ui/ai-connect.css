@@ -1,0 +1,20 @@
+#aiConnectDialog {
+  width: min(590px, 92vw); max-height: 88vh; overflow: auto;
+  padding: 22px; line-height: 1.55; background: #131c27; color: #e9eff8;
+  border: 1px solid #446071; border-radius: 14px;
+}
+#aiConnectDialog::backdrop { background: #05090dcc; }
+#aiConnectDialog :is(header,.ai-options,label) { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+#aiConnectDialog header { justify-content: space-between; }
+#aiConnectDialog :is(h2,h3,p) { margin: 8px 0; }
+#aiConnectDialog .ai-options button[aria-pressed=true] { background: #193e48; border-color: var(--cyan); color: var(--cyan); }
+#aiConnectDialog .ai-note { color: #c3cede; padding: 12px; background: #0c141e; border-radius: 8px; margin: 14px 0; }
+#aiConnectDialog :is(.ai-restart,.ai-status) { display: block; margin: 10px 0; color: var(--cyan); }
+#aiConnectDialog .ai-restart { color: #ffda9f; }
+#aiConnectDialog .ai-error { color: #ffadbb; }
+#aiConnectDialog label { margin: 14px 0; }
+#aiConnectDialog input[type=checkbox] { width: 17px; height: 17px; }
+#aiConnectDialog textarea { width: 100%; resize: vertical; min-height: 54px; margin: 0 0 8px; user-select: text; font: inherit; }
+#aiConnectDialog .copy-result { color: var(--cyan); }
+#aiConnectDialog details { margin-top: 14px; overflow-wrap: anywhere; color: #b1c7d7; }
+#aiConnectDialog summary { cursor: pointer; }

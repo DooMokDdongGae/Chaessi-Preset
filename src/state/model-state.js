@@ -1,27 +1,28 @@
-import { NOVELAI_V5_CURATED_MODEL, getModelProfile, NOVELAI_V45_FULL_MODEL } from "./model-profiles.js";
+import { NOVELAI_V5_CURATED_MODEL, getModelProfile, NOVELAI_V5_FULL_MODEL } from "./model-profiles.js";
 import { switchPresetEffort } from "./effort-state.js";
 
 export function switchPresetModel(preset, targetModel) {
   const source = structuredClone(preset);
-  const currentModel = source.params?.model || NOVELAI_V45_FULL_MODEL;
+  const currentModel = getModelProfile(source.params?.model).id;
+  getModelProfile(targetModel);
   const states = { ...(source.model_states || {}) };
   states[currentModel] = snapshotActiveState(source, currentModel);
   const target = states[targetModel] || createInitialTargetState(source, targetModel);
+  if (target.params?.model !== targetModel) throw new Error("Invalid saved model state.");
   let next = {
     ...source,
     prompt_parts: structuredClone(target.prompt_parts),
     params: { ...target.params, model: targetModel },
     model_states: states,
   };
-  if (targetModel === "nai-diffusion-5-full") next = switchPresetEffort(next, "high");
+  if (targetModel === NOVELAI_V5_FULL_MODEL) next = switchPresetEffort(next, "high");
   else if (targetModel === NOVELAI_V5_CURATED_MODEL) next.params.effort = "high";
-  else { delete next.params.effort; delete next.params.dataset; }
   next.model_states[targetModel] = snapshotActiveState(next, targetModel);
   return next;
 }
 
 export function syncActiveModelState(preset) {
-  const model = preset?.params?.model || NOVELAI_V45_FULL_MODEL;
+  const model = getModelProfile(preset?.params?.model).id;
   return {
     ...preset,
     model_states: {

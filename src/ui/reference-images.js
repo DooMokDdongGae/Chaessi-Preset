@@ -17,17 +17,26 @@ export async function referencePixels(file, { maxBytes, crop, maxPixels = 16_777
     } else {
       context.drawImage(image, 0, 0);
     }
-    const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
-    if (!png || png.size > maxBytes) throw new Error("Reference PNG exceeds the request size limit.");
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(png);
-    });
-    return { originalWidth: width, originalHeight: height, width: canvas.width, height: canvas.height,
-      base64: dataUrl.slice(dataUrl.indexOf(",") + 1) };
+    const base64 = await encodeCanvas(canvas, maxBytes);
+    const result = { originalWidth: width, originalHeight: height, width: canvas.width, height: canvas.height, base64 };
+    // Local History uses the original PNG bytes or a full-size PNG of a JPEG/WebP source.
+    if (target && file.type !== "image/png") {
+      if (target.unchanged) result.originalPng = base64;
+      else {
+        canvas.width = width;
+        canvas.height = height;
+        context.drawImage(image, 0, 0);
+        result.originalPng = await encodeCanvas(canvas);
+      }
+    }
+    return result;
   } finally {
     image.close();
   }
+}
+
+async function encodeCanvas(canvas, maxBytes = Infinity) {
+  const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+  if (!png || png.size > maxBytes) throw new Error("Reference PNG exceeds the request size limit.");
+  return new Uint8Array(await png.arrayBuffer()).toBase64();
 }

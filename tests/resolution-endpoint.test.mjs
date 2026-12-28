@@ -57,13 +57,13 @@ test('Wide and tall V5 requests retain exact dimensions through save, import, mo
   for (const size of sizes) {
     const expected = dimensions(size);
     const legacy = createDefaultPreset({
-      params:{model:'nai-diffusion-4-5-full', width:size.width, height:size.height, steps:23, seed:123},
+      params:{model:'nai-diffusion-5-curated', width:size.width, height:size.height, steps:23, seed:123},
       prompt_parts:{base:'synthetic square'},
     });
     const saved = (await api('/api/presets', {preset:legacy})).preset;
     const reopened = (await api('/api/presets/' + saved.metadata.id)).preset;
     assert.deepEqual(dimensions(reopened.params), expected);
-    assert.equal(reopened.params.model, 'nai-diffusion-4-5-full');
+    assert.equal(reopened.params.model, 'nai-diffusion-5-curated');
     const v5 = switchPresetModel(reopened, 'nai-diffusion-5-full');
     for (const effort of ['high', 'medium']) {
       await t.test(expected.join(' × ') + ' · ' + effort, async () => {

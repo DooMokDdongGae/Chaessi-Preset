@@ -188,6 +188,7 @@ async function afterPack(context) {
   if (process.platform !== "win32" || process.arch !== "x64") throw new Error("Use a Windows x64 host with installed Windows x64 dependencies");
   const appRoot = path.join(context.appOutDir, "resources/app");
   if (!fs.existsSync(path.join(appRoot, "package.json"))) throw new Error("Expected unpacked app");
+  require('./package-review-guards.cjs').guardReviewBuild(appRoot);
   preserveCollectedDependencies(context.appOutDir);
   copyDependencies(context.packager.projectDir, appRoot);
   const result = checkPackage(appRoot);

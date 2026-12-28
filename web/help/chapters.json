@@ -331,7 +331,7 @@
       "V5 Effort와 생성 설정",
       "V5 Full의 High와 Medium을 선택하며 한 번에 PNG 한 장을 생성합니다.",
       [
-        "작업대 아래에서 High 또는 Medium을 고릅니다. V5 Full High 텍스트 생성에서 정밀 참조를 쓸 수 있습니다. 이번 후보는 신규 V4.5 Vibe UI·요청을 제공하지 않으며 기존 V4.5 자료와 History 호환은 유지합니다.",
+        "작업대 하단에서 모델을 고릅니다. 둘 다 글로 생성하거나 원본을 참고해 다시 그릴 수 있습니다. 토큰은 모델이 글을 읽는 단위입니다. 카운터 기준은 Full 1471, Curated 703이며 AI 채팅의 토큰과 다릅니다.",
         "Medium은 14 스텝·Euler Ancestral·Heavy UC로 고정됩니다. 직접 작성한 베이스·캐릭터 UC는 보존되지만 생성에 사용하지 않습니다.",
         "High로 돌아오면 스텝·샘플러·UC·CFG 설정을 복원합니다. 프롬프트·강도·해상도·시드는 함께 이어집니다.",
         "PNG나 History를 불러오면 실제 Effort를 복원합니다. 출처를 확인할 수 없다면 생성 전에 High 또는 Medium을 직접 선택합니다."
@@ -342,7 +342,7 @@
       "V5 Effort and settings",
       "Choose High or Medium for V5 Full and generate one PNG at a time.",
       [
-        "Choose High or Medium in the bottom bar. V5 Full High Text to Image supports Precise Reference. This candidate disables the new V4.5 Vibe UI and requests while preserving legacy V4.5 data and History compatibility.",
+        "Pick a model in the bottom bar. Both support Text to Image and Image to Image. Tokens are units of prompt text. The counter uses 1471 for Full and 703 for Curated, independently of your AI chat.",
         "Medium fixes 14 Steps, Euler Ancestral and Heavy UC. Custom base and character UC is preserved but unused.",
         "Returning to High restores Steps, Sampler, UC and CFG settings. Prompts, Guidance, dimensions and Seed remain shared.",
         "PNG and History imports restore the actual Effort. If its origin is unknown, explicitly choose High or Medium before generating."
@@ -353,7 +353,7 @@
       "V5 Effort と生成設定",
       "V5 Full の High と Medium を選び、PNG を1枚ずつ生成します。",
       [
-        "下部で High または Medium を選びます。V5 Full High のテキスト生成では精密参照を利用できます。今回の候補では新規 V4.5 Vibe UI・要求を無効にし、既存 V4.5 データ・履歴互換を保持します。",
+        "下部でモデルを選びます。どちらもテキスト生成と画像からの生成に対応します。トークンは文章を数える単位で、表示の目安は Full が1471、Curated が703です。AI チャットの計算とは別です。",
         "Medium は14ステップ、Euler Ancestral、Heavy UC 固定です。入力したベース・キャラクター UC は保持しますが生成には使用しません。",
         "High に戻るとステップ、サンプラー、UC、CFG の設定を復元します。文章、強さ、解像度、シードは共有します。",
         "PNG や履歴から実際の Effort を復元します。出所が不明な場合は生成前に High または Medium を選択します。"
@@ -2024,103 +2024,46 @@
     }
   },
   {
-    "id": "reader-transfer",
-    "image": "reader-preview-v385",
-    "imageNote": {
-      "ko": "v3.8.5 미리보기입니다. 베이스의 기존 문구 뒤에 쉼표와 공백 한 칸, 리더에서 가져온 문구가 이어집니다.",
-      "en": "v3.8.5 transfer preview. Base Positive is empty, so Append places the selected text in Final text without a leading separator.",
-      "ja": "v3.8.5の受信プレビューです。ベースのポジティブ欄が空なので、「末尾に追加」を選んでも区切り文字は先頭に入りません。"
-    },
-    "ko": [
-      "메타데이터 리더에서 프롬프트 받기",
-      "같은 PC에서 채씨 메타데이터 리더 1.1.0의 편집 문구를 CHAESSI PRESET 3.9.0 초안으로 보냅니다. 공식 서명 파일이 함께 있는 Preset 패키지를 사용하세요. 리더 설치판과 Chrome 확장은 리더의 공식 Release에서 별도로 받습니다. 전송에는 NovelAI 토큰이나 유료 생성이 필요하지 않습니다.",
-      [
-        "Chrome의 NovelAI Inspect에서 이미지를 고른 뒤 리더의 「NovelAI Inspect 가져오기」를 누르세요. 탭 선택창이 뜨면 그 이미지가 있는 탭을 고르세요.",
-        "리더의 「가져온 이미지」에서 이미지를 고르고 「프롬프트 편집」에서 보낼 글을 고치세요.",
-        "원하는 범위를 선택하고 「선택 문구 담기」를 누르세요. 칸 전체를 보내려면 「전체 문구 담기」를 누르세요. 여러 칸에서 반복할 수 있습니다.",
-        "다운로드한 Preset Portable을 직접 연 뒤 리더의 보낼 문구 목록에서 「프리셋 연결」을 누르세요. 「실행 중인 프리셋」에서 버전·실행 파일 경로·PID로 받을 창을 식별하고 「이 프리셋 연결」을 누르세요. 목록이 비었으면 Preset 창이 열렸는지 확인하고 새로고침하세요.",
-        "행마다 「받을 프롬프트 칸」을 고르세요. 출발 칸이나 번호에 관계없이 베이스, 기존 캐릭터 또는 모델 한도 안의 새 캐릭터로 보낼 수 있습니다. 중간 번호를 건너뛰거나 큰 번호부터 지정해도 됩니다. Medium에서는 긍정 칸만 선택할 수 있습니다.",
-        "「추가」는 두 문구가 모두 있을 때 쉼표와 공백 한 칸으로 잇습니다. 「덮어 쓰기」는 선택한 칸의 글을 교체합니다. 같은 칸으로 여러 문구를 보내면 「위로」와 「아래로」로 정한 순서대로 반영됩니다.",
-        "대상을 정한 뒤 「프리셋으로 보내기」를 한 번 누르세요. 「프리셋에서 확인 대기 중」이면 선택했던 Preset 창을 보세요. 리더 뒤에 있으면 작업 표시줄에서 그 창으로 전환하세요. 미리보기가 열린 시점에는 초안이 아직 바뀌지 않았습니다.",
-        "프리셋에서 현재 문구와 적용 후 문구, 새로 만들 번호를 확인하세요. 예를 들어 캐릭터가 2개일 때 5번으로만 보내면 3·4번은 빈 비활성(Off) 슬롯이고 5번이 목적지입니다. 「초안에 적용」을 한 번 누르면 함께 반영됩니다. 빈 문구로 덮어쓸 때만 별도 확인이 필요합니다. 「취소」하면 초안은 그대로이고 항목은 리더 목록에 남습니다.",
-        "되돌리려면 프리셋에서 「리더 전송 되돌리기」를 누르세요. 전송으로 만든 슬롯도 함께 되돌립니다. 보관하려면 작업대 위쪽 「저장」을 직접 누르세요. 전송 자체로 프리셋 저장·History 기록·이미지 생성이 시작되지 않습니다."
-      ],
-      "대상으로 고르지 않은 기존 칸은 그대로입니다. 초안이 바뀌어 전송이 거부되면 「받을 칸 새로고침」 후 대상을 다시 고르세요. 실패하거나 확인 시간이 지나면 보낼 문구는 리더에 남습니다. 결과가 불명확하면 다시 보내기 전에 같은 창에서 「적용 결과 확인」을 누르세요. 적용 후 초안을 편집하면 되돌리기가 충돌할 수 있습니다. 여러 줄의 문구는 LF 줄바꿈을 사용하세요. CR·CRLF가 거부되어도 편집본은 리더에 남습니다. 서명 검증으로 연결에 시간이 걸릴 수 있습니다. 개발 환경 별도 계측은 연결 약 14.35초, 미리보기 약 6.97초였으며 실제 PC 체감값은 아닙니다. Chrome·Inspect 온라인 재시험은 실사용 후 확인합니다. 연결·전송 실패가 반복되면 공식 패키지를 확인하세요."
-    ],
-    "en": [
-      "Receive prompts from Metadata Reader",
-      "Send edited text from Chaessi Metadata Reader 1.1.0 to a CHAESSI PRESET 3.9.0 draft on the same PC. Keep the official signature files with the Preset package. Get the separate Reader installer and Chrome extension from the official Reader release. Prompt transfer needs no NovelAI token or paid generation.",
-      [
-        "Select an image in NovelAI Inspect in Chrome. In Reader, choose “Import from NovelAI Inspect”. If asked to choose a tab, select the one showing your image.",
-        "Select the image in “Imported images” and edit the text in “Edit prompts”.",
-        "Highlight the words you want and choose “Add selection”. For an entire field, choose “Add full text”. Repeat for any other fields.",
-        "Open the downloaded Preset Portable yourself. In Reader’s list of queued text, choose “Connect to Preset”. Under “Running Presets”, check the version, executable path and PID, then choose “Connect to this Preset”. If the list is empty, wait for the Preset window to open and refresh it.",
-        "Choose a “Destination prompt field” for each row. Any source can go to Base, an existing Character or a new Character within the model limit. You can skip Character numbers or assign a higher number first. Medium offers Positive fields only.",
-        "Choose “Append” to join two nonempty texts with a comma and a space. “Replace” replaces the selected field. If several rows go to the same field, use “Move up” and “Move down” to set the order.",
-        "Once the destinations are set, choose “Send to Preset” once. When Reader shows “Waiting for confirmation in Preset”, switch to the Preset window you chose. If Reader covers it, use the Windows taskbar. Opening the preview leaves the draft untouched.",
-        "In Preset, review the current text, final text and slots to be created. If you have two Characters and send only to Character 5, the preview shows empty, disabled (Off) slots 3 and 4 and the new destination, 5. Choose “Apply to draft” once to apply the batch. Sending an empty string in Replace mode requires separate confirmation. “Cancel” keeps the draft intact and the items in Reader.",
-        "Choose “Undo Reader transfer” to reverse the transfer, including newly created slots. To keep the edits, choose “Save” at the top of the workbench. Transfer does not automatically save, write History or generate an image."
-      ],
-      "Existing fields you leave unassigned keep their contents. If changes to the draft invalidate the request, choose “Refresh fields” in Reader and select the destinations again. If sending fails or the preview expires, your items stay in Reader. If the result is uncertain, use “Check transfer status” for the same window before retrying. Later edits can prevent Undo. Use LF line endings for multiline text. If CR or CRLF is rejected, the text remains in Reader. Signature verification can take time. Separate development measurements were about 14.35 s for connection and 6.97 s for preview, not final user-PC timings. Chrome/Inspect online rechecks remain for practical use. If connection or transfer repeatedly fails, check the official package."
-    ],
-    "ja": [
-      "メタデータリーダーからプロンプトを受け取る",
-      "同じPCで、Chaessi Metadata Reader 1.1.0で編集した文章をCHAESSI PRESET 3.9.0の下書きに送ります。公式署名ファイルが揃った Preset パッケージを使ってください。リーダーのインストーラーとChrome拡張機能は、リーダーの公式Releaseから別途入手します。転送にNovelAIトークンや有料の画像生成は不要です。",
-      [
-        "ChromeのNovelAI Inspectで画像を選び、リーダーの「NovelAI Inspect から取り込む」を押します。タブの選択画面が出たら、その画像があるタブを選んでください。",
-        "「取り込んだ画像」で画像を選び、「プロンプトを編集」で送る文章を整えます。",
-        "送りたい範囲を選んで「選択部分を追加」を押します。欄全体を送るには「全文を追加」を使います。他の欄からも続けて追加できます。",
-        "ダウンロードしたPreset Portableを先に自分で起動し、リーダーの送信待ち一覧で「プリセットに接続」を押します。「起動中のプリセット」でバージョン・実行ファイルのパス・PIDを確認し、「このプリセットに接続」を選びます。一覧が空なら、Presetの画面が開いてから更新してください。",
-        "行ごとに「送信先のプロンプト欄」を選びます。送り元の欄や番号に関係なく、ベース、既存のキャラクター、モデルの上限内の新しいキャラクターに送れます。番号を飛ばしたり、大きい番号から割り当てたりできます。Mediumではポジティブのみ選べます。",
-        "「末尾に追加」は両方に文章がある場合にコンマと半角スペースでつなぎます。「上書き」は指定した欄の文章を置き換えます。同じ欄に複数の行を送るときは「上へ」「下へ」で適用順を調整します。",
-        "送信先を指定したら「プリセットに送る」を一度押します。「プリセットで確認待ち」と表示されたら、選択したPreset画面に切り替えます。リーダーの後ろに隠れている場合は、Windowsのタスクバーから開いてください。プレビューを開いた時点では下書きは変わりません。",
-        "Presetで変更前後の文章と作成するスロットの番号を確認します。たとえばキャラクターが2人いて5番だけに送る場合、3・4番は空の無効（Off）スロット、5番は新しい送信先として表示されます。「下書きに適用」を一度押すとまとめて反映します。空文字で上書きする場合のみ別途確認が必要です。「キャンセル」すると下書きはそのまま、項目はリーダーに残ります。",
-        "「リーダー転送を元に戻す」で、新しく作成したスロットを含めて取り消せます。残したい場合は作業台上部の「保存」を自分で押してください。転送による自動保存、履歴への記録、画像生成はありません。"
-      ],
-      "指定しなかった既存の欄はそのまま残ります。下書きが変わって送信が拒否された場合は、リーダーの「送信先を更新」で指定し直してください。送信失敗や確認期限切れでも項目はリーダーに残ります。結果が不明なときは再送の前に同じ画面で「反映状況を確認」を選びます。転送後に別の編集を行うと取り消せない場合があります。複数行の改行はLFを使用します。CRやCRLFが拒否された場合も文章はリーダーに残ります。 署名検証には時間がかかる場合があります。開発環境の別計測では接続約14.35秒、プレビュー約6.97秒でしたが、実際のPCの体感値ではありません。Chrome・Inspect のオンライン再試験は実使用後に確認します。接続・転送が繰り返し失敗するときは公式パッケージを確認してください。"
-    ]
-  },
-  {
     "id": "v5-reference",
     "image": null,
     "ko": [
       "V5 이미지 참조 시작하기",
       "그림을 참고해 인물·그림체·의상을 요청합니다. 이미지를 붙였다고 바로 생성하거나 보관함에 저장하지는 않습니다.",
       [
-        "작업대에서 V5 Full, High, 텍스트 생성을 선택하고 이미지 참조를 펼칩니다. V5 Precise는 이 조합에서만 적용합니다.",
+        "작업대에서 이미지 참조를 펼칩니다. V5 Precise는 V5 Full High의 텍스트 생성, V5 Curated High의 텍스트 생성과 I2I(이미지에서 다시 그리기)에서 사용합니다.",
         "참조 추가로 PNG·JPEG·WebP를 선택하거나 참조 패널에 파일을 놓습니다. 이미지가 클립보드에 있다면 참조 패널에 포커스를 둔 뒤 붙여넣습니다. 파일 선택·드롭·붙여넣기는 같은 카드 목록으로 들어갑니다.",
         "최대 16개 카드에서 유형·강도·사용 중을 정합니다. 위로·아래로는 참조 순서를 바꾸고, 제거는 현재 카드만 없앱니다. 저장된 보관함 항목과 원본 파일은 지우지 않습니다.",
         "사용 준비 수와 등록 수를 구분해서 읽습니다. 사용 중을 끈 카드와 현재 모델·모드에서 보류한 카드는 생성 요청에 포함하지 않습니다.",
-        "Medium, I2I, Inpaint 또는 다른 모델로 바꿔도 현재 카드 편집은 유지합니다. 다시 지원 조합으로 돌아와 적용 수를 확인하세요. V5 Precise+Inpaint와 V5 Vibe는 지원하지 않습니다.",
+        "Full의 I2I, Medium 또는 Inpaint로 바꾸면 카드는 남고 적용은 보류됩니다. 지원 조합에서 적용 수를 다시 확인하세요.",
         "생성 전에 크기·문구·총 예상 비용을 확인합니다. 생성 버튼을 직접 눌러야 이미지를 만들며, 참조를 추가하거나 도움말을 여는 동작은 생성하지 않습니다."
       ],
-      "전송할 참조는 픽셀로 변환하고 V5 크기 버킷에 맞춰 중앙을 자를 수 있습니다. 카드의 원본 크기·중앙 자르기 표시를 확인하세요. 원본 파일 자체는 바꾸지 않습니다. Windows OS 파일 드롭의 최종 GUI 시험은 미완료입니다. 파일 선택·붙여넣기 경로를 이용할 수 있으며 드롭은 실사용 후 확인합니다. Vibe Transfer는 지원하지 않습니다. 기존 V4.5 프리셋과 History는 읽을 수 있으며 생성하려면 V5 Full로 전환하세요."
+      "전송할 참조는 픽셀로 변환하고 V5 크기 버킷에 맞춰 중앙을 자를 수 있습니다. 카드의 원본 크기·중앙 자르기 표시를 확인하세요. 원본 파일 자체는 바꾸지 않습니다."
     ],
     "en": [
       "Start with V5 image references",
       "Use an image to guide a character, style or outfit. Adding it does not generate an image or save a library entry.",
       [
-        "In Workbench choose V5 Full, High and Text to Image, then expand Image references. V5 Precise applies only in this combination.",
+        "Expand Image references in Workbench. V5 Precise works with Text to Image on V5 Full High and with Text to Image or Image to Image (I2I) on V5 Curated High.",
         "Use Add Reference to select PNG, JPEG or WebP, drop files onto the reference panel, or focus that panel and paste an image already on the clipboard. All three intake routes add to the same card list.",
         "Set Type, Strength and Enabled on up to 16 cards. Up/Down changes reference order. Remove drops only the current card, keeping saved library entries and source files.",
         "Distinguish ready references from registered cards. Disabled cards and references held for the current model or mode are omitted from generation requests.",
-        "Switching to Medium, I2I, Inpaint or another model keeps the edited cards. Return to the supported combination and recheck the ready count. V5 Precise+Inpaint and V5 Vibe are not supported.",
+        "Full I2I, Medium and Inpaint keep cards on hold. Check the ready count again in a supported mode.",
         "Review size, prompt and total estimated cost before generation. Only pressing Generate creates an image; adding references or opening help does not generate."
       ],
-      "Submitted references are converted to pixels and may be center-cropped to a V5 size bucket. Check the original dimensions and center-crop indicator on the card. Source files remain unchanged. The final Windows OS file-drop GUI check remains unverified. File selection and paste are available; drop will be checked during practical use. Vibe Transfer is not supported. Existing V4.5 presets and History remain readable; switch to V5 Full before generating."
+      "Submitted references are converted to pixels and may be center-cropped to a V5 size bucket. Check the original dimensions and center-crop indicator on the card. Source files remain unchanged."
     ],
     "ja": [
       "V5 画像参照を始める",
       "画像から人物・画風・衣装の特徴を参照します。追加するだけでは生成やライブラリ保存は行いません。",
       [
-        "作業台で V5 Full・High・テキスト生成を選び、画像参照を開きます。V5 Precise はこの組み合わせだけで適用します。",
+        "作業台の画像参照を開きます。V5 Precise は V5 Full High のテキスト生成、V5 Curated High のテキスト生成と I2I（画像からの再描画）で使えます。",
         "参照を追加から PNG・JPEG・WebP を選ぶか、参照パネルへファイルをドロップします。クリップボードに画像があればパネルにフォーカスして貼り付けます。どの入口も同じカード一覧へ追加します。",
         "最大16枚のカードで種類・強度・使用中を設定します。上へ・下へで順番を変え、削除で現在のカードだけを外します。保存済み項目や元ファイルは削除しません。",
         "使用準備数と登録数を区別します。無効なカードと現在のモデル・モードで保留した参照は生成要求に含めません。",
-        "Medium・I2I・Inpaint・別モデルに変えてもカードの編集は保持します。対応する組み合わせに戻して適用数を確認してください。V5 Precise+Inpaint と V5 Vibe は非対応です。",
+        "Full の I2I、Medium、Inpaint ではカードを保持したまま適用を保留します。対応モードで使用準備数を確認してください。",
         "生成前にサイズ・文章・推定総費用を確認します。生成ボタンを押したときだけ画像を作ります。参照追加やヘルプ表示では生成しません。"
       ],
-      "送信する参照は画素に変換し、V5 のサイズ枠に合わせて中央を切り取る場合があります。カードの元サイズ・中央切り取り表示を確認してください。元ファイル自体は変更しません。Windows OS ファイルドロップの最終 GUI 試験は未確認です。ファイル選択・貼り付けを利用でき、ドロップは実使用後に確認します。Vibe Transfer は非対応です。既存の V4.5 プリセット・履歴は読み込めます。生成するには V5 Full に切り替えてください。"
+      "送信する参照は画素に変換し、V5 のサイズ枠に合わせて中央を切り取る場合があります。カードの元サイズ・中央切り取り表示を確認してください。元ファイル自体は変更しません。"
     ],
     "illustrations": [],
     "imageFile": "v5-current-overview.jpg",
@@ -2141,7 +2084,7 @@
         "그림체(Style)는 채색·질감·그림의 느낌을 참고합니다. 의상이나 구도까지 영향을 받을 수 있어 특정 요소만 완벽히 분리한다고 보장하지 않습니다.",
         "캐릭터와 그림체(Character & Style)는 두 역할을 함께 요청합니다. 이 유형에서도 같은 의상 선호를 켜거나 끌 수 있습니다.",
         "의상(Outfit)은 별도의 카드 유형입니다. 캐릭터 카드의 체크를 켜는 것과 같지 않습니다. 다른 캐릭터 참조와 의상 카드를 섞어 사용할 수 있습니다.",
-        "강도(Strength) 슬라이더 또는 숫자를 조절합니다. 작은 값부터 한 조건씩 비교하세요. 높은 값이 더 좋은 결과나 정확한 복제를 보장하지 않습니다.",
+        "강도(Strength) 슬라이더 또는 숫자를 조절합니다. 충실도(Fidelity)는 0~1이며 기본값은 1입니다. 같은 시드로 한 번에 하나씩 바꿔 비교하세요. 높은 값이 더 좋은 결과나 정확한 복제를 보장하지 않습니다.",
         "여러 유형을 섞고 순서를 바꿀 수 있습니다. 사용 중을 끄면 카드는 남지만 요청에서 제외합니다. 순서만으로 우선순위를 단정하지 말고 같은 시드와 조건으로 결과를 비교하세요."
       ],
       "Character의 의상 선호 효과는 입력에 따라 달라집니다. OFF여도 의상 특징이 남을 수 있습니다. 원본과 같은 자세·얼굴·의상의 완전 복제를 보장하지 않습니다."
@@ -2154,7 +2097,7 @@
         "Style guides rendering, materials and the look of the picture. Clothing and composition may also change; it does not promise perfect separation of features.",
         "Character & Style requests both roles. Prefer same outfit is available for this type too.",
         "Outfit is a separate card type, rather than the checkbox on a Character card. You can combine a character reference with a different Outfit card.",
-        "Adjust the Strength slider or numeric field. Start low and compare one change at a time. Higher values do not guarantee better results or exact copies.",
+        "Adjust the Strength slider or numeric field. Fidelity ranges from 0 to 1 and defaults to 1. Keep the seed fixed and compare one change at a time. Higher values do not guarantee better results or exact copies.",
         "Mix reference types and change their order. Disabling a card keeps it but omits it from requests. Do not assume priority from order alone; compare results using matching seeds and settings."
       ],
       "The effect of outfit preference varies by input. Clothing features may remain with OFF. An identical pose, face or outfit is not guaranteed."
@@ -2167,7 +2110,7 @@
         "Style は塗り・質感・絵の雰囲気を参照します。衣装や構図にも影響する場合があり、特徴の完全な分離は保証しません。",
         "Character & Style は両方の役割を要求します。この種類でも同じ衣装を優先を切り替えられます。",
         "Outfit は独立したカードの種類です。Character カードのチェックと同じではありません。人物参照と別の衣装カードを混ぜて使えます。",
-        "Strength のスライダーか数値を調整します。小さい値から一条件ずつ比較してください。高い値が良い結果や正確な複製を保証するわけではありません。",
+        "Strength のスライダーか数値を調整します。忠実度（Fidelity）は0～1で初期値は1です。シードを固定し、一条件ずつ比較してください。高い値が良い結果や正確な複製を保証するわけではありません。",
         "種類を混ぜ、順序を変えられます。無効にしたカードは残りますが要求には含めません。順番だけで優先度を決めつけず、同じシードと条件で比べます。"
       ],
       "衣装優先の効果は入力によって異なります。オフでも衣装の特徴が残る場合があります。同一の姿勢・顔・衣装の完全な再現を保証しません。"
@@ -2242,9 +2185,9 @@
         "다른 이름으로 저장은 선택한 기존 항목을 보존하고 새 항목을 만듭니다. 이름 변경은 선택한 항목의 이름을 바꾸며 현재 카드의 설정을 덮어쓰는 저장과 다릅니다.",
         "불러오기는 개별 항목이면 현재 목록 뒤에 추가합니다. 구성 전체면 현재 참조 목록을 교체하며 기존 카드가 있을 때 확인합니다. 카드 유형·순서·강도·활성 상태·의상 옵션을 복원합니다.",
         "여러 저장 항목을 체크하고 선택 삭제를 누른 뒤 확인할 수 있습니다. 삭제는 선택한 보관함 항목과 그 보관 데이터만 대상으로 하며 원래 고른 외부 이미지·프롬프트 프리셋·History는 지우지 않습니다.",
-        "사용 중인 카드를 편집해도 보관함은 자동 갱신하지 않습니다. 저장하지 않은 임시 카드가 필요하면 명시적으로 저장하세요. 프롬프트 프리셋이나 History를 저장하는 것만으로 참조 원본을 보관하지 않습니다."
+        "사용 중인 카드를 편집해도 보관함은 자동 갱신하지 않습니다. 저장하지 않은 임시 카드가 필요하면 명시적으로 저장하세요. 히스토리에 참조가 남아 있어도 보관함의 구성은 따로 저장합니다."
       ],
-      "모델·모드 전환은 현재 목록을 보존하지만 앱 종료 후 임시 목록 복원을 보장하지 않습니다. 불러온 옛 구성에 Vibe 자료가 있어도 삭제하지 않고 보존하되 적용하지 않습니다. 구성 교체 확인을 취소하면 현재 참조를 유지합니다."
+      "모델·모드 전환은 현재 목록을 보존하지만 앱 종료 후 임시 목록 복원을 보장하지 않습니다. 구성 교체 확인을 취소하면 현재 참조를 유지합니다."
     ],
     "en": [
       "Single and set reference library",
@@ -2255,9 +2198,9 @@
         "Save as keeps the selected entry and creates another. Rename changes the selected entry name; it is different from saving the current card settings over that entry.",
         "Load appends a single reference to the current list. Loading a set replaces the reference list and asks for confirmation if it has cards. Type, order, Strength, enabled state and outfit preference are restored.",
         "Check several saved entries, press Delete selected and confirm. Deletion affects those library entries and their stored data, keeping the original external images, prompt presets and History.",
-        "Editing current cards does not automatically update the library. Explicitly save temporary cards you want to keep. Saving a prompt preset or History entry alone does not archive reference originals."
+        "Editing current cards does not automatically update the library. Explicitly save temporary cards you want to keep. Save library sets separately even if the images are also in History."
       ],
-      "Model/mode changes keep the current list, but temporary cards are not guaranteed to return after quitting. Old sets containing Vibe data are preserved rather than deleted; they are not applied. Cancelling set replacement retains the current references."
+      "Model/mode changes keep the current list, but temporary cards are not guaranteed to return after quitting. Cancelling set replacement retains the current references."
     ],
     "ja": [
       "単体・構成の参照ライブラリ",
@@ -2268,9 +2211,9 @@
         "名前を付けて保存は選択項目を残して別項目を作ります。名前の変更は選択項目の名前を変える操作で、現在のカード設定で上書き保存する操作とは異なります。",
         "単体の読み込みは現在の一覧の末尾に追加します。構成の読み込みは一覧を置換し、カードがある場合に確認します。種類・順番・強度・有効状態・衣装オプションを復元します。",
         "複数項目をチェックし、選択した項目を削除して確認できます。対象は選んだ保存項目と保管データです。元の外部画像・プロンプトプリセット・履歴は削除しません。",
-        "現在のカードを編集してもライブラリは自動更新しません。残したい一時カードは明示的に保存してください。プロンプトプリセットや履歴の保存だけでは参照原本を保管しません。"
+        "現在のカードを編集してもライブラリは自動更新しません。残したい一時カードは明示的に保存してください。履歴に参照画像が残る場合でもセットは個別に保存します。"
       ],
-      "モデル・モード切替では一覧を保持しますが、終了後の一時カード復元は保証しません。古い構成に Vibe データがあっても削除せず保持し、適用しません。構成置換をキャンセルすると現在の参照を保持します。"
+      "モデル・モード切替では一覧を保持しますが、終了後の一時カード復元は保証しません。構成置換をキャンセルすると現在の参照を保持します。"
     ],
     "illustrations": [],
     "imageFile": "v5-current-library.jpg",

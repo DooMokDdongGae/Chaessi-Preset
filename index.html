@@ -9,7 +9,9 @@
     <link rel="stylesheet" href="/src/ui/workbench.css" />
     <link rel="stylesheet" href="/src/ui/multilingual.css" />
     <link rel="stylesheet" href="/src/ui/image-tools.css" />
+    <link rel="stylesheet" href="/src/ui/composite-editor.css" />
     <link rel="stylesheet" href="/src/ui/background-lock.css" />
+    <link rel="stylesheet" href="/src/ui/ai-connect.css" />
   </head>
   <body>
     <header class="app-header">
@@ -23,18 +25,21 @@
       <div class="header-tools">
         <button type="button" class="health" id="healthStatus" title="App info">App info</button>
         <button id="openImageIntakeButton" type="button">Open Image</button>
-        <div class="health model-badge" id="headerModelLabel" data-model="nai-diffusion-4-5-full" role="status" aria-live="polite" tabindex="0">NovelAI Diffusion V4.5 Full</div>
+        <button id="openComposite" type="button" data-no-i18n>Composite</button>
+        <div class="health model-badge" id="headerModelLabel" data-model="nai-diffusion-5-full" role="status" aria-live="polite" tabindex="0">NovelAI Diffusion V5 Full</div>
         <div class="health" id="anlasBalanceStatus">Anlas —</div>
         <div class="health" id="staminaStatus">V5 Stamina —</div>
         <button type="button" id="openWildcardsButton">Wildcards</button>
+        <button id="openAIConnect" data-no-i18n type="button" aria-haspopup="dialog">Connect AI</button>
         <button id="apiSettingsButton" type="button">API Settings</button>
       </div>
     </header>
 
+    <dialog id="aiConnectDialog" data-no-i18n aria-labelledby="aiConnectTitle"></dialog>
     <main class="workspace">
       <section class="current-strip" id="currentPresetSummary">
         <div><strong>Preset</strong><span id="summaryName">Untitled</span></div>
-        <div><strong>Model</strong><span id="summaryModel">nai-diffusion-4-5-full</span></div>
+        <div><strong>Model</strong><span id="summaryModel">nai-diffusion-5-full</span></div>
         <div><strong>Base</strong><span id="summaryBase">0 chars</span></div>
         <div><strong>Undesired</strong><span id="summaryUndesired">0 chars</span></div>
         <div><strong>Characters</strong><span id="summaryCharacters">0 enabled</span></div>
@@ -60,16 +65,17 @@
                 <button type="button" id="restoreSavedPresetButton">Restore saved</button>
                 <button type="button" id="previousWorkbenchButton">Previous work</button>
                 <button type="button" id="presetRevisionsButton">Saved revisions</button>
-                <button type="button" id="transferUndo" hidden>Undo Reader transfer</button>
               </div>
             </div>
             <p id="presetEditStatus" role="status" aria-live="polite"></p>
-            <p id="transferStatus" role="status" aria-live="polite" hidden></p>
             <div class="preset-editor-grid">
               <section class="tool-surface preset-prompt-surface">
                 <div class="section-row">
                   <h3>Prompt</h3>
-                  <button type="button" id="basePromptPresetButton">Preset</button>
+                  <div class="actions">
+                    <button type="button" id="promptToolsButton">Prompt tools</button>
+                    <button type="button" id="basePromptPresetButton">Preset</button>
+                  </div>
                 </div>
                 <label>Name <input id="presetName" type="text" /></label>
                 <label>
@@ -95,7 +101,6 @@
                 <h3>Generation Settings</h3>
                 <label>Model
                   <select id="paramModel">
-                    <option value="nai-diffusion-4-5-full" disabled>V4.5 Full (legacy data)</option>
                     <option value="nai-diffusion-5-full">V5 Full</option>
                     <option value="nai-diffusion-5-curated">V5 Curated</option>
                   </select>
@@ -115,14 +120,11 @@
                 <label>UC preset
                   <select id="paramUcPreset"><option value="0">Heavy</option><option value="1">Light</option><option value="2">Furry Focus</option><option value="3">Human Focus</option><option value="4">None</option></select>
                 </label>
-                <label class="inline" id="qualityToggleField"><input id="paramQualityToggle" type="checkbox" /> Quality tags</label>
+                <label class="inline"><input type="checkbox" id="rawPrompt" /> Raw prompt</label>
                 <label id="qualityPresetField" hidden>Quality Tags
                   <select id="paramQualityPreset"><option value="standard">Standard</option><option value="light">Light</option><option value="none">None</option></select>
                 </label>
                 <label class="inline" id="transparentBackgroundField" hidden><input id="paramTransparentBackground" type="checkbox" /> Transparent Background</label>
-                <label class="inline" id="smField"><input id="paramSm" type="checkbox" /> SM</label>
-                <label class="inline" id="smDynField"><input id="paramSmDyn" type="checkbox" /> Dynamic SM</label>
-                <label class="inline" id="dynamicThresholdField"><input id="paramDynamicThresholding" type="checkbox" /> Dynamic threshold</label>
               </section>
             </div>
             <section class="tool-surface preset-character-surface">
@@ -359,7 +361,7 @@
                       <button type="button" data-mask-tool="eraser">Eraser</button>
                     </div>
                     <label>Brush size
-                      <input id="maskBrushSize" type="range" min="4" max="240" step="2" value="48" />
+                      <input id="maskBrushSize" type="range" min="1" max="512" step="1" value="48" />
                       <output id="maskBrushSizeValue">48 px</output>
                     </label>
                     <label title="Expands the binary region sent to NovelAI before 8x8 mask alignment.">Generation Padding
@@ -371,6 +373,7 @@
                       <button type="button" id="redoMaskButton">Redo</button>
                       <button type="button" id="clearMaskButton">Clear Mask</button>
                       <button type="button" id="toggleMaskButton">Hide Mask</button>
+                      <button type="button" id="previewGenerationMask" data-media-label="mask"></button>
                     </div>
                   </div>
                   <p class="mode-help">Paint the area NovelAI should regenerate. Unpainted areas are preserved.</p>
@@ -426,13 +429,6 @@
                   <button type="button" id="addPreciseReferenceButton">Add Reference</button>
                   <input id="preciseReferenceInput" type="file" accept="image/png,image/webp,image/jpeg" multiple hidden />
                 </div>
-                <div class="actions reference-tabs" role="group" aria-label="Reference type">
-                  <button type="button" data-reference-kind="precise" aria-pressed="true">Precise Reference</button>
-                  <button type="button" data-reference-kind="vibe" aria-pressed="false" hidden disabled>Vibe Transfer</button>
-                </div>
-                <div id="vibeOptions" class="actions" hidden>
-                  <label class="inline"><input id="normalizeVibeStrength" type="checkbox" checked /> Normalize strengths</label>
-                </div>
                 <div class="precise-reference-summary">
                   <span id="preciseReferenceCount">0 active / 0 total</span>
                   <span id="preciseReferenceCost">No additional reference cost.</span>
@@ -481,6 +477,22 @@
               <div class="actions compact-actions">
                 <button id="historySelectVisibleButton" type="button">Select displayed</button>
                 <button id="historySelectAllButton" type="button">Select all results</button>
+                <label id="historySaveRoleLabel"><span>Image role</span>
+                  <select id="historySaveRole">
+                    <option value="image">Result image</option>
+                    <option value="source">Original source</option>
+                    <option value="requestSource">Request source</option>
+                    <option value="mask">Selection mask</option>
+                    <option value="generationMask">Generation mask</option>
+                    <option value="manualMask">Manual mask</option>
+                    <option value="applyMask">Applied mask</option>
+                    <option value="reference">Reference image</option>
+                    <option value="variant">Result variant</option>
+                  </select>
+                </label>
+                <label id="historySaveNumberLabel" hidden><span>Image number</span>
+                  <input id="historySaveNumber" type="number" min="1" step="1" value="1" style="width:5em">
+                </label>
                 <button id="historySaveSelectedButton" type="button" disabled>Save selected</button>
                 <button id="historyClearSelectionButton" type="button">Clear selection</button>
                 <button id="historyDeleteSelectedButton" class="danger-button" type="button" disabled>Delete selected</button>
@@ -515,7 +527,6 @@
           <button type="button" id="imageIntakeI2IButton">Image to Image</button>
           <button type="button" id="imageIntakeInpaintButton">Inpaint</button>
           <button type="button" id="imageIntakePreciseButton">Precise Reference</button>
-          <button type="button" id="imageIntakeVibeButton" hidden disabled>Vibe Transfer</button>
         </div>
         <section class="image-intake-metadata" id="imageIntakeMetadata" hidden>
           <h3>NovelAI Metadata</h3>
@@ -582,6 +593,22 @@
       </form>
     </dialog>
 
+    <dialog class="workbench-tool-dialog" id="promptToolsDialog">
+      <header class="dialog-header"><h2>Prompt tools</h2><button type="button" id="closePromptTools">Close</button></header>
+      <div class="actions">
+        <select id="promptToolTarget" aria-label="Prompt field"></select>
+        <button type="button" id="promptToolAdd">Add character</button>
+      </div>
+      <textarea id="promptToolText" rows="6" spellcheck="false" aria-label="Prompt"></textarea>
+      <div class="actions">
+        <button type="button" id="inspectTags">Inspect tags</button>
+        <button type="button" id="previewWildcards">Preview wildcards</button>
+        <button type="button" id="applyPromptBatch">Apply all edits</button>
+      </div>
+      <p>Switch fields to edit together. Previous work undoes the whole edit.</p>
+      <div id="promptToolResult" class="summary" role="status" data-no-i18n></div>
+    </dialog>
+
     <dialog class="preset-dialog" id="presetSaveDialog">
       <form method="dialog">
         <header class="dialog-header">
@@ -592,6 +619,7 @@
           <button value="cancel">Close</button>
         </header>
         <label>Preset name <input id="presetSaveNameInput" type="text" autocomplete="off" /></label>
+        <label class="inline"><input id="savePromptOnly" type="checkbox" /> Save prompts and cards only</label>
         <div class="preset-thumb-picker">
           <div class="preset-thumb-preview" id="presetThumbnailPreview">No thumbnail</div>
           <div class="preset-thumb-copy">
@@ -616,10 +644,11 @@
         <header class="dialog-header">
           <div>
             <h2>Load Preset</h2>
-            <p>Choose a saved preset to replace the current preset.</p>
+            <p>Load prompts and cards while keeping your current settings.</p>
           </div>
           <button value="cancel">Close</button>
         </header>
+        <label class="inline"><input type="checkbox" id="restorePresetSettings" /> Restore saved settings too</label>
         <div class="preset-card-list" id="presetLoadList"></div>
         <div class="summary" id="presetLoadStatus">No presets loaded.</div>
       </form>
@@ -774,22 +803,10 @@
         <p class="summary">Support is optional. All features are available without donating.</p>
         <p class="summary">Opens Buy Me a Coffee in your browser. Check the amount and choose one-time support there.</p>
       </section>
-      <details><summary>Previous PDF guides (v3.4.0)</summary><div class="manual-grid">
-        <section><h3>App guide / 전체 앱 설명서</h3><p>Legacy PDF reference. Open Help Center for current features.</p><div class="actions"><a href="/manuals/app-ko.pdf" target="_blank" rel="noopener">한국어 PDF</a><a href="/manuals/app-en.pdf" target="_blank" rel="noopener">English PDF</a></div></section>
-        <section><h3>Wildcard guide / Wildcard 설명서</h3><p>Create a list, insert a reference, and generate with a selected candidate.</p><div class="actions"><a href="/manuals/wildcard-ko.pdf" target="_blank" rel="noopener">한국어 PDF</a><a href="/manuals/wildcard-en.pdf" target="_blank" rel="noopener">English PDF</a></div></section>
+      <details><summary>PDF · 5.0.0</summary><div class="manual-grid">
+        <section><h3>App guide / 전체 앱 설명서</h3><p>From your first prompt to presets, image tools, and History.</p><div class="actions"><a href="/manuals/app-ko.pdf" target="_blank" rel="noopener">한국어 PDF</a><a href="/manuals/app-en.pdf" target="_blank" rel="noopener">English PDF</a><a href="/manuals/app-ja.pdf" target="_blank" rel="noopener">日本語 PDF</a></div></section>
+        <section><h3>Wildcard guide / Wildcard 설명서</h3><p>Create a list, insert a reference, and generate with a selected candidate.</p><div class="actions"><a href="/manuals/wildcard-ko.pdf" target="_blank" rel="noopener">한국어 PDF</a><a href="/manuals/wildcard-en.pdf" target="_blank" rel="noopener">English PDF</a><a href="/manuals/wildcard-ja.pdf" target="_blank" rel="noopener">日本語 PDF</a></div></section>
       </div></details>
-    </dialog>
-    <dialog id="transferPreviewDialog" class="transfer-preview" aria-labelledby="transferTitle">
-      <header class="dialog-header"><h2 id="transferTitle">Reader prompt transfer</h2></header>
-      <h3>Transfer order</h3>
-      <ol id="transferSteps"></ol>
-      <div id="transferResults"></div>
-      <div class="transfer-consent" id="transferConfirmCreate"></div>
-      <div class="transfer-consent" id="transferConfirmClear"></div>
-      <footer class="actions">
-        <button id="transferCancel" type="button" autofocus>Cancel</button>
-        <button id="transferApply" type="button">Apply to draft</button>
-      </footer>
     </dialog>
     <script type="module" src="/src/app.js"></script>
   </body>

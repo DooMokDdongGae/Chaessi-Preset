@@ -15,20 +15,6 @@ async function localRequest(route, method = 'GET', data, binary = false) {
   return body;
 }
 
-function encodingBytes(encoded) {
-  if (typeof encoded !== 'string' || !encoded) throw new Error('Invalid Vibe encoding.');
-  return Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-}
-
-function toBase64(bytes) {
-  const chunks = [];
-  // A multiple of three avoids padding between independent base64 chunks.
-  for (let i = 0; i < bytes.length; i += 24 * 1024) {
-    chunks.push(btoa(String.fromCharCode(...bytes.subarray(i, i + 24 * 1024))));
-  }
-  return chunks.join('');
-}
-
 export const listReferences = async () => (await localRequest('')).items;
 export const renameReference = async (item, name) => (await localRequest(`/entries/${item.id}/rename`, 'POST', { version: item.version, name })).item;
 export const deleteReferences = async items => localRequest('/delete', 'POST', { items: items.map(({ id, version }) => ({ id, version })) });
@@ -51,20 +37,13 @@ export async function saveReference({ item, name, scope, snapshot }, request = l
     for (const raw of snapshot.cards) {
       const card = {
         kind: raw.kind, type: raw.type, enabled: raw.enabled, strength: raw.strength,
-        fidelity: raw.fidelity, preferSameOutfit: raw.preferSameOutfit, informationExtracted: raw.informationExtracted,
+        fidelity: raw.fidelity, preferSameOutfit: raw.preferSameOutfit,
         fileName: raw.fileName, original: await image(raw.original), thumbnail: await image(raw.thumbnail),
       };
-      if (raw.kind === 'vibe') {
-        card.encodings = [];
-        for (const { model, informationExtracted, encoding } of raw.encodings || []) {
-          const slot = await uploadPart(new Blob([encodingBytes(encoding)]));
-          card.encodings.push({ model, informationExtracted, slot });
-        }
-      }
       cards.push(card);
     }
     const result = await request('/entries', 'POST', {
-      upload, name, scope, id: item?.id, version: item?.version, snapshot: { cards, normalizeStrength: snapshot.normalizeStrength },
+      upload, name, scope, id: item?.id, version: item?.version, snapshot: { cards },
     });
     return result.item;
   } catch (error) {
@@ -84,14 +63,7 @@ export async function readReference(item, request = localRequest) {
   const cards = [];
   for (const source of saved.snapshot.cards) {
     const card = { ...source, original: await file(source.original), thumbnail: await file(source.thumbnail) };
-    if (source.encodings) {
-      card.encodings = [];
-      for (const { model, informationExtracted, slot } of source.encodings) {
-        const bytes = new Uint8Array(await readPart(slot));
-        card.encodings.push({ model, informationExtracted, encoding: toBase64(bytes) });
-      }
-    }
     cards.push(card);
   }
-  return { cards, normalizeStrength: saved.snapshot.normalizeStrength };
+  return { cards };
 }

@@ -1,4 +1,4 @@
-// Synthetic packaged Windows test. Always uses fresh app, session and Reader profiles.
+// Synthetic packaged Windows test. Always uses a fresh app profile and session.
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,readFile,rm} from 'node:fs/promises';
 import path from 'node:path';
@@ -16,7 +16,6 @@ const folder = await mkdtemp(path.join(tmpdir(),'packed403-'));
 const env = {
   SystemRoot:process.env.SystemRoot, PATH:process.env.PATH, TEMP:folder, TMP:folder,
   USERPROFILE:folder,LOCALAPPDATA:path.join(folder,'AppData','Local'),APPDATA:path.join(folder,'AppData','Roaming'),CHAESSI_PRIVATE_TEST_PROFILE:path.join(folder,'profile'),
-  CHAESSI_TRANSFER_REGISTRY:path.join(folder,'reader'),
 };
 await mkdir(env.APPDATA,{recursive:true});
 await mkdir(env.LOCALAPPDATA,{recursive:true});

@@ -57,6 +57,8 @@ export function createCharacterPresetStore({ rootDir }) {
           ? input.thumbnail_path || null
           : existing?.thumbnail_path || null;
       const preset = normalizeCharacterPreset({
+        enabled: existing?.enabled,
+        centers: existing?.centers,
         ...input,
         id,
         created_at: existing?.created_at || input?.created_at || now,
@@ -127,6 +129,12 @@ export function normalizeCharacterPreset(input) {
     throw storeError(400, "invalid_character_preset", "Character undesired must be a string.");
   }
 
+  if (input.enabled !== undefined && typeof input.enabled !== "boolean")
+    throw storeError(400, "invalid_character_preset", "Enabled must be a boolean.");
+  if (input.centers !== undefined && (!Array.isArray(input.centers) || !input.centers.length || input.centers.length > 32 ||
+      input.centers.some(point => ![point?.x, point?.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)))) {
+    throw storeError(400, "invalid_character_preset", "Invalid character coordinates.");
+  }
   const category = normalizeCharacterPresetCategory(input.category);
   return {
     schema: CHARACTER_PRESET_SCHEMA,
@@ -134,6 +142,8 @@ export function normalizeCharacterPreset(input) {
     name: String(input.name || "Untitled Character"),
     category,
     subCategory: normalizeCharacterPresetSubCategory(category, input.subCategory ?? input.subcategory),
+    ...(input.enabled !== undefined && { enabled: input.enabled }),
+    ...(input.centers !== undefined && { centers: input.centers.map(({x, y}) => ({x, y})) }),
     prompt: String(input.prompt || ""),
     undesired: String(input.undesired || ""),
     created_at: input.created_at || new Date().toISOString(),

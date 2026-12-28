@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolvePresetRandomPrompts } from "./src/services/prompt-random-resolver.js";
-import { NovelAiT5Tokenizer } from "./src/ui/novelai-t5-tokenizer.js";
+import { inflateRawSync } from "node:zlib";
+import { NovelAiQwenTokenizer } from "./src/ui/novelai-qwen-tokenizer.js";
 import {
   analyzePresetPromptTokens,
   countPromptText,
@@ -10,11 +11,8 @@ import {
   getPromptTokenCounterState,
 } from "./src/ui/prompt-token-counter.js";
 
-const definition = JSON.parse(await readFile(
-  new URL("./assets/tokenizers/google-t5-small-vocab.json", import.meta.url),
-  "utf8",
-));
-const tokenizer = new NovelAiT5Tokenizer(definition);
+const data = await readFile(new URL("./assets/tokenizers/qwen35-tokenizer.deflate", import.meta.url));
+const tokenizer = new NovelAiQwenTokenizer(JSON.parse(inflateRawSync(data)));
 
 const preset = {
   prompt_parts: {
@@ -22,32 +20,32 @@ const preset = {
     undesired: "",
     characters: [{ id: "c1", enabled: true, prompt: "girl, ", undesired: "" }],
   },
-  params: { qualityToggle: true, ucPreset: 0 },
+  params: { model: "nai-diffusion-5-full", qualityPreset: "standard", ucPreset: 0 },
 };
 const analysis = analyzePresetPromptTokens(preset, tokenizer);
 assert.deepEqual(analysis.basePrompt, {
-  min: 10,
-  max: 10,
+  min: 9,
+  max: 9,
   estimated: false,
   combinations: 1,
-  context: { min: 14, max: 14, estimated: false },
+  context: { min: 12, max: 12, estimated: false },
 });
-assert.equal(analysis.characters[0].prompt.min, 4);
-assert.deepEqual(analysis.positiveContext, { min: 14, max: 14, estimated: false });
-assert.equal(analysis.baseUndesired.min, 77);
-assert.equal(analysis.characters[0].undesired.min, 1);
-assert.deepEqual(analysis.negativeContext, { min: 78, max: 78, estimated: false });
+assert.equal(analysis.characters[0].prompt.min, 3);
+assert.deepEqual(analysis.positiveContext, { min: 12, max: 12, estimated: false });
+assert.equal(analysis.baseUndesired.min, 60);
+assert.equal(analysis.characters[0].undesired.min, 0);
+assert.deepEqual(analysis.negativeContext, { min: 60, max: 60, estimated: false });
 
 const withoutQuality = structuredClone(preset);
-withoutQuality.params.qualityToggle = false;
-assert.equal(analyzePresetPromptTokens(withoutQuality, tokenizer).basePrompt.min, 2);
+withoutQuality.params.qualityPreset = "none";
+assert.equal(analyzePresetPromptTokens(withoutQuality, tokenizer).basePrompt.min, 1);
 
 const disabledCharacter = structuredClone(preset);
 disabledCharacter.prompt_parts.characters[0].enabled = false;
 const disabledAnalysis = analyzePresetPromptTokens(disabledCharacter, tokenizer);
 assert.equal(disabledAnalysis.characters.length, 0);
-assert.equal(disabledAnalysis.positiveContext.max, 10);
-assert.equal(disabledAnalysis.negativeContext.max, 77);
+assert.equal(disabledAnalysis.positiveContext.max, 9);
+assert.equal(disabledAnalysis.negativeContext.max, 60);
 
 function assertExactMaximum(text) {
   const expanded = expandRandomPrompt(text, Number.MAX_SAFE_INTEGER, tokenizer);
@@ -70,9 +68,9 @@ for (const text of [
 }
 
 const randomRange = countPromptText("||red|blue|deep crimson||", tokenizer);
-assert.deepEqual(randomRange, { min: 2, max: 6, estimated: false, combinations: 3 });
-assert.equal(formatPromptTokenCounter(randomRange, 512), "6 tokens | context 6 / 512");
-assert.equal(formatPromptTokenCounter(randomRange, 512).includes("-"), false);
+assert.deepEqual(randomRange, { min: 1, max: 2, estimated: false, combinations: 3 });
+assert.equal(formatPromptTokenCounter(randomRange, 1471), "2 tokens | context 2 / 1471");
+assert.equal(formatPromptTokenCounter(randomRange, 1471).includes("-"), false);
 
 const twoBlocks = expandRandomPrompt(
   "||red|blue|| dress, ||smiling|shy|| expression",
@@ -83,10 +81,10 @@ assert.equal(twoBlocks.exact, true);
 assert.equal(twoBlocks.variants.length, 4);
 assert.ok(twoBlocks.variants.includes("blue dress, shy expression"));
 
-assert.ok(tokenizer.count("abcdefghijk") > tokenizer.count("internationalization"));
-assert.ok("abcdefghijk".length < "internationalization".length);
-const tokenOrderRange = assertExactMaximum("||internationalization|abcdefghijk||");
-assert.equal(tokenOrderRange.max, tokenizer.count("abcdefghijk"));
+assert.ok(tokenizer.count("a1b2c3d4") > tokenizer.count("internationalization"));
+assert.ok("a1b2c3d4".length < "internationalization".length);
+const tokenOrderRange = assertExactMaximum("||internationalization|a1b2c3d4||");
+assert.equal(tokenOrderRange.max, tokenizer.count("a1b2c3d4"));
 
 const emptyBlock = "||||";
 const emptyPreset = structuredClone(preset);
@@ -102,14 +100,14 @@ assert.equal(exactly256Expanded.combinations, 256);
 assert.equal(exactly256Expanded.variants.length, 256);
 assertExactMaximum(exactly256);
 
-const over256 = Array(5).fill("||internationalization|abcdefghijk|A|B||").join(", ");
+const over256 = Array(5).fill("||internationalization|a1b2c3d4|A|B||").join(", ");
 const over256Set = expandRandomPrompt(over256, 256, tokenizer);
 assert.equal(over256Set.exact, false);
 assert.equal(over256Set.combinations, 1024);
 assert.equal(over256Set.variants.length, 1);
 assert.equal(over256Set.variants[0].includes("||"), false);
 assert.equal(over256Set.variants[0].includes("|"), false);
-assert.equal(over256Set.variants[0], Array(5).fill("abcdefghijk").join(", "));
+assert.equal(over256Set.variants[0], Array(5).fill("a1b2c3d4").join(", "));
 const over256Range = countPromptText(over256, tokenizer, 256);
 assert.equal(over256Range.estimated, true);
 assert.equal(over256Range.min, over256Range.max);
@@ -125,9 +123,9 @@ assert.equal(manyRange.min, manyRange.max);
 assert.ok(elapsedMs < 1000, `Large Random Prompt count took ${elapsedMs.toFixed(1)}ms`);
 
 for (const [wordCount, expectedTotal, expectedState] of [
-  [498, 511, "near"],
-  [499, 512, "near"],
-  [500, 513, "over"],
+  [1459, 1470, "near"],
+  [1460, 1471, "near"],
+  [1461, 1472, "over"],
 ]) {
   const boundaryPreset = structuredClone(preset);
   boundaryPreset.prompt_parts.base = Array(wordCount).fill("girl").join(" ");

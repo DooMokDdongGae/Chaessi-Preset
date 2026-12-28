@@ -7,7 +7,7 @@ export const RELEASE_SCHEMA = 'chaessi.preset.release/1';
 export const KEYSET_SCHEMA = 'chaessi.preset.keys/1';
 const SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 const MAX_INTEGER = Number.MAX_SAFE_INTEGER;
-// Match Reader preset_release.py consumer bounds before producing any sidecar.
+// Bound package metadata and runtime inventory before producing any sidecar.
 export const CONSUMER_LIMITS = Object.freeze({jsonBytes:8*1024*1024,files:50000,
   fileBytes:16*1024**3,totalBytes:128*1024**3,keys:256,revokedKeys:4096,
   depth:16,stringLength:4096,keyLength:128,treeEntries:100000});
@@ -124,7 +124,7 @@ export function validateRelease(release, {channel='private'}={}) {
   if (!semver.test(release.version)) fail('Invalid SemVer');
   hash(release.keyId);
   positive(release.minKeysetSequence);
-  if (JSON.stringify(release.protocols) !== '["chaessi.prompt-transfer/1"]') fail('Unsupported protocol');
+  if (!Array.isArray(release.protocols) || release.protocols.length !== 0) fail('Unsupported protocol');
   if (!['portable','unpacked'].includes(release.layout)) fail('Invalid layout');
   fileEntry(release.launcher);
   validateRelativePath(release.receiver);
@@ -197,7 +197,7 @@ export function verifyDocument(bytes, signature, rawKey, schema, {channel='priva
   return document;
 }
 
-// Validation intentionally precedes writing. Reader owns persistence of accepted highest sequences.
+// Validate before writing. The caller persists accepted sequence numbers.
 export function verifyReleaseBundle(releaseBytes,releaseSig,keysetBytes,keysetSig,rootRaw,now=Date.now(),{channel='private'}={}) {
   const keys=verifyDocument(keysetBytes,keysetSig,rootRaw,KEYSET_SCHEMA,{channel});
   const release=parseCanonical(releaseBytes);
@@ -298,7 +298,7 @@ export async function createRelease({runtimeRoot,launcherFile,receiver,layout,ch
   const launcher={path:validateRelativePath(launcherPath),...await hashFile(launcherFile)};
   if (layout === 'unpacked' && path.resolve(launcherFile) !== path.resolve(runtimeRoot,receiver)) fail('Unpacked launcher path mismatch');
   return validateRelease({schema:RELEASE_SCHEMA,issuer:'chaessi-studio',product:'chaessi-preset',channel,
-    protocols:['chaessi.prompt-transfer/1'],...metadata,layout,launcher,receiver,files},{channel});
+    protocols:[],...metadata,layout,launcher,receiver,files},{channel});
 }
 export async function verifyPackage(release,runtimeRoot,launcherFile,{channel='private'}={}) {
   validateRelease(release,{channel});

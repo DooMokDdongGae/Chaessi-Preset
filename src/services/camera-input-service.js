@@ -3,7 +3,7 @@ import {readFile, writeFile, rename, mkdir, readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {compileCamera, normalizeCamera, CAMERA_SCHEMA} from '../camera-input/model.js';
 import {assertNoSecretMaterial, sanitizeStoreId, storeError} from './file-store-utils.js';
-import {validatePreset} from '../adapters/novelai-v45-full.js';
+import {validatePreset} from '../adapters/preset.js';
 
 export function prepareCameraInput(original, resolved, camera, mode) {
   if (!camera) return {preset: resolved, context: null};
@@ -45,6 +45,7 @@ export function createCameraInputStore(root) {
     },
     async get(id) {
       const item = JSON.parse(await readFile(path.join(dir, sanitizeStoreId(id) + '.json'), 'utf8'));
+      if (!validatePreset(item.preset).ok) throw storeError(400, 'invalid_preset', 'Invalid saved camera work preset.');
       normalizeCamera(item.camera); assertNoSecretMaterial(item, 'saved camera work'); return item;
     },
     async save(body) {

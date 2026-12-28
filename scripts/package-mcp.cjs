@@ -16,7 +16,7 @@ function stageMcp(output) {
   }
   fs.mkdirSync(path.dirname(target), {recursive:true});
   fs.mkdirSync(target);
-  for (const file of ['server.mjs','actor.mjs','tools.json','package.json']) {
+  for (const file of [...fs.readdirSync(source).filter(name => /^[\w-]+\.mjs$/.test(name)),'tools.json','package.json']) {
     fs.copyFileSync(path.join(source,file),path.join(target,file),fs.constants.COPYFILE_EXCL);
   }
   const copied = copyDependencies(root, target, manifest);

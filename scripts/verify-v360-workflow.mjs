@@ -15,7 +15,7 @@ const folder = path.join(root, ".cache", "v360-workflow", `run-${Date.now()}`); 
 const store = createPresetStore({ rootDir: folder });
 const saved = await store.savePreset(createDefaultPreset({ metadata: { name: "Prompt $& 작업台" }, params: { model: "nai-diffusion-5-full", effort: "high", seed: 4242, width: 512, height: 512, steps: 31, sampler: "k_dpmpp_2m", cfg_rescale: .2, ucPreset: 4 },
   prompt_parts: { base: "adult woman, __scene__", undesired: "__inactive_uc__", characters: [{ prompt: "adult, blue hair", undesired: "__inactive_char_uc__", position_mode: "custom", centers: [{ x: .309, y: .508 }] }] } }));
-const legacy = await store.savePreset(createDefaultPreset({ metadata: { name: "Legacy V4.5" }, params: { model: "nai-diffusion-4-5-full", seed: 123 }, prompt_parts: { base: "old saved prompt", undesired: "bad", characters: [] } }));
+const unsupported = createDefaultPreset({ params: { model: "unsupported" } });
 await createWildcardStore({ rootDir: folder }).save({ key: "scene", text: "laboratory\ngarden" });
 const probe = net.createServer(); probe.listen(0, "127.0.0.1"); await once(probe, "listening"); const port = probe.address().port; await new Promise(resolve => probe.close(resolve));
 const base = `http://127.0.0.1:${port}`, checks = [], errors = []; let app, page;
@@ -27,7 +27,7 @@ async function launch() {
   await page.waitForFunction(() => document.querySelector("#presetName")?.value); await page.locator("#uiLanguage").selectOption("en");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 980));
 }
-async function load(id) { await page.locator("#openPresetLoadButton").click(); await page.locator(`[data-load-preset="${id}"]`).click(); await page.locator("#presetLoadDialog").waitFor({ state: "hidden" }); }
+async function load(id) { await page.locator("#openPresetLoadButton").click(); await page.locator("#restorePresetSettings").check(); await page.locator(`[data-load-preset="${id}"]`).click(); await page.locator("#presetLoadDialog").waitFor({ state: "hidden" }); }
 async function save(asNew = false) {
   await page.locator(asNew ? "#saveAsPresetButton" : "#savePresetButton").click();
   const response = page.waitForResponse(response => response.url().endsWith("/api/presets") && response.request().method() === "POST");
@@ -89,11 +89,9 @@ try {
   await page.locator('[data-viewer-reuse="params"]').click(); await page.locator("#imageViewerDialog").evaluate(element => element.close());
   assert.equal(await page.locator("#paramEffort").inputValue(), "medium");
   pass("One-image generation resolves only active Wildcards, writes effective Medium History and restores Effort from PNG and History settings");
-  await load(legacy.metadata.id); assert.equal(await page.locator("#basePrompt").inputValue(), "old saved prompt"); assert.equal(await page.locator("#generateButton").isDisabled(), true);
-  const blocked = await fetch(`${base}/api/novelai/generate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ preset: legacy }) });
-  assert.equal(blocked.status, 400); assert.match((await blocked.text()), /legacy_model_read_only/);
-  await page.locator("#paramModel").selectOption("nai-diffusion-5-full"); assert.equal(await page.locator("#basePrompt").inputValue(), "old saved prompt");
-  pass("V4.5 records remain readable, generation is blocked before provider access and V5 conversion preserves prompts");
+  const blocked = await fetch(`${base}/api/novelai/generate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ preset: unsupported }) });
+  assert.equal(blocked.status, 400); assert.match((await blocked.text()), /unsupported_model/);
+  pass("Unknown models are blocked before provider access");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.session.flushStorageData()); await app.close(); app = null;
   await launch(); await load(mediumSaved.metadata.id); assert.equal(await page.locator("#paramEffort").inputValue(), "medium");
   await page.locator("#paramEffort").selectOption("high"); assert.equal(await page.locator("#paramSteps").inputValue(), "31");

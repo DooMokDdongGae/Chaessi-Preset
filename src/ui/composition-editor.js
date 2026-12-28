@@ -19,7 +19,7 @@ export function createCompositionEditor(host, {onChange = ()=>{}, onStatus = ()=
     ${[['move','Arrange picture'],['frame','Extend frame'],['brush','Round brush'],['eraser','Erase mask'],['character','Character positions'],['pan','Pan view']].map(([id,label])=>`<button type="button" data-comp-tool="${id}">${label}</button>`).join('')}
     <button type="button" data-comp-action="undo">Undo</button><button type="button" data-comp-action="redo">Redo</button>
     <button type="button" data-comp-action="fit">Fit view</button><button type="button" data-comp-action="mask">Hide Mask</button>
-  </div><div class="composition-controls"><label>Brush size <input id="compositionBrushSize" type="range" min="4" max="240" value="48"><output id="compositionBrushValue">48 px</output></label>
+  </div><div class="composition-controls"><label>Brush size <input id="compositionBrushSize" type="range" min="1" max="512" step="1" value="48"><output id="compositionBrushValue">48 px</output></label>
     <button type="button" data-comp-action="clear">Clear hand-painted mask</button><span id="compositionDimensions" data-no-i18n></span></div>
   <div class="composition-legend"><span><i class="gap"></i>Empty space</span><span><i class="manual"></i>Hand-painted mask</span></div><p class="composition-hint" id="compositionHint" role="status"></p>
   <div class="composition-viewport" tabindex="0" aria-label="Composition canvas"><canvas id="compositionStage"></canvas><div class="composition-handles"></div><div class="composition-cursor" hidden></div></div>`;

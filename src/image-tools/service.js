@@ -20,21 +20,25 @@ import {composeComposition} from './composition-assets.js';
 export function createImageToolService({rootDir,generationStore,wildcardStore,getToken,fetchImpl=fetch,withStore=operation=>operation()}) {
   const prepared=new Map();let busy=false;
   function storedPath(value){const base=path.resolve(rootDir,'data','generations'),full=path.resolve(rootDir,String(value));if(!full.startsWith(base+path.sep))throw new Error('Invalid stored image path.');return full;}
-  async function prepare(body,actor='user') {
+  async function prepare(body,actor='user',freeze=false) {
     let source,origin=null;
     if(body.source_id){const record=await generationStore.getGeneration(body.source_id);source=await readFile(storedPath(record.output.image_filename));origin=record.internal_preset;}
-    else {source=base64Png(body.source_png);const parsed=parseNovelAiPngMetadata(source);if(parsed.detected?.has_json_candidate&&parsed.detected?.has_params&&parsed.parsed?.params?.model){origin=applyImportToPreset(null,parsed,{applyBasePrompt:true,applyUndesired:true,applyCharacters:true,applyParams:true}).preset;}}
+    else {source=base64Png(body.source_png);const parsed=parseNovelAiPngMetadata(source,{localOnly:freeze});if(parsed.detected?.has_json_candidate&&parsed.detected?.has_params&&parsed.parsed?.params?.model){origin=applyImportToPreset(null,parsed,{applyBasePrompt:true,applyUndesired:true,applyCharacters:true,applyParams:true}).preset;}}
     const sourceOrigin=origin?structuredClone(origin):null;
     if(sourceOrigin)sourceOrigin.sources={};
-    if(body.prompt_source==='current'&&body.tool!=='pixel-snap')origin=resolveGenerationPrompts(body.settings?.effort?switchPresetEffort(body.preset,body.settings.effort):body.preset,await wildcardStore.all(),undefined,{mode:['outpaint','focused-inpaint','composition'].includes(body.tool)?'inpaint':'image-to-image'});
+    if(body.prompt_source==='current'&&body.tool!=='pixel-snap')origin=resolveGenerationPrompts(body.settings?.effort?switchPresetEffort(body.preset,body.settings.effort):body.preset,await wildcardStore.all(),undefined,{raw:freeze && body.raw===true,mode:['outpaint','focused-inpaint','composition'].includes(body.tool)?'inpaint':'image-to-image'});
     // Presets only: discard imported binary references and transient UI state.
     if(origin){origin=structuredClone(origin);origin.sources={};origin.prompt_parts.characters=(origin.prompt_parts.characters??[]).map(({activeTab,...c})=>c);}
     assertNoSecretMaterial({origin,settings:body.settings??{}},'tool input');
     let usage=null;
-    if(!['canvas','pixel-snap'].includes(body.tool)) { try { usage=await account(getToken()); } catch {} }
+    if(!freeze && body.local_only!==true && !['canvas','pixel-snap'].includes(body.tool)) { try { usage=await account(getToken()); } catch {} }
     if(body.composition_parent_id){if(body.tool!=='composition')throw new Error('Invalid composition parent.');await generationStore.getGeneration(body.composition_parent_id);}
     const plan=await buildToolPlan({tool:body.tool,source,origin,settings:body.settings,parentId:body.source_id??body.composition_parent_id??null,opusAvailable:usage?.opus??null});
     plan.sourceOrigin=sourceOrigin;
+    // An internal frozen plan must never displace the user's normal prepared items.
+    // Only the billing service receives this handle. HTTP bodies cannot set freeze.
+    if(freeze) return {plan:publicToolPlan(plan),payload:plan.payload,assets:plan.assets,run:claim(plan)};
+    if(body.local_only===true) return {ok:true,local_only:true,plan:publicToolPlan(plan)};
     // Bounded memory and expiration; abandoned estimates can never execute later.
     for(const [id,item] of prepared)if(item.expires<Date.now())prepared.delete(id);
     const owned=[...prepared.keys()].filter(id=>prepared.get(id).actor===actor);
@@ -49,13 +53,16 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
     const item=prepared.get(id);
     if(!item||item.actor!==actor||item.expires<Date.now())throw storeError(410,'tool_plan_expired','Review the image operation again before executing.');
     prepared.delete(id);
+    return claim(item.plan);
+  }
+  function claim(plan) {
     let used=false;
     const run=signal=>{
       if(used)throw storeError(410,'tool_plan_expired','This image operation was already submitted.');
       used=true;
-      return execute(item.plan,signal);
+      return execute(plan,signal);
     };
-    run.local = ['canvas','pixel-snap'].includes(item.plan.tool);
+    run.local = ['canvas','pixel-snap'].includes(plan.tool);
     return run;
   }
   async function run(id){return reserve(id)();}

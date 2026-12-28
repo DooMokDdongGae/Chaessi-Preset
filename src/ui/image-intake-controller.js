@@ -26,14 +26,12 @@ export function createImageIntakeController({
       i2i: byId("imageIntakeI2IButton"),
       inpaint: byId("imageIntakeInpaintButton"),
       precise: byId("imageIntakePreciseButton"),
-      vibe: byId("imageIntakeVibeButton"),
       metadata: byId("imageIntakeMetadata"),
       applyMetadata: byId("imageIntakeApplyMetadataButton"),
     });
     elements.i2i.addEventListener("click", () => routeSingleSource("image-to-image"));
     elements.inpaint.addEventListener("click", () => routeSingleSource("inpaint"));
-    elements.precise.addEventListener("click", () => routeReferences("precise"));
-    elements.vibe.addEventListener("click", () => routeReferences("vibe"));
+    elements.precise.addEventListener("click", () => routeReferences());
     elements.applyMetadata.addEventListener("click", applySelectedMetadata);
     elements.dialog.addEventListener("close", clear);
   }
@@ -78,14 +76,13 @@ export function createImageIntakeController({
     setRouteButton(elements.inpaint, availability.inpaint, "Inpaint accepts one source image.");
     const capacityMessage = state.items.length > capacity ? `${capacity} reference slots available.` : "";
     setRouteButton(elements.precise, availability.preciseReference, capacityMessage);
-    setRouteButton(elements.vibe, availability.preciseReference, capacityMessage);
     const metadataAvailable = state.items.length === 1 && hasImportableNovelAiMetadata(state.items[0].metadata);
     elements.metadata.hidden = !metadataAvailable;
     elements.applyMetadata.disabled = state.metadataApplied;
     setStatus(state.items.length > capacity
       ? capacityMessage
       : state.items.length > 1
-        ? "Choose Precise Reference or Vibe Transfer for multiple images."
+        ? "Choose Precise Reference for multiple images."
         : metadataAvailable
           ? "NovelAI metadata detected. Import is optional and separate from image routing."
           : "No importable NovelAI metadata detected.");
@@ -104,10 +101,10 @@ export function createImageIntakeController({
     });
   }
 
-  async function routeReferences(kind) {
+  async function routeReferences() {
     if (state.processing || !state.items.length) return;
     await runAction(async () => {
-      await routeToReferences(state.items, kind);
+      await routeToReferences(state.items);
       elements.dialog.close("routed");
     });
   }
@@ -152,7 +149,7 @@ export function createImageIntakeController({
   }
 
   function setButtonsDisabled(disabled) {
-    [elements.i2i, elements.inpaint, elements.precise, elements.vibe, elements.applyMetadata].forEach((button) => {
+    [elements.i2i, elements.inpaint, elements.precise, elements.applyMetadata].forEach((button) => {
       if (button) button.disabled = disabled;
     });
     if (!disabled) render();

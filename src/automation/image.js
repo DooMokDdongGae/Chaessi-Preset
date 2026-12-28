@@ -1,17 +1,20 @@
 import {defaultModeSettings,generationModeRequest} from '../ui/generation-mode-controller.js';
-import {planReferences,preciseInput,vibeRequest} from '../ui/reference-session.js';
+import {planReferences,preciseInput} from '../ui/reference-session.js';
 import {getModelProfile,getPresetEffort} from '../state/model-profiles.js';
+import {generationMaskPng,previewPng} from './media-preview.js';
+import {listMedia,readMedia,saveMedia} from './media-workspace.js';
 import {parseImageMetadata} from '../importers/image-metadata.js';
 import {countDirectorTokens} from '../image-tools/director-tokens.js';
 import {imageInput,imageOutput,pngInput,hasInput,sourcePixels,maskPixels,requireValue} from './image-input.js';
 import {referenceAction,backgroundAction} from './image-library.js';
+import {status as compositeStatus} from '../composite/service.js';
 import {compositionEdit,prepareCompositionBody} from './image-composition.js';
 export {imageTools} from './image-tools.js';
 
 export function imageWorkspace() {
   return {
     mode:'text-to-image',imageSettings:{},source:null,sourceLocked:false,mask:null,backgroundId:null,maskId:null,
-    cards:[],normalizeStrength:true,canvas:null,pixel:null,composition:null,
+    cards:[],canvas:null,pixel:null,composition:null,
   };
 }
 
@@ -22,8 +25,8 @@ export function imageSettings(ws) {
 
 export function imagePlan(ws) {
   return planReferences(ws.cards,{
-    model:ws.preset.params.model,mode:ws.mode,effort:getPresetEffort(ws.preset),capabilities:{v5HighPrecise:true,v45Vibe:false},
-  },ws.normalizeStrength);
+    model:ws.preset.params.model,mode:ws.mode,effort:getPresetEffort(ws.preset),capabilities:{v5HighPrecise:true},
+  });
 }
 
 function requireMode(ws,mode) {
@@ -40,8 +43,8 @@ export function imageRequest(ws) {
   if (ws.mode === 'inpaint' && ws.backgroundId) {
     body.mode_state.background_lock = {background_id:ws.backgroundId,mask_id:ws.maskId};
   }
-  if (plan.precise.length) body.precise_references = plan.precise.map(c=>preciseInput(c,c.pixels));
-  return {...body,...vibeRequest(plan.vibes,ws.preset.params.model,ws.normalizeStrength)};
+  if (plan.precise.length) body.precise_references = plan.precise.map(c=>preciseInput(c,c.pixels,c.original.mimeType === "image/png" ? c.original.data : c.pixels.originalPng));
+  return body;
 }
 
 function info(ws) {
@@ -55,7 +58,7 @@ function info(ws) {
     canvas:canvas && {width:canvas.width,height:canvas.height},
     pixel:pixel && {geometry:pixel.geometry,paletteSize:pixel.paletteSize,settings:pixel.settings},
     composition:composition && {recipe:composition.recipe,settings:composition.settings,preset:composition.preset},
-    cards:ws.cards.map(({original,thumbnail,encodings,pixels,...card},index)=>({
+    cards:ws.cards.map(({original,thumbnail,pixels,...card},index)=>({
       ...card,index,active:plan.precise.some(c=>c.id === card.id),transmitted:pixels && {width:pixels.width,height:pixels.height},
       original:pixels && {width:pixels.originalWidth,height:pixels.originalHeight},
     })),
@@ -95,7 +98,26 @@ async function localSave(a,ctx) {
   return run(0,new AbortController().signal);
 }
 
-async function review(a,ctx) {
+async function exportWorkspace(a,ctx) {
+  const other = [a.pair_ids,a.pair_zip,a.background_id,a.saved_reference].filter(v=>v!==undefined);
+  requireValue(other.length+Number(hasInput(a))===1,'Choose exactly one workspace export input.');
+  requireValue(!a.mask_id || a.background_id,'mask_id requires background_id.');
+  if (a.pair_ids || a.pair_zip!==undefined) {
+    requireValue(!a.preview,'Choose an image for a preview.');
+    const encoded = a.pair_zip ?? (await backgroundAction('background_pairs',{ids:a.pair_ids},ctx)).data;
+    const bytes = Buffer.from(encoded,'base64');
+    requireValue(bytes.toString('base64')===encoded && bytes.subarray(0,4).toString('hex')==='504b0304','Choose an app pair ZIP.');
+    return saveMedia(ctx,bytes);
+  }
+  let input;
+  if (a.background_id) input = (await backgroundAction('background_read',{id:a.background_id,mask_id:a.mask_id},ctx)).images[0];
+  else if (a.saved_reference) input = (await referenceAction('reference_asset',a.saved_reference,ctx)).images?.[0];
+  else input = await imageInput(a,ctx);
+  const bytes = Buffer.from(requireValue(input?.data,'Select an image asset.'),'base64');
+  return saveMedia(ctx,a.preview ? await previewPng(bytes) : bytes);
+}
+
+async function review(a,ctx,localOnly=false) {
   const {ws,actor,api} = ctx;
   let body;
   if (a.tool === 'composition') {
@@ -106,6 +128,7 @@ async function review(a,ctx) {
     body = {tool:a.tool,settings:a.settings ?? {},prompt_source:a.prompt_source ?? 'original',...prepareSource(input)};
     if (body.prompt_source === 'current') body.preset = structuredClone(ws.preset);
   }
+  if (localOnly) body.local_only = true;
   const result = await api('POST','/api/image-tools/prepare',body,actor);
   const preview = result.plan.preview;
   if (preview) {
@@ -120,7 +143,7 @@ export async function imageAction(name,a,ctx) {
   if (name.startsWith('background_')) return backgroundAction(name,a,ctx);
   if (name.startsWith('reference_')) return referenceAction(name,a,ctx);
   switch (name) {
-    case 'image_status': return info(ws);
+    case 'image_status': return {...info(ws),composite:compositeStatus(ctx)};
     case 'image_source': {
       requireValue(!ws.sourceLocked,'Unlock the current background first.');
       if (a.mode) requireMode(ws,a.mode);
@@ -142,7 +165,8 @@ export async function imageAction(name,a,ctx) {
       const replace = hasInput(a);
       requireValue((!replace || !a.clear) && (replace || a.clear || a.strokes),'Choose a mask, clear or paint.');
       const data = replace ? (await imageInput(a,ctx)).data : a.clear ? undefined : ws.mask?.png;
-      const binary = ['mask','generationMask'].includes(a.asset) || a.from === 'binary';
+      const binary = ['mask','generationMask'].includes(a.asset) || ['binary','generationMask'].includes(a.from)
+        || /(?:^|\/)(04_mask|05_generation-mask)\.png$/.test(a.entry ?? '');
       const mask = await maskPixels(ws.source,ctx,{
         data,strokes:a.strokes,channel:replace ? a.channel ?? (binary ? 'rgb' : 'alpha') : 'alpha',
       });
@@ -150,23 +174,37 @@ export async function imageAction(name,a,ctx) {
       Object.assign(ws,{mask,maskId:null});
       return {coverage:mask.coverage};
     }
+    case 'prepare_inpaint_mask': return imageOutput(generationMaskPng(ws,a.data,a.padding));
+    case 'list_workspace_images': return listMedia(ctx,a);
+    case 'workspace_export': return exportWorkspace(a,ctx);
+    case 'workspace_read': {
+      const {bytes,mimeType,name:fileName} = await readMedia(ctx,a,true);
+      const offset = a.offset ?? 0;
+      requireValue(offset<bytes.length,'Offset outside file.');
+      const chunk = bytes.subarray(offset,offset+(a.length ?? bytes.length));
+      return {fileName,mimeType,offset,next:offset+chunk.length,bytes:bytes.length,data:chunk.toString('base64')};
+    }
     case 'image_metadata':
     case 'image_read': {
       const bytes = Buffer.from((await imageInput(a,ctx)).data,'base64');
-      if (name === 'image_read') return imageOutput(bytes,a);
-      return {import_result:await parseImageMetadata(bytes)};
+      if (name === 'image_read') return imageOutput(a.preview ? await previewPng(bytes) : bytes,a);
+      const result = await parseImageMetadata(bytes);
+      if (a.include_prompts===false) {
+        const detected = Object.fromEntries(Object.entries(result.detected ?? {}).filter(([,v])=>typeof v==='boolean'));
+        return {import_result:{ok:result.ok,source_type:result.source_type,detected}};
+      }
+      return {import_result:result};
     }
     case 'director_tokens': return {tokens:await countDirectorTokens(a.prompt),limit:75};
     case 'image_canvas':
     case 'pixel_snap':
     case 'pixel_detect': return localEdit(name,a,ctx);
     case 'image_local_save': return localSave(a,ctx);
+    case 'image_plan': return review(a,ctx,true);
     case 'image_prepare': return review(a,ctx);
     case 'image_run': {
-      const previous = queue.lookup(actor,a.request_id);
-      if (previous) return previous;
       requireValue(a.request_id.trim(),'Supply a unique request_id.');
-      return queue.submit(actor,a.request_id,1,ctx.reserveImageTool(actor,a.prepared_id));
+      return ctx.billing.runImage(actor,a);
     }
     case 'image_variant': return api('POST','/api/image-tools/variant',a,actor);
     case 'composition_edit': return compositionEdit(a,ctx);

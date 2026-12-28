@@ -1,6 +1,7 @@
 import { appendHelpDetails, searchableHelp } from './manual-details.js';
 import { getLanguage, setLanguage, t } from './i18n.js';
 import { manualChapters } from './manual-content.js';
+import {readManual, wildcardExample} from './manual-query.js';
 export function createManualReader() {
   const dialog = document.createElement('dialog'); dialog.id = 'manualReader'; dialog.className = 'manual-reader'; dialog.dataset.noI18n = ''; dialog.setAttribute('aria-labelledby', 'manualTitle');
   dialog.innerHTML = `<header><h2 id="manualTitle"></h2><select id="manualLanguage" aria-label="Language"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select><button id="manualClose" type="button"></button></header><div class="manual-toolbar"><label id="manualSearchLabel"><span></span><input id="manualSearch" type="search"></label><label id="manualTextLabel"><span></span><input id="manualTextSize" type="range" min="14" max="24" step="1" value="17"></label></div><div class="manual-layout"><nav id="manualContents"></nav><article id="manualArticle"></article></div><footer><button type="button" id="manualPrevious"></button><span id="manualProgress"></span><button type="button" id="manualNext"></button></footer>`;
@@ -21,11 +22,13 @@ export function createManualReader() {
     $('manualContents').setAttribute('aria-label', t('Contents')); zoomClose.textContent = t('Close');
     $('manualPrevious').textContent = t('Previous'); $('manualNext').textContent = t('Next');
     const query = $('manualSearch').value.trim().toLocaleLowerCase(locale);
+    const toc = readManual({language:locale}).chapters;
     filtered = manualChapters.filter(chapter => !query || searchableHelp(chapter, locale).includes(query));
     if (filtered.length && !filtered.some(c => c.id === active)) active = filtered[0].id;
     $('manualContents').replaceChildren();
-    filtered.forEach((chapter, index) => {
-      const button = document.createElement('button'); button.type = 'button'; button.textContent = `${manualChapters.indexOf(chapter) + 1}. ${chapter[locale][0]}`;
+    filtered.forEach(chapter => {
+      const index = manualChapters.indexOf(chapter);
+      const button = document.createElement('button'); button.type = 'button'; button.textContent = `${index + 1}. ${toc[index].title}`;
       button.dataset.manualChapter = chapter.id; button.setAttribute('aria-current', chapter.id === active ? 'page' : 'false');
       button.addEventListener('click', () => { active = chapter.id; $('manualArticle').scrollTop = 0; render(); }); $('manualContents').append(button);
     });
@@ -33,7 +36,7 @@ export function createManualReader() {
     const chapter = filtered.find(c => c.id === active);
     if (!chapter) article.textContent = t('No matching chapters.');
     else {
-      const [title, intro, steps, note] = chapter[locale];
+      const [title, intro, steps, note] = readManual({language:locale, chapter:chapter.id}).chapters[0].body;
       const heading = document.createElement('h3'); heading.textContent = title;
       const lead = document.createElement('p'); lead.textContent = intro;
       const list = document.createElement('ol'); steps.forEach(text => { const li = document.createElement('li'); li.textContent = text; list.append(li); });
@@ -56,7 +59,7 @@ export function createManualReader() {
       }
       article.append(subtitle('Remember'),help);
       if (chapter.id === 'wildcards') {
-        const example = document.createElement('pre'); example.textContent = 'white shirt\nblack shirt\nblue shirt\n\n__tops__ → blue shirt'; article.insertBefore(example, figure);
+        const example = document.createElement('pre'); example.textContent = wildcardExample; article.insertBefore(example, figure);
       }
     }
     const index = filtered.findIndex(c => c.id === active);

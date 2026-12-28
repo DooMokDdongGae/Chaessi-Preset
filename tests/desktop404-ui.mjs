@@ -14,7 +14,6 @@ const env = {
   TEMP: dir, TMP: dir, USERPROFILE: dir, PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
   APPDATA: path.join(dir, "AppData", "Roaming"), LOCALAPPDATA: path.join(dir, "AppData", "Local"),
   CHAESSI_PRIVATE_TEST_PROFILE: path.join(dir, "시험 프로필"),
-  CHAESSI_TRANSFER_REGISTRY: path.join(dir, "receiver"),
 };
 for (const folder of [env.APPDATA, env.LOCALAPPDATA]) await mkdir(folder, {recursive: true});
 

@@ -11,9 +11,11 @@ import {
   storeError,
   writeJsonFile,
 } from "./file-store-utils.js";
-import { validatePreset } from "../adapters/novelai-v45-full.js";
-import { PRESET_SCHEMA } from "../state/preset-schema.js";
+import { validatePreset } from "../adapters/preset.js";
+import { createDefaultPreset, PRESET_SCHEMA } from "../state/preset-schema.js";
 import { APP_NAME, APP_VERSION } from "../state/defaults.js";
+import { isPromptRecord, promptRecord } from "../state/preset-content.js";
+import { isV5Model } from "../state/model-profiles.js";
 
 export function createPresetStore({ rootDir }) {
   const presetsDir = path.join(rootDir, "data", "presets");
@@ -48,7 +50,10 @@ export function createPresetStore({ rootDir }) {
 
     async savePreset(preset, options = {}) {
       preset = stripPresetUiState(preset);
-      const validation = validatePreset(preset);
+      const only = isPromptRecord(preset);
+      if (only && preset.metadata.schema === "chaessi-prompt/v1") preset = promptRecord(preset);
+      // Reuse the full validator without persisting the temporary defaults.
+      const validation = validatePreset(only ? { ...createDefaultPreset(), ...preset } : preset);
       if (!validation.ok) {
         throw storeError(400, "invalid_preset", "Invalid internal preset schema.", validation.errors.join("; "));
       }
@@ -56,11 +61,16 @@ export function createPresetStore({ rootDir }) {
         throw storeError(400, "unsupported_preset_fields", "Preset contains unsupported fields.", validation.warnings.join("; "));
       }
 
+      if (only) preset = promptRecord(preset);
       const id = sanitizeStoreId(preset.metadata?.id || createId("preset"));
       const previousTask = queues.get(id) || Promise.resolve();
       const task = previousTask.catch(() => {}).then(async () => {
-      const now = new Date().toISOString();
       const existing = await readExistingPreset(id);
+      if (existing && !isPromptRecord(existing) && !isV5Model(existing.params?.model))
+        throw storeError(400, "unsupported_model", "Unsupported preset model.");
+      if ((!existing && preset.metadata.id) || (existing && existing.metadata.updated_at !== preset.metadata.updated_at))
+        throw storeError(409, "save_conflict", "This preset was changed. Reload it or save a new copy.");
+      const now = new Date(Math.max(Date.now(), (Date.parse(existing?.metadata?.updated_at) || 0) + 1)).toISOString();
       const thumbnail = normalizeThumbnailOption(options.thumbnail);
       const thumbnailPath = thumbnail
         ? toPosixStorePath(path.join("data", "presets", id, `thumbnail.${thumbnail.extension}`))
@@ -68,6 +78,8 @@ export function createPresetStore({ rootDir }) {
       const nextPreset = {
         ...preset,
         metadata: {
+          ...(existing?.metadata?.category !== undefined && { category: existing.metadata.category }),
+          ...(existing?.metadata?.subCategory !== undefined && { subCategory: existing.metadata.subCategory }),
           ...preset.metadata,
           schema: PRESET_SCHEMA,
           app: { name: APP_NAME, version: APP_VERSION },
@@ -78,7 +90,7 @@ export function createPresetStore({ rootDir }) {
         },
       };
 
-      if (existing && JSON.stringify({ prompt: existing.prompt_parts, params: existing.params, name: existing.metadata.name }) !== JSON.stringify({ prompt: preset.prompt_parts, params: preset.params, name: preset.metadata.name })) {
+      if (existing && revisionContent(existing) !== revisionContent(nextPreset)) {
         await writeJsonFile(path.join(presetsDir, id, "revisions", `${createId("revision")}.json`), existing);
       }
       await writeJsonFile(path.join(presetsDir, id, "preset.json"), nextPreset);
@@ -125,8 +137,9 @@ export function createPresetStore({ rootDir }) {
   async function readExistingPreset(id) {
     try {
       return await readJsonFile(path.join(presetsDir, id, "preset.json"));
-    } catch {
-      return null;
+    } catch (error) {
+      if (error.code === "ENOENT") return null;
+      throw error;
     }
   }
 
@@ -159,6 +172,10 @@ function toPosixStorePath(value) {
   return value.split(path.sep).join("/");
 }
 
+function revisionContent({ metadata: { name, category, subCategory }, prompt_parts, params }) {
+  return JSON.stringify({ name, category, subCategory, prompt_parts, params });
+}
+
 function toPresetSummary(preset) {
   return {
     id: preset.metadata?.id ?? null,
@@ -166,6 +183,9 @@ function toPresetSummary(preset) {
     created_at: preset.metadata?.created_at ?? null,
     updated_at: preset.metadata?.updated_at ?? null,
     model: preset.params?.model ?? null,
+    prompt_only: isPromptRecord(preset),
+    ...(preset.metadata?.category !== undefined && { category: preset.metadata.category }),
+    ...(preset.metadata?.subCategory !== undefined && { subCategory: preset.metadata.subCategory }),
     thumbnail_path: preset.metadata?.thumbnail_path ?? null,
   };
 }

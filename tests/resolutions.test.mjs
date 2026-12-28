@@ -45,7 +45,7 @@ test('Applying only dimensions preserves exact prompts, character positions and 
       {prompt:'\n synthetic character ', undesired:'\t', position_mode:'custom', centers:[{x:0.32,y:0.69}]},
     ]},
     params: {model:'nai-diffusion-5-full', seed:54992},
-    model_states: {'nai-diffusion-4-5-full': {params:{width:1152,height:768}}},
+    model_states: {'nai-diffusion-5-curated': {params:{width:1152,height:768}}},
   });
   const before = structuredClone(preset);
   const after = applyResolutionToDraft(preset, 960, 1664);
@@ -63,9 +63,9 @@ test('Saved sizes, revisions, legacy model snapshots and raw imports keep exact 
     await store.savePreset({...preset,params:{...preset.params,width:1920,height:1088}});
     const current=await store.getPreset(id),revisions=await store.listPresetRevisions(id),old=await store.getPresetRevision(id,revisions[0].revision_id);
     assert.deepEqual([current.params.width,current.params.height],[1920,1088]);assert.deepEqual([old.params.width,old.params.height],[1152,768]);
-    const legacy=switchPresetModel(current,'nai-diffusion-4-5-full');assert.equal(legacy.params.width,1920);legacy.params.width=1024;legacy.params.height=1536;
+    const legacy=switchPresetModel(current,'nai-diffusion-5-curated');assert.equal(legacy.params.width,1920);legacy.params.width=1024;legacy.params.height=1536;
     const returned=switchPresetModel(legacy,'nai-diffusion-5-full');assert.deepEqual([returned.params.width,returned.params.height],[1920,1088]);
-    const again=switchPresetModel(returned,'nai-diffusion-4-5-full');assert.deepEqual([again.params.width,again.params.height],[1024,1536]);
+    const again=switchPresetModel(returned,'nai-diffusion-5-curated');assert.deepEqual([again.params.width,again.params.height],[1024,1536]);
     const imported=parseRawJsonImport({model:'nai-diffusion-5-full-medium',parameters:{width:1152,height:768,steps:14}});assert.deepEqual([imported.parsed.params.width,imported.parsed.params.height],[1152,768]);
   }finally{await rm(root,{recursive:true,force:true});}
 });

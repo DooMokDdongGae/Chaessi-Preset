@@ -2,35 +2,29 @@ import http from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { cp, mkdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { inflateRawSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { createApprovals, approvalScope } from "./src/services/ai-approval.js";
+import { createBilling, payloadDigest, guardedImageFetch } from "./src/services/ai-billing.js";
+import { digest as reviewDigest } from "./src/services/ai-receipts.js";
 import { createWorkQueue, createStoreLock } from "./src/services/work-queue.js";
 import {
-  buildGeneratePayload,
   createDefaultPreset,
-  validatePayloadSafety,
   validatePreset,
-} from "./src/adapters/novelai-v45-full.js";
+} from "./src/adapters/preset.js";
 import {
   buildModeGeneratePayload,
   GENERATION_MODES,
-  NOVELAI_V5_FULL_INPAINT_MODEL,
   normalizeGenerationMode,
   validateModeGeneratePayload,
-} from "./src/adapters/novelai-v45-generation-modes.js";
-import {
-  applyPreciseReferences,
-  normalizePreciseReferences,
-  validatePreciseReferencePayload,
-} from "./src/adapters/novelai-v45-precise-reference.js";
+} from "./src/adapters/generation-modes.js";
 
 import {
   APP_NAME,
-  NOVELAI_GENERATE_ENDPOINT,
   NOVELAI_V5_GENERATE_ENDPOINT,
 } from "./src/state/defaults.js";
-import { isV5Model, getModelProfile, isV5ApiModel, NOVELAI_V5_FULL_MODEL } from "./src/state/model-profiles.js";
+import { isV5Model, getModelProfile, NOVELAI_V5_FULL_MODEL } from "./src/state/model-profiles.js";
 import { effectiveGenerationPreset } from "./src/state/effort-state.js";
 import { receivedImageToPng } from "./src/services/generation-png.js";
 import { validateV5Payload, buildV5GeneratePayload } from "./src/adapters/novelai-v5-full.js";
@@ -47,7 +41,7 @@ import { createBackgroundLibrary } from "./src/services/background-library.js";
 import { handleBackgroundRoute, isBackgroundRoute } from "./src/services/background-library-route.js";
 import { createCharacterPresetStore } from "./src/services/character-preset-store.js";
 import { createCharacterPresetCategoryStore } from "./src/services/character-preset-category-store.js";
-import { createGenerationStore } from "./src/services/generation-store.js";
+import { createGenerationStore, originalReference } from "./src/services/generation-store.js";
 import { createImageToolService } from "./src/image-tools/service.js";
 import {resolutionError} from './src/state/resolutions.js';
 import { createSectionPresetStore } from "./src/services/section-preset-store.js";
@@ -115,14 +109,29 @@ const basePromptStore = createSectionPresetStore({ rootDir: DATA_ROOT, section: 
 const undesiredPromptStore = createSectionPresetStore({ rootDir: DATA_ROOT, section: "undesired-prompts" });
 const paramsPresetStore = createSectionPresetStore({ rootDir: DATA_ROOT, section: "params-presets" });
 const wildcardStore = createWildcardStore({ rootDir: DATA_ROOT });
-const queue = createWorkQueue();
+const queue = createWorkQueue({rootDir:DATA_ROOT});
 const withStore = createStoreLock();
-const imageTools = createImageToolService({ rootDir: DATA_ROOT, generationStore, wildcardStore, withStore, getToken: () => tokenProvider.getToken("novelai") });
+const imageTools = createImageToolService({ fetchImpl: guardedImageFetch, rootDir: DATA_ROOT, generationStore, wildcardStore, withStore, getToken: () => tokenProvider.getToken("novelai") });
 const promptStores = new Map();
 const cameraInputStore = createCameraInputStore(DATA_ROOT);
 const automationSecret = (process.env.CHAESSI_ELECTRON_SERVER === "1" || isolatedProfile)
   ? randomBytes(32).toString("hex") : null;
 const endpointInstance = randomUUID();
+async function verifyAccess(actor,name,effect) {
+  const {verifyManagedAccess} = await import("./mcp/connection.mjs");
+  const execute = await getActionEngine();
+  return verifyManagedAccess(DATA_ROOT, actor, name, execute.list());
+}
+const {approve,confirm} = createApprovals({api,generationStore,verifyAccess});
+// The queue pump can be scheduled by a different operator. Restore the
+// submitting connection (including the approval context) on every turn.
+const billingQueue = {
+  ...queue,
+  submit(actor, key, count, work, policy) {
+    return queue.submit(actor, key, count, AsyncLocalStorage.bind(work), policy);
+  },
+};
+const billing = createBilling({queue:billingQueue,confirm,generate:handleGenerate,reserveImageTool,imageTools,verifyAccess});
 const endpointFile = path.join(DATA_ROOT, "automation-public-endpoint.json");
 let engine;
 
@@ -144,6 +153,30 @@ function reserveImageTool(actor, preparedId) {
   return work;
 }
 
+function getActionEngine() {
+  engine ??= import("./src/automation/engine.js").then(({ createEngine }) => createEngine({
+    api, queue, reserveImageTool, version: APP_VERSION, rootDir: DATA_ROOT,
+    billing, approve, confirm, verifyAccess, appInstance:endpointInstance,
+    generationStore, referenceLibrary, backgroundLibrary, wildcardStore,
+    render: async (...params) => (await import("./src/automation/render.js")).render(...params),
+  }));
+  return engine;
+}
+
+async function userAction(req,res) {
+  const host='127.0.0.1:'+server.address().port;
+  if(req.method!=='POST'||req.headers.host!==host||req.headers.origin!=='http://'+host||
+    req.headers['sec-fetch-site']!=='same-origin'||req.headers['x-chaessi-action']!=='1'||
+    req.headers['content-type']?.split(';')[0]!=='application/json'||req.headers.authorization!==undefined)
+    throw httpError(403,'action_forbidden','A same-origin application request is required.');
+  const body=await readJsonBody(req);
+  if(typeof body?.name!=='string'||Object.keys(body).some(k=>!['name','args'].includes(k)))
+    throw httpError(400,'invalid_arguments','Invalid action envelope.');
+  const execute=await getActionEngine();
+  const result=await execute.ui(body.name,body.args);
+  sendJson(res,200,{ok:true,result});
+}
+
 async function automation(req, res) {
   const auth = Buffer.from(req.headers.authorization || "");
   const expected = Buffer.from("Bearer " + automationSecret);
@@ -153,32 +186,34 @@ async function automation(req, res) {
       auth.length !== expected.length || !timingSafeEqual(auth, expected)) {
     throw httpError(403, "automation_forbidden", "Invalid local automation request.");
   }
-  const { actor, name, args = {} } = await readJsonBody(req);
+  const { actor, name, args = {}, connection } = await readJsonBody(req);
+  if (name === "@evidence" && ["chatgpt", "muse", "other"].includes(args?.target)) {
+    const { evidence } = await import("./mcp/connection.mjs");
+    const proof = evidence(args.target, actor, args.after);
+    return sendJson(res, 200, { ok: true, result: proof });
+  }
   if (!isActor(actor) || typeof name !== "string" || !args ||
       typeof args !== "object" || Array.isArray(args)) {
     throw httpError(400, "invalid_automation_request", "Invalid operation or actor.");
   }
-  engine ??= import("./src/automation/engine.js").then(({ createEngine }) => createEngine({
-    api, queue, reserveImageTool, version: APP_VERSION, rootDir: DATA_ROOT,
-    preview: body => handleGenerate(body, null, new AbortController().signal, true),
-    generationStore, referenceLibrary, backgroundLibrary, wildcardStore,
-    render: async (...params) => (await import("./src/automation/render.js")).render(...params),
-  }));
-  const execute = await engine;
-  const result = await execute(actor, name, args);
+  const execute = await getActionEngine();
+  assertNoSecretMaterial(actor, "actor");
+  const { dispatchConnection } = await import("./mcp/connection.mjs");
+  const result = await dispatchConnection({ execute, actor, name, args, connection,
+    profile: DATA_ROOT, appInstance: endpointInstance, appVersion: APP_VERSION });
   sendJson(res, 200, { ok: true, result });
 }
 
 // Call the same route functions without a second HTTP client. The principal
 // and queue capability are process-local arguments, never request headers.
-async function api(method, route, body, actor, signal) {
-  if (!isActor(actor) || !["GET", "POST", "DELETE"].includes(method) ||
+async function api(method, route, body, actor, signal, reviewingInStore=false) {
+  if ((actor !== "user" && !isActor(actor)) || !["GET", "POST", "DELETE"].includes(method) ||
       typeof route !== "string" || /[\\#\x00-\x1f]/.test(route) ||
       !/^\/(api|data\/backgrounds)\//.test(route)) {
     throw httpError(400, "invalid_route", "Invalid internal app request.");
   }
   const url = new URL(route, "http://127.0.0.1");
-  if (url.pathname !== route.split("?")[0] || /^\/api\/(automation|settings)(\/|$)/.test(url.pathname)) {
+  if (url.pathname !== route.split("?")[0] || /^\/api\/(automation|actions|settings)(\/|$)/.test(url.pathname)) {
     throw httpError(403, "invalid_route", "This route cannot be called by automation.");
   }
   const req = {
@@ -198,7 +233,8 @@ async function api(method, route, body, actor, signal) {
     },
     end(bytes) { output = bytes; },
   };
-  await routeRequest(req, res, url);
+  if (reviewingInStore && method==="GET") await dispatchAppRoute(req,res,url);
+  else await routeRequest(req, res, url);
   return output;
 }
 
@@ -210,7 +246,11 @@ async function routeRequest(req, res, url) {
   if (!shared.test(url.pathname) || url.pathname.startsWith("/api/reference-library/uploads")) return run();
   // A slow or interrupted HTTP upload cannot block other clients' storage.
   if (!req.internal && req.method === "POST") req.bufferedBody = await readRawBody(req);
-  return withStore(run);
+  const review = req.internal && req.method!=="GET" && approvalScope.getStore();
+  return withStore(async () => {
+    if (review?.verify) await review.verify();
+    return run();
+  });
 }
 
 async function checkRevision(input, read) {
@@ -232,9 +272,12 @@ const server = http.createServer(async (req, res) => {
   let automating = false;
   try {
     const url = new URL(req.url || "/", `http://127.0.0.1:${PORT}`);
-    if (url.pathname === "/api/automation") {
+    if (url.pathname === "/api/actions") {
       automating = true;
-      await automation(req, res);
+      await userAction(req, res);
+    } else if (url.pathname === "/api/automation") {
+      automating = true;
+      await approvalScope.run({},()=>automation(req,res));
     } else {
       await routeRequest(req, res, url);
     }
@@ -272,15 +315,15 @@ async function dispatchAppRoute(req, res, url) {
         app: HEALTH_APP_NAME,
         version: APP_VERSION,
         channel: "public",
+        app_instance: endpointInstance,
         accountRefreshOnStartup: !isolatedProfile,
-        referenceCapabilities: { v5HighPrecise: true, v45Vibe: false },
+        referenceCapabilities: { v5HighPrecise: true },
       });
       return;
     }
 
     if (req.method === "GET" && url.pathname === "/api/preset/default") {
-      // Only a fresh workbench defaults to V5. Legacy normalization stays V4.5.
-      sendJson(res, 200, { ok: true, preset: createDefaultPreset({ params: { model: NOVELAI_V5_FULL_MODEL, ...getModelProfile(NOVELAI_V5_FULL_MODEL).defaults } }) });
+      sendJson(res, 200, { ok: true, preset: createDefaultPreset() });
       return;
     }
 
@@ -314,13 +357,16 @@ async function dispatchAppRoute(req, res, url) {
     if (req.method === "POST" && url.pathname === "/api/payload/preview") {
       const body = await readJsonBody(req);
       const preset = stripPresetUiState(body?.preset);
+      const mode = normalizeGenerationMode(body?.mode);
+      assertGeneratablePreset(preset, mode);
+      if (mode !== GENERATION_MODES.TEXT_TO_IMAGE) throw httpError(400, "unsupported_generation_mode", "Payload preview requires Text to Image.");
       const presetValidation = validatePreset(preset);
       if (!presetValidation.ok) {
         throw httpError(400, "invalid_preset", "Invalid internal preset schema.", presetValidation.errors.join("; "));
       }
       assertT2IResolution(preset);
       const payload = buildModeGeneratePayload(preset);
-      const payloadSafety = isV5ApiModel(payload.model) ? validateV5Payload(payload) : validatePayloadSafety(payload);
+      const payloadSafety = validateV5Payload(payload);
       if (!payloadSafety.ok) {
         throw httpError(400, "unsafe_payload", "Payload safety validation failed.", payloadSafety.errors.join("; "));
       }
@@ -330,11 +376,6 @@ async function dispatchAppRoute(req, res, url) {
         warnings: [...presetValidation.warnings, ...payloadSafety.warnings],
       });
       return;
-    }
-
-    if (req.method === "POST" && url.pathname === "/api/novelai/vibe/encode") {
-      assertLocalReferenceRequest(req);
-      throw httpError(400, "vibe_transfer_unavailable", "New Vibe Transfer requests are unavailable in this build. Saved references are kept.");
     }
 
     if (req.method === "POST" && url.pathname === "/api/novelai/generate") {
@@ -351,6 +392,7 @@ async function dispatchAppRoute(req, res, url) {
       }
       const mode = normalizeGenerationMode(body?.mode);
       const prepared = body?.prepared_id ? preparedPrompts.takeSnapshot(body.prepared_id, mode) : null;
+      assertGeneratablePreset(prepared?.preset ?? body?.preset, mode);
       const run = (_, signal) => handleGenerate(body, prepared, signal);
       const result = req.internal
         ? await run(0, req.internal.signal)
@@ -366,7 +408,10 @@ async function dispatchAppRoute(req, res, url) {
       const body = await readJsonBody(req);
       let result;
       if (url.pathname === "/api/image-tools/prepare") {
-        try { result = await imageTools.prepare(body, actor); }
+        try {
+          result = await imageTools.prepare(body, actor);
+          if (req.internal) billing.rememberImage(actor,body,result);
+        }
         catch (error) { if (!error.statusCode) throw httpError(400, "invalid_image_operation", "Invalid image operation.", error.message); throw error; }
       } else if (url.pathname === "/api/image-tools/run") {
         assertLocalReferenceRequest(req);
@@ -388,21 +433,19 @@ async function dispatchAppRoute(req, res, url) {
     }
     if (req.method === "POST" && url.pathname === "/api/novelai/prepare") {
       const body = await readJsonBody(req);
-      rejectNewVibeRequest(body);
       const preset = stripPresetUiState(body?.preset);
-      const validation = validatePreset(preset);
-      if (!validation.ok || validation.warnings.length) throw httpError(400, "invalid_preset", "Invalid preset.", [...validation.errors, ...validation.warnings].join("; "));
       const mode = normalizeGenerationMode(body?.mode);
       assertGeneratablePreset(preset, mode);
+      const validation = validatePreset(preset);
+      if (!validation.ok || validation.warnings.length) throw httpError(400, "invalid_preset", "Invalid preset.", [...validation.errors, ...validation.warnings].join("; "));
       if(mode===GENERATION_MODES.TEXT_TO_IMAGE)assertT2IResolution(preset);
       const wildcardChoices = [];
-      const resolved = resolveGenerationPrompts(preset, await wildcardStore.all(), undefined, { mode, sequentialChoices: wildcardChoices });
+      if (body.raw && body.camera_input?.enabled) throw httpError(400, "raw_camera_conflict", "Disable the camera for raw text.");
+      const resolved = resolveGenerationPrompts(preset, await wildcardStore.all(), undefined, { mode, sequentialChoices: wildcardChoices, raw:body.raw });
       const staged = prepareCameraInput(preset, resolved, body.camera_input, mode);
       let preview = null;
       if (staged.context) {
-        preview = isV5Model(staged.preset.params.model)
-          ? buildV5GeneratePayload(staged.preset, {policy: mode === 'inpaint' ? 'chaessi-inpaint-strategy' : 'official'})
-          : buildGeneratePayload(staged.preset);
+        preview = buildV5GeneratePayload(staged.preset, {policy: mode === 'inpaint' ? 'chaessi-inpaint-strategy' : 'official'});
       }
       if (preview) staged.preset.params.seed = preview.parameters.seed;
       const id = randomUUID();
@@ -769,18 +812,13 @@ function requestElectronTokenStorage(payload) {
   });
 }
 
-function rejectNewVibeRequest(body) {
-  if ((body?.vibe_count !== undefined && body.vibe_count !== 0) ||
-      (body?.vibe_references !== undefined && (!Array.isArray(body.vibe_references) || body.vibe_references.length))) {
-    throw httpError(400, "vibe_transfer_unavailable", "New Vibe Transfer requests are unavailable in this build. Saved references are kept.");
-  }
-}
-
 function assertGeneratablePreset(preset, mode) {
-  if (!isV5Model(preset?.params?.model)) throw httpError(400, "legacy_model_read_only", "V4.5 presets and History are preserved. Switch to V5 Full before generating.");
-  if (!getModelProfile(preset.params.model).modes.includes(mode)) throw httpError(400, "mode_unavailable", "Curated Inpaint would require V4.5 generation.");
+  if (!isV5Model(preset?.params?.model)) throw httpError(400, "unsupported_model", "Choose a supported V5 model.");
+  if (!getModelProfile(preset.params.model).modes.includes(mode)) throw httpError(400, "mode_unavailable", "V5 Curated does not support Inpaint.");
   if (preset.params.n_samples !== undefined && preset.params.n_samples !== 1) throw httpError(400, "one_image_only", "Generate one image at a time.");
-  if (preset.params.effort === "unknown") throw httpError(400, "unknown_effort", "Choose High or Medium before generating: Effort is unknown.");
+  if (preset.metadata?.prompt_only === true) throw httpError(400, "invalid_preset", "Apply the prompts to a workspace before generating.");
+  if (preset.params.effort === "medium" && preset.params.model !== NOVELAI_V5_FULL_MODEL) throw httpError(400, "unsupported_effort", "Medium requires V5 Full.");
+  if (preset.params.effort !== undefined && !["high", "medium"].includes(preset.params.effort)) throw httpError(400, "unknown_effort", "Choose High or Medium before generating: Effort is unknown.");
 }
 
 function assertT2IResolution(preset) {
@@ -800,7 +838,6 @@ function assertLocalReferenceRequest(req) {
 
 async function handleGenerate(body, prepared, signal, previewOnly = false) {
   signal.throwIfAborted();
-  rejectNewVibeRequest(body);
   const mode = normalizeGenerationMode(body?.mode);
   const preset = prepared ? prepared.preset : stripPresetUiState(body?.preset);
   const presetValidation = validatePreset(preset);
@@ -817,13 +854,22 @@ async function handleGenerate(body, prepared, signal, previewOnly = false) {
     ? { mode }
     : { ...(body?.mode_state || {}), mode };
   const wildcardChoices = prepared?.wildcardChoices || [];
+  if (body.raw && body.camera_input?.enabled) throw httpError(400, "raw_camera_conflict", "Disable the camera for raw text.");
+  const wildcards = body.raw || (prepared && !prepared.guard) ? [] : await wildcardStore.all();
+  let definitions;
+  if (previewOnly || prepared?.guard) {
+    const template = JSON.stringify(body.preset.prompt_parts);
+    definitions = reviewDigest(wildcards.filter(w=>template.includes("__"+w.key+"__"))
+      .map(({id,key,entries,selection_mode,updated_at})=>({id,key,entries,selection_mode,updated_at})));
+    if (prepared?.guard && definitions!==prepared.definitions) throw httpError(409,"preview_changed","Wildcard definitions changed. Review again.");
+  }
   const staged = prepared ? {preset, context: prepared.cameraInput}
-    : prepareCameraInput(preset, resolveGenerationPrompts(preset, await wildcardStore.all(), undefined, { mode, sequentialChoices: wildcardChoices }), body.camera_input, mode);
+    : prepareCameraInput(preset, resolveGenerationPrompts(preset, wildcards, undefined, { mode, sequentialChoices: wildcardChoices, raw:body.raw }), body.camera_input, mode);
   if (!previewOnly) requireCameraReview(staged.context, body.camera_ack);
   const resolvedPreset = staged.preset;
   let payload = buildModeGeneratePayload(resolvedPreset, modeState);
   const payloadSafety = mode === GENERATION_MODES.TEXT_TO_IMAGE
-    ? isV5ApiModel(payload.model) ? validateV5Payload(payload) : validatePayloadSafety(payload)
+    ? validateV5Payload(payload)
     : validateModeGeneratePayload(payload, modeState);
   if (!payloadSafety.ok) {
     throw httpError(400, "unsafe_payload", "Payload safety validation failed.", payloadSafety.errors.join("; "));
@@ -832,56 +878,50 @@ async function handleGenerate(body, prepared, signal, previewOnly = false) {
   let source = null;
   let mask = null;
   let generationMask = null;
-  let referenceAssets = [];
-  const isV5Request = isV5ApiModel(payload.model);
   const multipartAssets = {};
   const generationPadding = mode === GENERATION_MODES.INPAINT
     ? normalizeInpaintGenerationPadding(modeState.generation_padding ?? 16)
     : undefined;
   if (mode !== GENERATION_MODES.TEXT_TO_IMAGE) {
     source = decodeBase64Png(modeState.source_image_base64, "source image");
-    source.bytes = isV5Request
-      ? normalizePngToRgba(source.bytes, "source image")
-      : normalizePngToRgb(source.bytes, "source image");
-    if (isV5Request) {
-      payload.parameters.image = "image";
-      multipartAssets.image = source.bytes;
-    } else {
-      payload.parameters.image = source.bytes.toString("base64");
-    }
+    source.originalBytes = source.bytes;
+    source.bytes = normalizePngToRgba(source.bytes, "source image");
+    payload.parameters.image = "image";
+    multipartAssets.image = source.bytes;
     if (mode === GENERATION_MODES.INPAINT) {
       mask = decodeBase64Png(modeState.mask_image_base64, "selection mask image");
+      mask.originalBytes = mask.bytes;
       assertMaskHasPaintedPixels(mask.bytes);
       mask.bytes = normalizePngToRgb(mask.bytes, "selection mask image");
       generationMask = createInpaintGenerationMask(mask.bytes, generationPadding);
-      if (isV5Request) {
-        payload.parameters.mask = "mask";
-        multipartAssets.mask = generationMask;
-      } else {
-        payload.parameters.mask = generationMask.toString("base64");
-      }
+      payload.parameters.mask = "mask";
+      multipartAssets.mask = generationMask;
     }
     assertMatchingDimensions(source, mask, payload.parameters.width, payload.parameters.height);
   }
 
-  const v5References = isV5Request ? await attachV5Precise(payload, body?.precise_references) : null;
+  const v5References = await attachV5Precise(payload, body?.precise_references);
   if (v5References?.images.length) multipartAssets.directorReferences = v5References.images;
-  const preparedReferences = isV5Request ? [] : preparePreciseReferences(body?.precise_references);
-  referenceAssets = preparedReferences.map((reference) => ({
-    bytes: reference.image_bytes,
-    ...reference.source_info,
-    type: reference.type,
-    strength: reference.strength,
-    fidelity: reference.fidelity,
-  }));
-  payload = applyPreciseReferences(payload, preparedReferences.map(({ image_bytes, ...reference }) => reference));
-  const preciseReferenceValidation = isV5Request ? { ok: true } : validatePreciseReferencePayload(payload, preparedReferences);
-  if (!preciseReferenceValidation.ok) {
-    throw httpError(400, "invalid_precise_reference_payload", "Precise Reference validation failed.", preciseReferenceValidation.errors.join("; "));
+  const inputs = (body?.precise_references ?? []).filter(ref => ref?.enabled !== false);
+  const referenceAssets = [];
+  for (const [index,ref] of inputs.entries()) {
+    const original = await originalReference(ref.original_image_base64 ?? ref.image_base64);
+    const usage = v5References.summary[index];
+    referenceAssets.push({
+      bytes: original.bytes, requestBytes: v5References.images[index],
+      file_name: path.basename(String(ref.source_info?.file_name || "reference.png")),
+      original_width: original.width, original_height: original.height,
+      transmitted_width: usage.width, transmitted_height: usage.height,
+      type: usage.type, strength: usage.strength, fidelity: ref.fidelity,
+    });
   }
-  if (previewOnly) return { payload, preset: resolvedPreset, camera_input: staged.context };
+  assertNoSecretMaterial(referenceAssets.map(ref => ref.file_name), "reference filenames");
+  if (previewOnly) return { payload, preset: resolvedPreset, camera_input: staged.context,
+    definitions, wildcardChoices, request_hash:payloadDigest(payload,multipartAssets),
+    generation_mask_png:generationMask?.toString("base64") };
   const sequenceLease = await wildcardStore.beginSequence(usedSequentialChoices(wildcardChoices, payload, staged.context?.excluded, resolvedPreset));
   try {
+  if (prepared?.guard) await prepared.guard(payload,multipartAssets);
   const token = tokenProvider.getToken("novelai");
   const naiResponse = await postNovelAiPayload({ token, payload, multipartAssets, signal });
   if (naiResponse.status !== 200) {
@@ -889,14 +929,11 @@ async function handleGenerate(body, prepared, signal, previewOnly = false) {
       naiResponse.status,
       "novelai_request_failed",
       "Request failed",
-      v5References?.images.length || body?.vibe_references?.length ? `NovelAI HTTP ${naiResponse.status}` : naiResponse.body.toString("utf8").slice(0, 2000),
+      v5References?.images.length ? `NovelAI HTTP ${naiResponse.status}` : naiResponse.body.toString("utf8").slice(0, 2000),
     );
   }
 
-  const isV5 = isV5Request;
-  const extracted = isV5
-    ? extractFinalNovelAiImage(naiResponse.body)
-    : extractFirstImageFromZip(naiResponse.body);
+  const extracted = extractFinalNovelAiImage(naiResponse.body);
   if (mode === GENERATION_MODES.INPAINT && extracted.format !== "png") throw httpError(502, "unexpected_inpaint_format", "Inpaint requires the existing PNG response.");
   const converted = await receivedImageToPng(extracted.imageBytes, payload);
   const finalImageBytes = converted.imageBytes;
@@ -931,8 +968,9 @@ async function handleGenerate(body, prepared, signal, previewOnly = false) {
     },
     sourceAssets: {
       preciseUsage: v5References?.summary,
-      sourceBytes: source?.bytes,
-      maskBytes: mask?.bytes,
+      sourceBytes: source?.originalBytes,
+      requestSourceBytes: source?.bytes,
+      maskBytes: mask?.originalBytes,
       generationMaskBytes: generationMask,
       referenceAssets,
     },
@@ -942,12 +980,12 @@ async function handleGenerate(body, prepared, signal, previewOnly = false) {
       received_image_format: converted.format,
       actual_generation_params: converted.requestMetadataOnly ? null : outputMetadata.parsed?.params || null,
       metadata_source: converted.requestMetadataOnly ? "chaessi-request" : outputMetadata.metadata_source || null,
-      response_container: isV5 ? "msgpack" : "zip",
-      response_image_entry: isV5 ? "final.image" : extracted.entryName,
+      response_container: "msgpack",
+      response_image_entry: "final.image",
       response_content_type: naiResponse.headers.get("content-type") || "",
       content_disposition: naiResponse.headers.get("content-disposition") || "",
-      stream_event_count: isV5 ? extracted.events.length : undefined,
-      stream_intermediate_count: isV5 ? extracted.intermediateCount : undefined,
+      stream_event_count: extracted.events.length,
+      stream_intermediate_count: extracted.intermediateCount,
     },
   });
   try { await wildcardStore.finishSequence(sequenceLease); }
@@ -973,7 +1011,6 @@ async function handleGenerate(body, prepared, signal, previewOnly = false) {
       cfg_rescale: payload.parameters.cfg_rescale,
       sampler: payload.parameters.sampler,
       noise_schedule: payload.parameters.noise_schedule,
-      qualityToggle: payload.parameters.qualityToggle,
       qualityPreset: resolvedPreset.params?.qualityPreset,
       ucPreset: generationPreset.params?.ucPreset,
       transparentBackground: Boolean(resolvedPreset.params?.transparentBackground),
@@ -1000,31 +1037,6 @@ async function handleGenerate(body, prepared, signal, previewOnly = false) {
   }
 }
 
-function preparePreciseReferences(value) {
-  const references = normalizePreciseReferences(value || []).filter((reference) => reference.enabled);
-  let totalBytes = 0;
-  return references.map((reference, index) => {
-    const image = decodeBase64Png(reference.image_base64, `Precise Reference ${index + 1}`);
-    const sizeKey = `${image.width}x${image.height}`;
-    if (!new Set(["1024x1536", "1536x1024", "1472x1472"]).has(sizeKey)) {
-      throw httpError(400, "invalid_precise_reference_size", `Precise Reference ${index + 1} must use an official V4.5 reference size.`);
-    }
-    totalBytes += image.bytes.length;
-    if (totalBytes > 96 * 1024 * 1024) {
-      throw httpError(413, "precise_reference_too_large", "Precise Reference images are too large in total.");
-    }
-    return {
-      ...reference,
-      image_bytes: image.bytes,
-      source_info: {
-        ...reference.source_info,
-        file_name: path.basename(reference.source_info.file_name || "reference-image"),
-        transmitted_width: image.width,
-        transmitted_height: image.height,
-      },
-    };
-  });
-}
 function sanitizeSourceInfo(value, source) {
   const fileName = path.basename(String(value?.file_name || "source-image")).replace(/[\u0000-\u001f]/g, "").slice(0, 180);
   return {
@@ -1053,7 +1065,6 @@ async function postNovelAiPayload({ token, payload, multipartAssets = {}, signal
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const isMultipart = isV5ApiModel(payload.model);
     const headers = {
       "Authorization": `Bearer ${token}`,
       "Accept": "*/*",
@@ -1062,14 +1073,8 @@ async function postNovelAiPayload({ token, payload, multipartAssets = {}, signal
       "Referer": "https://novelai.net/",
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
     };
-    let requestBody;
-    if (isMultipart) {
-      requestBody = createNovelAiMultipartBody(payload, multipartAssets);
-    } else {
-      headers["Content-Type"] = "application/json";
-      requestBody = JSON.stringify(payload);
-    }
-    const endpoint = isMultipart ? NOVELAI_V5_GENERATE_ENDPOINT : NOVELAI_GENERATE_ENDPOINT;
+    const requestBody = createNovelAiMultipartBody(payload, multipartAssets);
+    const endpoint = NOVELAI_V5_GENERATE_ENDPOINT;
     signal.throwIfAborted();
     const response = await fetch(endpoint, {
       method: "POST",
@@ -1092,76 +1097,12 @@ async function postNovelAiPayload({ token, payload, multipartAssets = {}, signal
   }
 }
 
-function extractFirstImageFromZip(responseBytes) {
-  const entries = readZipCentralDirectory(responseBytes);
-  const imageEntries = entries.filter((entry) => /\.(png|webp|jpe?g)$/i.test(entry.name) && !entry.isDirectory);
-  if (!imageEntries.length) {
-    throw httpError(502, "novelai_zip_extract_failed", "No image found in NovelAI ZIP response.", entries.map((entry) => entry.name).join(", ") || "(none)");
+function assertSectionModel(params) {
+  if ((params?.model !== undefined && !isV5Model(params.model)) ||
+      (params?.effort !== undefined && !["high", "medium"].includes(params.effort)) ||
+      (params?.effort === "medium" && params.model !== undefined && params.model !== NOVELAI_V5_FULL_MODEL)) {
+    throw httpError(400, "unsupported_model", "Unsupported model or effort.");
   }
-  const entry = imageEntries[0];
-  return {
-    entryName: entry.name,
-    imageBytes: readZipEntry(responseBytes, entry),
-  };
-}
-
-function readZipCentralDirectory(buffer) {
-  const eocdOffset = findEndOfCentralDirectory(buffer);
-  const totalEntries = buffer.readUInt16LE(eocdOffset + 10);
-  const centralDirectoryOffset = buffer.readUInt32LE(eocdOffset + 16);
-  const entries = [];
-  let offset = centralDirectoryOffset;
-
-  for (let index = 0; index < totalEntries; index += 1) {
-    if (buffer.readUInt32LE(offset) !== 0x02014b50) break;
-
-    const method = buffer.readUInt16LE(offset + 10);
-    const compressedSize = buffer.readUInt32LE(offset + 20);
-    const uncompressedSize = buffer.readUInt32LE(offset + 24);
-    const filenameLength = buffer.readUInt16LE(offset + 28);
-    const extraLength = buffer.readUInt16LE(offset + 30);
-    const commentLength = buffer.readUInt16LE(offset + 32);
-    const localHeaderOffset = buffer.readUInt32LE(offset + 42);
-    const name = buffer.subarray(offset + 46, offset + 46 + filenameLength).toString("utf8");
-
-    entries.push({
-      name,
-      method,
-      compressedSize,
-      uncompressedSize,
-      localHeaderOffset,
-      isDirectory: name.endsWith("/"),
-    });
-
-    offset += 46 + filenameLength + extraLength + commentLength;
-  }
-
-  return entries;
-}
-
-function findEndOfCentralDirectory(buffer) {
-  const minOffset = Math.max(0, buffer.length - 0xffff - 22);
-  for (let offset = buffer.length - 22; offset >= minOffset; offset -= 1) {
-    if (buffer.readUInt32LE(offset) === 0x06054b50) return offset;
-  }
-  throw httpError(502, "novelai_zip_extract_failed", "ZIP central directory not found in NovelAI response.");
-}
-
-function readZipEntry(buffer, entry) {
-  const offset = entry.localHeaderOffset;
-  if (buffer.readUInt32LE(offset) !== 0x04034b50) {
-    throw httpError(502, "novelai_zip_extract_failed", `Invalid local header for ZIP entry: ${entry.name}`);
-  }
-
-  const filenameLength = buffer.readUInt16LE(offset + 26);
-  const extraLength = buffer.readUInt16LE(offset + 28);
-  const dataStart = offset + 30 + filenameLength + extraLength;
-  const dataEnd = dataStart + entry.compressedSize;
-  const compressed = buffer.subarray(dataStart, dataEnd);
-
-  if (entry.method === 0) return compressed;
-  if (entry.method === 8) return inflateRawSync(compressed);
-  throw httpError(502, "novelai_zip_extract_failed", `Unsupported ZIP compression method ${entry.method} for entry ${entry.name}`);
 }
 
 function matchSectionPresetRoute(method, pathname) {
@@ -1182,9 +1123,18 @@ function matchSectionPresetRoute(method, pathname) {
 
 async function handleSectionPresetRoute(route, req) {
   if (route.action === "list") return { ok: true, items: await route.store.list() };
-  if (route.action === "get") return { ok: true, preset: await route.store.get(route.id) };
+  if (route.action === "get") {
+    const preset = await route.store.get(route.id);
+    if (route.store === paramsPresetStore) assertSectionModel(preset.params);
+    return { ok: true, preset };
+  }
   if (route.action === "delete") return { ok: true, result: await route.store.delete(route.id) };
   const body = await readJsonBody(req);
+  if (route.store === paramsPresetStore) {
+    const input = body?.preset ?? body;
+    assertSectionModel(input?.params ?? input);
+    if (input?.id) assertSectionModel((await route.store.get(input.id)).params);
+  }
   await checkRevision(body?.preset ?? body, id => route.store.get(id));
   return { ok: true, preset: await route.store.save(body?.preset ?? body) };
 }
@@ -1412,7 +1362,7 @@ async function serveStaticFile(req, res, pathname) {
 
   const match = allowedRoots.find((item) => decodedPath.startsWith(item.prefix));
   if (!match) return false;
-  if (match.prefix === "/manuals/" && !/^\/manuals\/(app|wildcard)-(ko|en)\.pdf$/.test(decodedPath)) return false;
+  if (match.prefix === "/manuals/" && !/^\/manuals\/(app|wildcard)-(ko|en|ja)\.pdf$/.test(decodedPath)) return false;
   if (match.prefix === "/data/presets/" && !isPresetThumbnailPath(decodedPath)) return false;
   if (match.prefix === "/data/character-presets/" && !isPresetThumbnailPath(decodedPath)) return false;
   if (match.prefix === "/data/backgrounds/" && !/^\/data\/backgrounds\/[A-Za-z0-9_-]+\/(background|masks\/[A-Za-z0-9_-]+)\.png$/.test(decodedPath)) return false;
@@ -1429,19 +1379,21 @@ function isPresetThumbnailPath(pathname) {
 }
 
 function isAllowedClientSource(pathname) {
+  if (pathname === "/src/actions/ui.js") return true;
+  if (pathname.endsWith(".action.js")) return false;
   if (["/src/automation/image-render.js", "/src/automation/editor-render.js",
     "/src/automation/renderer.html", "/src/automation/renderer.js"].includes(pathname)) return true;
   if (['/src/image-tools/contracts.js','/src/image-tools/composition-geometry.js','/src/image-tools/pixel-snap-core.js'].includes(pathname)) return true;
   return pathname === "/src/app.js"
     || pathname === "/src/services/prompt-random-resolver.js"
-    || pathname === "/src/services/vibe-import.js"
-    || pathname === "/src/services/vibe-cost.js"
     || pathname === "/src/state/v5-reference-buckets.js"
     || pathname === "/src/state/character-preset-categories.js"
     || pathname === "/src/state/model-profiles.js"
     || pathname === "/src/state/resolutions.js"
     || pathname === "/src/state/model-state.js"
     || pathname === "/src/state/editor-state.js"
+    || pathname === "/src/state/preset-content.js"
+    || pathname === "/src/state/raw-prompt.js"
     || pathname === "/src/state/effort-state.js"
     || pathname === "/src/state/preset-sorting.js"
     || pathname === "/src/state/build-version.js"

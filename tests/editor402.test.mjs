@@ -1,11 +1,12 @@
 import test from 'node:test';
+import { testConnection } from './ai-connect-fixture.mjs';
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildModeGeneratePayload } from '../src/adapters/novelai-v45-generation-modes.js';
+import { buildModeGeneratePayload } from '../src/adapters/generation-modes.js';
 import { estimateGeneration } from '../src/image-tools/contracts.js';
 import { insertPresetText } from '../src/ui/preset-append.js';
 import { switchPresetModel } from '../src/state/model-state.js';
@@ -23,6 +24,9 @@ async function isolatedApp(t) {
     execArgv: [], silent: true, windowsHide: true,
     env: { SystemRoot: process.env.SystemRoot || '', PORT: '0', TEMP: profile, TMP: profile,
       CHAESSI_USER_DATA_DIR: profile, CHAESSI_PRIVATE_TEST_PROFILE: profile, CHAESSI_ELECTRON_SERVER: '1' },
+  });
+  app.on('message', message => {
+    if (message.channel === 'ai-approval') app.send({ channel: 'ai-approval-result', id: message.id, digest: message.digest, approved: true });
   });
   t.after(async () => {
     if (app.exitCode === null && !app.signalCode) {
@@ -44,7 +48,8 @@ async function isolatedApp(t) {
     if (!response.ok || !result.ok) throw new Error(path + ' ' + JSON.stringify(result.error));
     return result;
   }
-  const as = actor => async (name, args = {}) => (await route('/api/automation', { actor, name, args }, true)).result;
+  const connection = await testConnection(profile);
+  const as = actor => async (name, args = {}) => (await route('/api/automation', { actor, name, args, connection }, true)).result;
   return { call: as('assistant-a'), other: as('assistant-b'), ui: route };
 }
 
@@ -165,17 +170,12 @@ test('Isolated app editor and interactive routes use the same drafts, payloads a
   const imported = await call('import_apply', { import_result: parsed, options: { applyBasePrompt: true } });
   assert.equal(imported.preset.params.model, full);
   assert.equal(imported.preset.prompt_parts.base, 'import text');
-  const transfer = await call('prompt_transfer', { items: [
-    { number: 0, field: 'positive', mode: 'append', text: 'sky' },
-    { number: 4, field: 'positive', mode: 'replace', text: 'new' },
-  ] });
-  assert.equal(transfer.preset.prompt_parts.base, 'import text, sky');
-  assert.equal(transfer.preset.prompt_parts.characters[2].enabled, false);
-  assert.equal(transfer.preset.prompt_parts.characters[3].prompt, 'new');
+  const edited = await call('prompt_edit', { field: 'positive', start: imported.preset.prompt_parts.base.length, text: ', sky' });
+  assert.equal(edited.preset.prompt_parts.base, 'import text, sky');
   await assert.rejects(call('workspace_edit', { base: 'pst-' + 'synthetic' }));
-  assert.deepEqual((await call('workspace_get')).preset, transfer.preset);
+  assert.deepEqual((await call('workspace_get')).preset, edited.preset);
   await call('workspace_reset');
-  assert.deepEqual((await call('workspace_undo')).preset, transfer.preset);
+  assert.deepEqual((await call('workspace_undo')).preset, edited.preset);
   await assert.rejects(call('preset_apply', { kind: 'base', id: '../settings/token' }));
 });
 
@@ -236,4 +236,167 @@ test('Synthetic History, per-model image state and undo remain local to one oper
   ws.preset.prompt_parts.base = 'updated after queue snapshot';
   assert.equal(body.preset.prompt_parts.base, 'camera original');
   assert.equal(record.camera_input.original_preset.prompt_parts.base, 'camera original');
+});
+
+test('A draft revision guards the whole mixed edit and advances on Undo and Redo', async t => {
+  const { call, other } = await isolatedApp(t);
+  const before = await call('workspace_get');
+  const expected_revision = before.revision;
+  const commands = [
+    { op: 'workspace_edit', args: { base: '  1.7::rain::, ', params: { seed: 0 } } },
+    { op: 'character_edit', args: { character: { position_mode: 'custom', centers: [{ x: .1, y: .7 }] } } },
+    { op: 'prompt_edit', args: { index: 0, field: 'undesired', text: ' 霧\r\n' } },
+    { op: 'camera_edit', args: { camera: { yaw: 55 } } },
+    ...Array.from({ length: 124 }, () => ({ op: 'prompt_edit', args: { field: 'positive', mode: 'append', text: '🌧' } })),
+  ];
+  const batch = list => call('workspace_batch', { expected_revision, commands: list });
+  await assert.rejects(batch([]));
+  await assert.rejects(batch([...commands, commands[0]]));
+  await assert.rejects(batch([...commands.slice(0, 127), { op: 'character_remove', args: { index: 8 } }]));
+  assert.deepEqual(await call('workspace_get'), before);
+  const applied = await batch(commands);
+  assert.equal(applied.applied_count, 128);
+  assert.equal(applied.preset.params.seed, 0);
+  assert.equal(applied.preset.prompt_parts.base, '  1.7::rain::, ' + '🌧'.repeat(124));
+  assert.equal(applied.preset.prompt_parts.characters[0].undesired, ' 霧\r\n');
+  assert.equal(applied.camera.yaw, 55);
+  await assert.rejects(call('workspace_undo', { expected_revision }), /revision_conflict/);
+  await assert.rejects(call('preset_apply', { expected_revision, kind: 'preset', id: 'missing' }), /revision_conflict/);
+  await assert.rejects(other('workspace_edit', { expected_revision, base: 'foreign' }), /revision_conflict/);
+  const undo = await call('workspace_undo', { expected_revision: applied.revision });
+  assert.deepEqual(undo.preset, before.preset);
+  assert.deepEqual(undo.camera, before.camera);
+  assert.equal(undo.can_undo, false);
+  assert.notEqual(undo.revision, before.revision);
+  await assert.rejects(call('workspace_redo', { expected_revision }), /revision_conflict/);
+  const redo = await call('workspace_redo', { expected_revision: undo.revision });
+  assert.deepEqual(redo.preset, applied.preset);
+  const race = await Promise.allSettled(['A','B'].map(base => call('workspace_edit', { expected_revision: redo.revision, base })));
+  assert.equal(race.filter(r => r.status === 'fulfilled').length, 1);
+  assert.match(race.find(r => r.status === 'rejected').reason.message, /revision_conflict/);
+});
+
+test('Shared snapshots, prompt-only storage, saved slot edits and revision restore retain the intended state', async t => {
+  const { call, other, ui } = await isolatedApp(t);
+  const base = '  🌷\r\n 1.25::rain, sky::,  ';
+  const characters = [{ id: 'person', name: 'P', enabled: false, prompt: ' A ', undesired: ' B ',
+    centers: [{ x: .1, y: .8 }], position_mode: 'custom' }];
+  const kind = 'preset';
+  await call('workspace_edit', { base, undesired: ' u ', characters, params: { model: curated, seed: 555 } });
+  const fullSaved = (await call('library_create', { kind, name: 'full' })).preset;
+  const saved = (await call('library_create', { kind, name: 'cards', prompt_only: true })).preset;
+  const id = saved.metadata.id;
+  assert.deepEqual(Object.keys(saved).sort(), ['metadata', 'prompt_parts']);
+  assert.deepEqual((await ui('/api/presets/' + id)).preset, saved);
+  assert.equal(saved.metadata.prompt_only, true);
+  assert.deepEqual(saved.prompt_parts.characters, characters);
+  assert.equal((await call('workspace_get')).preset.params.model, curated);
+  assert.equal((await call('library_get', {kind, id: fullSaved.metadata.id, prompt_only: true})).preset.params, undefined);
+  await other('workspace_edit', { params: {model: curated, seed: 1} });
+  const initial = await other('workspace_edit', { params: {model: full, effort: 'medium', seed: 123, width: 1024, height: 1024} });
+  for (const record of [saved, fullSaved]) {
+    const loaded = await other('preset_apply', {kind,id:record.metadata.id});
+    assert.deepEqual(loaded.preset.params, initial.preset.params);
+    assert.deepEqual(loaded.preset.model_states, initial.preset.model_states);
+    assert.deepEqual(loaded.preset.effort_states, initial.preset.effort_states);
+    assert.deepEqual(loaded.preset.prompt_parts, saved.prompt_parts);
+  }
+  const previous = await other('workspace_get');
+  await assert.rejects(other('preset_apply', {kind,id,include_settings:true}));
+  assert.deepEqual(await other('workspace_get'), previous);
+  assert.deepEqual((await other('preset_apply', {kind,id:fullSaved.metadata.id,include_settings:true})).preset.params, fullSaved.params);
+  const guard = {kind, id, updated_at:saved.metadata.updated_at};
+  const modified = (await call('library_update', {...guard, commands:[
+    {op:'prompt_edit',args:{slot_id:'person',field:'positive',start:1,end:2,text:'flower'}},
+    {op:'character_edit',args:{slot_id:'person',character:{enabled:true}}},
+  ]})).preset;
+  assert.equal(modified.prompt_parts.characters[0].prompt, ' flower ');
+  assert.equal(modified.params, undefined);
+  assert.deepEqual((await call('workspace_get')).preset.prompt_parts, saved.prompt_parts);
+  await assert.rejects(call('library_update', {...guard, patch:{name:'stale'}}), /save_conflict/);
+  const revision_id = (await call('library_revisions', {id})).items[0].revision_id;
+  const restored = (await call('library_update', {kind,id,updated_at:modified.metadata.updated_at,revision_id})).preset;
+  assert.deepEqual(restored.prompt_parts, saved.prompt_parts);
+  const patched = (await call('library_update', {kind,id,updated_at:restored.metadata.updated_at,patch:{prompt_parts:{undesired:'new'}}})).preset;
+  assert.deepEqual(patched.prompt_parts,{...saved.prompt_parts,undesired:'new'});
+});
+
+test('Arbitrary text analysis and raw V5 previews do not change draft or sequential choices', async t => {
+  const {call,ui} = await isolatedApp(t);
+  const wildcard = (await call('library_create',{kind:'wildcard',data:{key:'color',entries:['blue','green']}})).wildcard;
+  const text = ' 🌷, 1.25::from side::,\t🌷 , {a, b},   ';
+  const tags = await call('inspect_tags',{text});
+  assert.equal(tags.tags.length,5);
+  for (const part of tags.tags) {
+    assert.equal(text.slice(part.start,part.end),part.raw);
+    assert.equal(part.leading + part.value + part.trailing,part.raw);
+  }
+  assert.deepEqual(tags.duplicates[0].indices,[0,2]);
+  assert.equal(tags.camera_tags[0].tag,'from side');
+  const arbitrary = await call('wildcard_preview',{text:'🌷 __color__ __color__'});
+  assert.equal(arbitrary.resolved,'🌷 blue blue');
+  assert.equal(arbitrary.sequential_choices.length,1);
+  for (const occurrence of arbitrary.sequential_choices[0].occurrences)
+    assert.equal(arbitrary.resolved.slice(occurrence.start,occurrence.end),'blue');
+  const base = ' "hello" ||A|B|| __color__ __missing__ 1.4::a,b:: \r\n';
+  for (const model of [full,curated]) {
+    const before = await call('workspace_edit',{params:{model,seed:99},base,undesired:base,characters:[{prompt:base,undesired:base}]});
+    const {payload} = await call('generation_preview',{raw:true});
+    assert.equal(payload.input,base);
+    assert.equal(payload.parameters.negative_prompt,base);
+    assert.equal(payload.parameters.characterPrompts[0].prompt,base);
+    assert.equal(payload.parameters.characterPrompts[0].uc,base);
+    assert.equal(payload.parameters.qualityPresetId,'none');
+    assert.equal(payload.parameters.ucPresetId,'none');
+    assert.deepEqual(await call('workspace_get'),before);
+  }
+  for (const params of [{model:full,effort:'medium'},{effort:'high',dataset:'furry'},{dataset:'anime',transparentBackground:true}]) {
+    await call('workspace_edit',{params});
+    await assert.rejects(call('generation_preview',{raw:true}),/Raw prompts/);
+  }
+  assert.equal((await ui('/api/wildcards/'+wildcard.id)).wildcard.sequence.next_index,0);
+  assert.equal((await ui('/api/generations')).items.length,0);
+});
+
+test('Missing models and oversized saved cards cannot replace or truncate a valid draft', async () => {
+  const { createWorkspace, edit } = await import('../src/automation/editor.js');
+  const { promptRecord } = await import('../src/state/preset-content.js');
+  const ws = createWorkspace();
+  const call = (name, args = {}) => edit(name, args, { ws, api: async () => ({preset: saved}) });
+  const initial = await call('workspace_edit', {base:' keep ',params:{seed:0}});
+  const saved = structuredClone(initial.preset);
+  delete saved.params.model;
+  const apply = include_settings => call('preset_apply',{kind:'preset',id:'test',include_settings,expected_revision:initial.revision});
+  await assert.rejects(apply(false), /Unsupported preset model/);
+  await assert.rejects(apply(true), /Unsupported preset model/);
+  saved.params.model = full;
+  saved.prompt_parts.characters = Array.from({length:33},() => ({prompt:'A'}));
+  await assert.rejects(apply(false), /capacity/);
+  await assert.rejects(apply(true), /capacity/);
+  assert.throws(()=>promptRecord(saved), /capacity/);
+  assert.deepEqual(await call('workspace_get'), initial);
+});
+
+test('Raw mode preserves weighted strings in all supported image modes without choosing a wildcard', async () => {
+  const { resolveGenerationPrompts } = await import('../src/services/generation-prompt-resolver.js');
+  const { createDefaultPreset } = await import('../src/state/preset-schema.js');
+  const text = ' 1.25::a, b::, ||x|y|| __literal__ "dialogue"\n';
+  for (const model of [full,curated]) {
+    const preset = createDefaultPreset({params:{model,seed:42},prompt_parts:{
+      base:text,undesired:text,characters:[{prompt:text,undesired:text}],
+    }});
+    const original = structuredClone(preset);
+    for (const mode of ['text-to-image','image-to-image','inpaint']) {
+      if (model === curated && mode === 'inpaint') continue;
+      const sequentialChoices = [];
+      const resolved = resolveGenerationPrompts(preset,[],()=>assert.fail('random selection'),{mode,raw:true,sequentialChoices});
+      const payload = buildModeGeneratePayload(resolved,{mode,width:832,height:1216,source_image_base64:'AQ==',mask_image_base64:'AQ=='});
+      assert.equal(payload.input,text);
+      assert.equal(payload.parameters.negative_prompt,text);
+      assert.equal(payload.parameters.v4_prompt.caption.char_captions[0].char_caption,text);
+      assert.equal(payload.parameters.v4_negative_prompt.caption.char_captions[0].char_caption,text);
+      assert.deepEqual(sequentialChoices,[]);
+      assert.deepEqual(preset,original);
+    }
+  }
 });

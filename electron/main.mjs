@@ -1,9 +1,10 @@
 import { app, BrowserWindow, Tray, dialog, Menu, shell } from "electron";
 import path from "node:path";
 import { mkdirSync } from "node:fs";
+import { attachConnections } from "./ai-connect.mjs";
+import { desktopActions } from "./desktop-actions.mjs";
 import { attachHistoryExport } from "./history-export.mjs";
 import { createLoginControl, desktopSettings, desktopLabels, trustedDesktopSender } from "./desktop-settings.mjs";
-import { attachTransfer } from "./transfer-main.mjs";
 import { fileURLToPath } from "node:url";
 import {
   getServerBaseUrl,
@@ -18,9 +19,11 @@ const projectRoot = path.resolve(__dirname, "..");
 const appIconPath = path.join(projectRoot, "assets", "branding", "chaessi-preset.ico");
 const supportUrl = "https://buymeacoffee.com/magiconcert";
 
+import { reviewBootstrap, reviewDialog } from './update-review.mjs';
+const review = reviewBootstrap(app, projectRoot);
 const profileOverride = process.env.CHAESSI_PRIVATE_TEST_PROFILE;
 const isolated = Boolean(profileOverride);
-if (isolated) {
+if (isolated && !review.isolated) {
   const profile = profileOverride;
   const profilePath = path.resolve(profile).toLowerCase();
   const publicPath = path.resolve(app.getPath("appData"), "Chaessi Preset").toLowerCase();
@@ -30,11 +33,12 @@ if (isolated) {
   }
   mkdirSync(profile, { recursive: true });
   app.setPath("userData", path.resolve(profile));
-  process.env.CHAESSI_TRANSFER_REGISTRY ||= path.resolve(profile, "reader-registry");
 }
 const profile = app.getPath("userData");
-const primary = app.requestSingleInstanceLock();
-if (!primary) app.quit();
+const primary = !review.action && app.requestSingleInstanceLock();
+if (review.action) app.whenReady().then(() => reviewDialog({ app, dialog }, review));
+else if (!primary) app.quit();
+else review.acquire?.();
 if (primary && isolated) {
   const session = path.join(profile, "primary-window");
   mkdirSync(session, { recursive: true });
@@ -52,7 +56,7 @@ function createWindow({ serverStatus = "starting" } = {}) {
     icon: appIconPath,
     backgroundColor: "#10111d",
     webPreferences: {
-      preload: path.join(__dirname, "transfer-preload.cjs"),
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -82,7 +86,7 @@ function createWindow({ serverStatus = "starting" } = {}) {
     }
     let target;
     try { target = new URL(url); } catch { return { action: "deny" }; }
-    if (target.origin !== getServerBaseUrl() || !/^\/manuals\/(app|wildcard)-(ko|en)\.pdf$/.test(target.pathname)) return { action: "deny" };
+    if (target.origin !== getServerBaseUrl() || !/^\/manuals\/(app|wildcard)-(ko|en|ja)\.pdf$/.test(target.pathname)) return { action: "deny" };
     return { action: "allow", overrideBrowserWindowOptions: {
       width: 1000, height: 820, title: "Chaessi Preset Manual", autoHideMenuBar: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
@@ -96,10 +100,20 @@ function createWindow({ serverStatus = "starting" } = {}) {
     contents.ipc.on("app:discard-and-quit", event => {
       if (trusted(event)) app.quit();
     });
+    contents.on("did-start-navigation", (_event, _url, inPlace, main) => {
+      if (main && !inPlace) desktopReady = false;
+    });
+    contents.ipc.on("desktop:ready", (event, language) => {
+      if (!trusted(event) || !["ko", "en", "ja"].includes(language)) return;
+      const current = settings.initializeLanguage(language);
+      labels = desktopLabels(current);
+      syncTray();
+      desktopReady = true;
+      if (current !== language) contents.send("desktop:updated", { language: current });
+    });
     contents.ipc.on("desktop:language", (event, language) => {
       if (!trusted(event) || !["ko", "en", "ja"].includes(language)) return;
-      labels = desktopLabels(language);
-      syncTray();
+      desktop.change("language", language);
     });
     contents.ipc.handle("desktop:read", event => {
       if (!trusted(event)) throw Error("Invalid sender");
@@ -107,12 +121,10 @@ function createWindow({ serverStatus = "starting" } = {}) {
     });
     contents.ipc.handle("desktop:change", (event, key, value) => {
       if (!trusted(event)) throw Error("Invalid sender");
-      const state = settings.change(key, value);
-      if (key === "closeToTray") syncTray();
-      return state;
+      return desktop.change(key, value);
     });
+    attachConnections(contents, trusted, { profile, isolated, packaged: app.isPackaged });
     attachHistoryExport(window, getServerBaseUrl(), profile, dialog);
-    attachTransfer(window, getServerBaseUrl());
     window.loadURL(origin).catch(() => {
       if (!window.isDestroyed()) window.loadURL(createFailureHtml());
     });
@@ -197,6 +209,11 @@ function escapeHtml(value) {
 
 
 let mainWindow, tray, settings, labels, quitting = false;
+let desktop, desktopReady = false;
+function readyForDesktop() {
+  return desktopReady && !quitting && mainWindow && !mainWindow.isDestroyed() &&
+    !mainWindow.webContents.isDestroyed() && mainWindow.webContents.mainFrame.url === getServerBaseUrl() + "/";
+}
 const background = process.argv.includes("--background");
 let requested = !background;
 function syncTray() {
@@ -242,11 +259,19 @@ if (primary) {
       isolated, platform: process.platform, packaged: app.isPackaged,
       execPath: process.execPath, env: process.env,
     }));
+    desktop = desktopActions({
+      settings, dialog, ready: readyForDesktop,
+      changed(state, key) {
+        if (key === "language") labels = desktopLabels(state.language);
+        if (key !== "launchAtLogin") syncTray();
+        if (readyForDesktop()) mainWindow.webContents.send("desktop:updated", state);
+      },
+    });
     labels = desktopLabels(app.getLocale());
     syncTray();
     let serverStatus = "starting";
     try {
-      await startServerProcess({ isolated, onLost: () => app.quit() });
+      await startServerProcess({ isolated, desktop, onLost: () => app.quit() });
       await waitForServerHealth();
       serverStatus = "ready";
     } catch {

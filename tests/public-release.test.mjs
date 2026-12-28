@@ -11,7 +11,7 @@ test('explicit PUBLIC chain succeeds while default PRIVATE and cross-channel met
  const root=generateKeyPairSync('ed25519').privateKey,key=generateKeyPairSync('ed25519').privateKey,record=keyRecord(key,start,end);
  const keys={schema:KEYSET_SCHEMA,issuer:'chaessi-studio',product:'chaessi-preset',channel:'public',sequence:1,issuedAt:start,expiresAt:end,keys:[record],revokedKeyIds:[]};
  const entry={path:'receiver.exe',size:1,sha256:sha256(Buffer.from('x'))};
- const release={schema:RELEASE_SCHEMA,issuer:'chaessi-studio',product:'chaessi-preset',channel:'public',releaseId:'public-1',version:'3.8.5',sequence:1,issuedAt:start,expiresAt:end,keyId:record.keyId,minKeysetSequence:1,protocols:['chaessi.prompt-transfer/1'],layout:'unpacked',launcher:entry,receiver:'receiver.exe',files:[entry]};
+ const release={schema:RELEASE_SCHEMA,issuer:'chaessi-studio',product:'chaessi-preset',channel:'public',releaseId:'public-1',version:'3.8.5',sequence:1,issuedAt:start,expiresAt:end,keyId:record.keyId,minKeysetSequence:1,protocols:[],layout:'unpacked',launcher:entry,receiver:'receiver.exe',files:[entry]};
  assert.throws(()=>signDocument(release,key));
  const k=signDocument(keys,root,{channel:'public'}),r=signDocument(release,key,{channel:'public'});
  assert.equal(r.signature.length,89);

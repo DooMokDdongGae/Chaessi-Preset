@@ -1,87 +1,34 @@
-# Chaessi Preset MCP v1.1.0 · 接続と活用
+# AI 接続 · Chaessi Preset
 
 [한국어](MCP.ko.md) · [English](MCP.en.md) · [日本語](MCP.ja.md)
 
-[ダウンロード · Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v4.0.4/Chaessi-Preset-v4.0.4-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v4.0.4) · [README](../README.ja.md) · [開発者向け仕様](MCP-Developer.ja.md)
+**AI 接続** で対象を1つ選びます。AI なしでも編集できます。既存の接続がある場合は、まず登録先と権限を確認します。
 
-MCP は AI がアプリのツールを探して呼び出すための標準です。接続は任意です。**v3.9.1 の読み取り専用登録は上書きしないでください。** 新版は保存・削除・有料処理にも対応します。既存の設定をバックアップし、新しい項目の権限と承認設定を確認します。
+ZIP 全体を固定フォルダーに展開し、実行ファイル、署名ファイル、`mcp` フォルダーを一緒に保管します。既存の作業者、権限、`mcp/server.mjs` のパスを維持し、一時展開先を登録しないでください。 同じ Windows アカウントで `Chaessi-Preset-v5.0.0-x64.exe` を実行します。
 
-## 1. ローカル接続の準備
+### ChatGPT デスクトップ
 
-1. ZIP をすべて展開し、同じ Windows アカウントで先にアプリを開きます。`mcp` フォルダは EXE の隣に置いたままにしてください。トレイに常駐していても使えます。MCP は起動中のアプリの生成エンジンを利用します。
-2. [Node.js](https://nodejs.org/en/download) から Windows x64 用の 24 LTS をインストールします。SDK は ZIP に含まれます。PowerShell を開き直し、バージョンと両方のパスを確認します。例のフォルダを実際の展開先に変更してください。
+1. 登録済みの接続と権限を確認します。照会だけなら **読み取りのみ許可** を選び、**同意して接続** を押します。ChatGPT と Codex が設定を共有していれば登録は1回です。同名の別アプリを上書きしないでください。
+2. 設定後に再起動の案内が出たら ChatGPT デスクトップを完全に終了して開き直します。最初の依頼文をコピーし、ローカル Work に貼り付けて自分で送信します。コピーできない場合は次の文を選択します。
 
-```powershell
-node.exe --version
-(Get-Command node.exe).Source
-Resolve-Path -LiteralPath 'C:\Apps\Chaessi Preset\mcp\server.mjs'
-```
+> Chaessi Preset に接続して、現在の状態を確認して。
 
-## 2. クライアントを1つ選ぶ
+3. 設定やコピーだけでは接続を確認できません。同じセッションで状態を2回、ツール一覧を1回取得してから**再確認** を押します。対象の AI の返答を見てから **返答を確認しました** を選択します。ウェブではローカル登録を確認できません。
 
-STDIO はクライアントが Node.js を直接起動し、標準入出力で通信する方式です。コマンドと引数を指定します。一時展開先や Electron の実行ファイルは使いません。
+### Muse と他の AI
 
-- [ChatGPT Desktop のローカル Work](https://learn.chatgpt.com/docs/extend/mcp) と [Codex](https://developers.openai.com/codex/mcp/) では **Settings → MCP servers → Add server → STDIO** で新しい名前を付け、以下の `command` と `args` の3項目を入力します。空白のあるパスも1項目です。同じホストでは設定を共有できるので CLI との重複登録を避けます。
-- [Claude Desktop](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers) では **Settings → Developer → Edit Config** で `%APPDATA%\Claude\claude_desktop_config.json` を開き、既存の `mcpServers` に次の `preset-local` 項目だけを追加します。完全に終了してから開き直します。
-- コマンドラインでは [Codex CLI](https://developers.openai.com/codex/mcp/)、[Claude Code](https://code.claude.com/docs/en/mcp)、[Antigravity CLI](https://antigravity.google/docs/mcp/) の該当する1行だけを実行してください。Claude Code と Antigravity では `/mcp` で確認します。
+- **ミューズ** では既存の中継を先に確認します。応答が遅くても既存設定は残します。**ミューズに依頼** で依頼文を渡し、自分の環境で接続を準備してもらいます。アプリ側の変更が必要なら Codex に渡す依頼文を作成してもらいます。
+- **その他の AI** では接続依頼をコピーして対象の AI に送ります。既存設定を維持し、外部接続・登録・料金・追加権限には事前に同意を求めます。接続試験は状態とツール一覧に限定します。
 
-```json
-{
-  "mcpServers": {
-    "preset-local": {
-      "command": "C:\\Program Files\\nodejs\\node.exe",
-      "args": [
-        "C:\\Apps\\Chaessi Preset\\mcp\\server.mjs",
-        "--actor",
-        "assistant-a"
-      ]
-    }
-  }
-}
-```
+### 安全に使う
 
-```powershell
-codex mcp add preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-a
-claude mcp add --transport stdio preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-b
-agy mcp add preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-c
-```
+デスクトップアプリの表示言語、トレイ常駐、ログイン時の起動もAIに確認できます。変更は一度に一つずつ依頼し、アプリで自分で承認してください。全作業者に共通する設定です。
 
-## 3. 無料での確認と接続解除
+作業者 ID は自動で決まります。同じ ID では編集領域を共有し、別の ID では下書きが独立します。表示名は認証に使えません。保存したプリセット・ライブラリ・履歴・キューは共通です。現在の1枚が終わるとユーザーを優先し、その後 AI が1枚ずつ交代します。
 
-新しいローカル会話で「`status` を2回実行して、`library_list` で `kind=preset`、`limit=1` だけ確認して。個人情報の表示・変更・生成はしないで」と依頼します。空の一覧でも正常です。`connected=true`、作業者名、アプリ 4.0.4、MCP 1.1.0 を確認します。同じ接続なら `instance` は同じで、再接続すると変わる場合があります。
+許可した画像や文章が外部サービスに送信される場合があります。接続と変更・削除・有料作業の承認は別です。内容・回数・Anlas 上限・有効期限を確認してください。接続解除後も送信済みの作業は課金される場合があります。中継への外部アクセスも解除してください。受付が不明な場合は再起動後も再送せず、履歴とジョブの状態を先に確認します。
 
-- ツールが見えないときは重複登録・権限・両方のパス・空白・Node.js のバージョンを確認し、クライアントを再起動します。一覧が見えても `connection_failed` が出たら同じアカウントでアプリを開き、まず状態を確認します。
-- アカウント照会は外部通信です。費用は見積もりです。有料処理の切断時は同じ作業者で `job_status` と履歴・残高を確認します。自動再送しないでください。`job_cancel` 後も送信済みの処理には課金される場合があります。
-- クライアントで対象のサーバーだけを無効化または削除し、再起動します。リモート接続なら連携を解除し、中継・トンネル・公開経路を停止して認証情報を失効させ、外部からアクセスできないことを確認します。
-
-## AI 接続の互換性
-
-| AI | 利用環境 | MCP 接続 |
-| --- | --- | --- |
-| ChatGPT | Desktop のローカル Work | ✅ 接続実証済み |
-| Codex | Desktop・CLI | ✅ 接続実証済み |
-| Claude | Desktop | 🟢 仕様上は直接接続可能 |
-| Claude | Claude Code | 🟢 仕様上は直接接続可能 |
-| Gemini | Antigravity CLI | 🟢 仕様上は直接接続可能 |
-| Gemini | ウェブ・モバイル | 🟡 リモート MCP URL が必要 |
-| ChatGPT | ウェブ・dot | 🟡 リモート接続が必要 |
-| Muse | クラウド | 🟡 専用中継を使用 |
-
-✅ 従来の非公開開発環境で接続を確認しました。今回の PUBLIC 版での各クライアントの実機試験や、すべての生成・編集・有料処理の検証を意味しません。🟢 公式仕様上はローカルで直接接続できますが、実機では未確認です。🟡 クラウドからの直接呼び出しにはリモート構成が必要です。Muse 専用中継は別途用意してください。OS・アカウント・プラン・地域・バージョン・プラットフォームの方針によって異なります。
-
-**PUBLIC 版の試験範囲** — 隔離環境の公式 SDK で78ツールの取得、状態・プリセット一覧の照会、再接続を確認しました。v3.9.1 の読み取り専用登録を残し、新サーバーの権限を個別に確認してください。
-
-**中継は必要ですか？** ローカル MCP を起動できるデスクトップ AI は Node.js で直接接続できます。クラウド AI にはリモート経路や中継が必要な場合があります。下記の公式ガイドと仕様書を AI に渡し、自分の PC に合う設定を依頼してください。中継・トンネルは同梱されず、自動登録もありません。
-
-接続前にクライアントの権限を確認してください。AI はプリセット・履歴・画像・プロンプトを読み取って外部に送信したり、保存資料を変更・削除したりできます。生成・編集では Anlas を消費する場合があります。まず「状態とプリセット一覧だけ確認して。変更や生成はしないで」と依頼してください。
-
-## 作業者名と共有範囲
-
-起動時に `--actor` が必要です。`assistant-a`、`director`、`背景班` など役割ごとに別の名前を付けます。NFC 正規化後の Unicode コードポイントで1～48文字、大文字と小文字を区別します。先頭は文字（L）か十進数字（Nd）、2文字目以降は結合記号（M）・`-`・`_` も使用できます。空白・ドット・パス区切り・既定で無視される文字は不可です。NFKC 正規化後に大文字と小文字を区別せず、`user`、`constructor`、`prototype`、`CON`、`PRN`、`AUX`、`NUL`、`COM1`～`COM9`、`LPT1`～`LPT9` は予約されています。
-
-同じ名前ではアプリの起動中、下書き・取り消し履歴・ジョブ・リクエスト ID を共有し、最後の編集が反映されます。別名ならプロンプト・人物・座標・モデル・設定・適用中の参照・画像・マスク・取り消し履歴が独立します。保存済みプリセット・分類・ライブラリ・履歴・結果は共通です。名前は認証には使えません。保存時に競合したら最新版を読み直して確認します。
-
-生成は A → B → C → A の順に1枚ずつ、待機中の作業者が1人なら連続で処理します。現在の1枚が終わるとユーザーの依頼が優先されます。接続を切っても他の作業者や受付済みの処理は継続します。アプリの完全終了で一時編集と受付記録は消えます。
+[AI 接続](MCP.ja.md) · [技術仕様](MCP-Developer.ja.md) · [更新と復旧](UPDATING.ja.md)
 
 ## 作りたいものを伝える
 
@@ -115,8 +62,4 @@ AI は使えるツールを探して組み合わせます。実行範囲や結�
 
 **情報の保護** — 未認証のアクセスを遮断し、必要なツールだけを許可します。PC やアプリを直接公開せず、接続先と認証情報を管理し、NovelAI トークンはアプリ内だけに保存します。ローカル接続でも画像やプロンプトがクラウドで処理される場合があります。OS の任意コマンド実行権限は不要です。アプリは外部サーバーを運営せず、安全性も保証しません。
 
-## AI に渡せる接続依頼文
-
-> PC にある Chaessi Preset の公式 MCP を今使っている AI に接続したい。以下の公式ガイドとツール仕様を読み、PC 環境と AI サービスの対応方式を調べて。ローカル直接接続を優先し、必要なら環境に合った安全なリモート経路と中継を構成して。既存の機能とデータを保ち、公式のツール一覧と呼び出し規格をそのまま使って。認証情報や個人資料を公開せず、登録や費用が必要なら先に教えて。設定後は状態とプリセット一覧だけ確認して。有料画像生成や既存データの変更はしないで。
-
-[AI 接続ガイド](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/MCP.ja.md) · [開発者向け仕様](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/MCP-Developer.ja.md) · [tools.json](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/mcp/tools.json) · [更新と復旧](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/UPDATING.ja.md) · [オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ja)
+[README](../README.ja.md)

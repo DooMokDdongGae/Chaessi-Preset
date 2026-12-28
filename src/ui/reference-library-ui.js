@@ -1,3 +1,4 @@
+import { installReferencePlan } from './reference-plan-ui.js';
 import { getLanguage } from './i18n.js';
 import { deleteReferences, listReferences, readReference, renameReference, saveReference } from './reference-library-client.js';
 
@@ -64,14 +65,17 @@ export function createReferenceLibraryUI({ container, listCards, capture, restor
   let selected = new Set();
   let busy = false;
   let pending = null;
+  const plan = installReferencePlan(confirmBox, run);
 
   function selection() {
-    return items.filter(item => selected.has(item.id));
+    const byId = new Map(items.map(item => [item.id,item]));
+    return [...selected].map(id => byId.get(id)).filter(Boolean);
   }
   function syncControls() {
     const picks = selection();
     const isSingle = picks.length === 1;
     const locked = busy || Boolean(pending);
+    plan.sync(picks,locked);
     const sourceKind = source.value ? 'single' : 'set';
     const canSave = source.options.length > 1 && name.value.trim().length > 0;
     action('save').disabled = locked || !canSave || picks.length > 1 || (isSingle && picks[0].scope !== sourceKind);
@@ -111,6 +115,7 @@ export function createReferenceLibraryUI({ container, listCards, capture, restor
     syncControls();
   }
   function translate() {
+    plan.translate();
     launch.textContent = tr('title');
     for (const node of dialog.querySelectorAll('[data-text]')) node.textContent = tr(node.dataset.text);
     if (dialog.open) {
@@ -120,7 +125,7 @@ export function createReferenceLibraryUI({ container, listCards, capture, restor
   }
   async function refresh(selectedId) {
     items = await listReferences();
-    selected = new Set(items.filter(item => selectedId ? item.id === selectedId : selected.has(item.id)).map(item => item.id));
+    selected = new Set(selectedId ? [selectedId] : selection().map(item => item.id));
     renderList();
   }
   async function run(operation) {

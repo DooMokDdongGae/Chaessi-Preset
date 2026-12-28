@@ -56,11 +56,17 @@ export function parseWebpMetadata(buffer) {
   }
 }
 
-export async function parseWebpMetadataAsync(buffer) {
+export async function parseWebpMetadataAsync(buffer, { localOnly = false } = {}) {
   const baseResult = parseWebpMetadata(buffer);
   if (baseResult.detected?.has_json_candidate) return baseResult;
 
-  const stealthResult = await extractStealthWebpMetadata(buffer);
+  let stealthResult;
+  try {
+    stealthResult = await extractStealthWebpMetadata(buffer, localOnly);
+  } catch (error) {
+    if (!localOnly) throw error;
+    return baseResult;
+  }
   if (!stealthResult) return baseResult;
 
   try {
@@ -130,22 +136,23 @@ function emptyWebpImportResult({ hasExif, hasXmp, hasJsonCandidate, warnings }) 
   };
 }
 
-async function extractStealthWebpMetadata(buffer) {
-  const sharp = loadSharp();
-  if (!sharp) return extractStealthWebpMetadataWithPython(buffer);
+async function extractStealthWebpMetadata(buffer, localOnly) {
+  // Stay inside the bundled decoder for Studio, including failures and plain images.
+  const sharp = localOnly ? require("sharp") : loadSharp();
+  if (!sharp) return localOnly ? null : extractStealthWebpMetadataWithPython(buffer);
 
   let decoded;
   try {
-    decoded = await sharp(buffer)
+    decoded = await sharp(buffer, localOnly ? { limitInputPixels: 4194304 } : undefined)
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
   } catch {
-    return extractStealthWebpMetadataWithPython(buffer);
+    return localOnly ? null : extractStealthWebpMetadataWithPython(buffer);
   }
   const { data, info } = decoded;
   const { width, height, channels } = info;
-  if (!width || !height || channels < 4) return null;
+  if (!width || !height || channels < 4 || (localOnly && width * height < 152)) return null;
 
   const magics = ["stealth_pngcomp", "stealth_pnginfo"];
   const readBit = (bitIndex) => {
@@ -176,7 +183,7 @@ async function extractStealthWebpMetadata(buffer) {
 
   const payloadBytes = readBytes(payloadBitOffset, payloadByteLength);
   const text = magic === "stealth_pngcomp"
-    ? gunzipSync(payloadBytes).toString("utf8")
+    ? gunzipSync(payloadBytes, localOnly ? { maxOutputLength: 1024 * 1024 } : undefined).toString("utf8")
     : payloadBytes.toString("utf8");
   return {
     format: magic,
@@ -309,13 +316,14 @@ function extractJsonCandidatesFromBinary(buffer) {
 
 function extractJsonCandidatesFromText(text) {
   const candidates = [];
-  const needles = ['{"input"', '{"prompt"', '{"v4_prompt"', '{"raw_payload"', '{"generation"', '{"parameters"'];
-  for (const needle of needles) {
-    let start = text.indexOf(needle);
-    while (start >= 0) {
-      const candidate = extractBalancedJson(text, start);
-      if (candidate) candidates.push(candidate);
-      start = text.indexOf(needle, start + needle.length);
+  // Read the enclosing preset before any nested character prompt.
+  const start = /\{\s*"(?:input|prompt|v4_prompt|raw_payload|generation|parameters|params|prompt_parts|model)"/g;
+  let match;
+  while ((match = start.exec(text))) {
+    const candidate = extractBalancedJson(text, match.index);
+    if (candidate && isJson(candidate)) {
+      candidates.push(candidate);
+      start.lastIndex = match.index + candidate.length;
     }
   }
   return [...new Set(candidates)];

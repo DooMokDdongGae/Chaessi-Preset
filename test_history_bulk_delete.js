@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { buildGeneratePayload, createDefaultPreset } from "./src/adapters/novelai-v45-full.js";
-import { GENERATION_MODES } from "./src/adapters/novelai-v45-generation-modes.js";
+import { buildV5GeneratePayload } from "./src/adapters/novelai-v5-full.js";
+import { createDefaultPreset } from "./src/state/preset-schema.js";
+import { GENERATION_MODES } from "./src/adapters/generation-modes.js";
 import { createGenerationStore } from "./src/services/generation-store.js";
 import { createHistorySelectionController } from "./src/ui/history-selection.js";
 
@@ -15,7 +16,7 @@ try {
   const preset = createDefaultPreset({
     prompt_parts: { base: "synthetic bulk delete", undesired: "lowres", characters: [] },
   });
-  const payload = buildGeneratePayload(preset);
+  const payload = buildV5GeneratePayload(preset);
   const png = Buffer.from("89504e470d0a1a0a", "hex");
   const externalSource = path.join(root, "external-original.png");
   await writeFile(externalSource, png);

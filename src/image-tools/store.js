@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {writeFile} from 'node:fs/promises';
 import {createTimestampId,ensureDir,writeJsonFile,toPosixPath,assertNoSecretMaterial} from '../services/file-store-utils.js';
 import {appendPngText} from '../services/generation-png.js';
@@ -7,11 +8,14 @@ import sharp from 'sharp';
 import {APP_VERSION} from '../state/build-version.js';
 export async function saveImageOperation(rootDir,{plan,variants,selected=0,costActual=null,responseInfo={}}) {
   if(!variants[selected])throw new Error('No selected result.');
-  const now=new Date(),id=createTimestampId(now),folder=path.join('data','generations',now.toISOString().slice(0,10)),dir=path.join(rootDir,folder);
+  // Keep the provider capture and its result under one owner, including across midnight.
+  const capture = plan.receiptFiles?.[0] && /^(\d{4}-\d{2}-\d{2}_\d{6}_[a-f0-9]{6})\.receipt-response\.bin$/.exec(path.basename(plan.receiptFiles[0]));
+  const now=new Date(),id=capture?.[1] ?? createTimestampId(now);
+  const folder=path.join('data','generations',id.slice(0,10)),dir=path.join(rootDir,folder);
   const relative=suffix=>toPosixPath(path.join(folder,id+suffix));
   const actual=await inspectToolPng(variants[selected].bytes);
   const cleanPayload=plan.payload?JSON.parse(JSON.stringify(plan.payload)):null;
-  if(cleanPayload?.image)cleanPayload.image={sha256:plan.sourceHash,stored_as:relative('.source.png')};
+  if(cleanPayload?.image)cleanPayload.image={sha256:createHash('sha256').update(plan.assets.image??plan.source).digest('hex'),stored_as:relative(plan.assets.image?'.request-source.png':'.source.png')};
   for(const key of ['image','mask'])if(cleanPayload?.parameters?.[key])cleanPayload.parameters[key]={stored_as:relative(key==='image'?'.request-source.png':'.generation-mask.png')};
   const operation={schema:'chaessi.image-operation.v1',tool:plan.tool,parent_id:plan.parentId,input_sha256:plan.sourceHash,input_size:plan.input_size,settings:plan.settings,geometry:plan.geometry??null,api_model:plan.payload?.model??null,request_size:plan.payload?.parameters?{width:plan.payload.parameters.width,height:plan.payload.parameters.height}:null,actual_output_size:{width:actual.width,height:actual.height},selected_variant:selected,variants:variants.map((v,i)=>({label:v.label??v.name??`Result ${i+1}`,image_filename:relative(`.variant-${i}.png`)})),estimated_cost:plan.cost,actual_anlas:costActual,...responseInfo};
   const origin=plan.origin?structuredClone(plan.origin):null;
@@ -21,6 +25,7 @@ export async function saveImageOperation(rootDir,{plan,variants,selected=0,costA
   operation.request_generation_parameters=plan.payload?.parameters?Object.fromEntries(Object.entries(plan.payload.parameters).filter(([key])=>!['image','mask'].includes(key))):null;
   operation.max_enhance_target_size=plan.max_enhance_target_size??null;
   operation.provider_receipt_files=plan.receiptFiles??[];
+  if(capture) operation.provider_receipt_id=id;
   const metadata={schema:operation.schema,operation,prompt_origin:origin,origin_kind:origin?'resolved-prompt-snapshot':'no-prompt'};
   assertNoSecretMaterial(metadata,'image operation metadata');
   // Re-encode without provider metadata/signatures. Keep every decoded RGBA pixel.
@@ -32,8 +37,9 @@ export async function saveImageOperation(rootDir,{plan,variants,selected=0,costA
   assertNoSecretMaterial(sidecar,'image operation History');
   if(plan.manualMask)sidecar.source_assets.manual_mask_image_filename=relative('.manual-mask.png');
   if(plan.applyMask)sidecar.source_assets.apply_mask_image_filename=relative('.apply-mask.png');
-  await ensureDir(dir);await writeFile(path.join(dir,id+'.png'),result);await writeFile(path.join(dir,id+'.source.png'),plan.source);
-  for(const [key,bytes] of Object.entries(plan.assets))await writeFile(path.join(dir,id+(key==='image'?'.request-source.png':'.generation-mask.png')),bytes);
+  await ensureDir(dir);await writeFile(path.join(dir,id+'.png'),result,{flag:'wx'});await writeFile(path.join(dir,id+'.source.png'),plan.source);
+  if(plan.assets.image)await writeFile(path.join(dir,id+'.request-source.png'),plan.assets.image);
+  if(plan.assets.mask)await writeFile(path.join(dir,id+'.generation-mask.png'),plan.assets.mask);
   if(plan.logicalMask)await writeFile(path.join(dir,id+'.mask.png'),plan.logicalMask);
   if(plan.manualMask)await writeFile(path.join(dir,id+'.manual-mask.png'),plan.manualMask);
   if(plan.applyMask)await writeFile(path.join(dir,id+'.apply-mask.png'),plan.applyMask);

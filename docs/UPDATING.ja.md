@@ -1,46 +1,31 @@
-# Chaessi Preset v4.0.4 · 更新と復旧
+# Chaessi Preset 5.0.0 · 更新と復旧
 
 [한국어](UPDATING.ko.md) · [English](UPDATING.en.md) · [日本語](UPDATING.ja.md)
 
-[ダウンロード · Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v4.0.4/Chaessi-Preset-v4.0.4-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v4.0.4) · [Reader 1.1.1](https://github.com/DooMokDdongGae/Chaessi-Metadata-Reader/releases/tag/v1.1.1) · [v3.9.1](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v3.9.1)
+[Chaessi-Preset-v5.0.0-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [README](../README.ja.md) · [MCP](MCP.ja.md) · [開発者向け仕様](MCP-Developer.ja.md)
 
-## v3.9.1 からの移行
+[アプリガイド PDF](../manuals/app-ja.pdf) · [ワイルドカードガイド PDF](../manuals/wildcard-ja.pdf) · [カメラ](CAMERA.ja.md)
 
-1. 編集を保存し、受付済みの処理が終わったら AI の接続を解除し、すべての版をトレイから **完全に終了** します。Windows 標準のデータフォルダ `%APPDATA%\Chaessi Preset` 全体と変更した保存先を安全にバックアップします。旧 EXE と同梱ファイル、クライアントの設定も別に保管します。
-2. 公式 Release から統合 ZIP と `SHA256SUMS.txt` を取得します。ダウンロード先で1つ目のコマンドの SHA-256 を同名の項目と照合します。一致したら新しいフォルダにすべて展開し、そこで2つ目のコマンドを実行して EXE も確認します。不一致なら実行せず公式ファイルを再取得してください。
+## 初回起動
 
-```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath './Chaessi-Preset-v4.0.4-Windows-x64.zip'
-```
+1. 配布ページから Windows x64 用 ZIP をダウンロードし、公開された SHA-256 と照合します。一致しない場合は実行しないでください。
+2. ZIP 全体を固定フォルダーに展開します。次のファイルと `mcp` フォルダー全体、ライセンスと案内を一緒に保管します。EXE だけを移動したり改名したりしないでください。
+3. `Chaessi-Preset-v5.0.0-x64.exe` をダブルクリックします。通常の編集には AI 接続も Node.js の別途インストールも不要です。新規作業は V5 Full High で始まり、Full Medium と Curated High も選べます。
 
-```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath './Chaessi-Preset-v4.0.4-x64.exe'
-```
+- `Chaessi-Preset-v5.0.0-x64.exe`
+- `Chaessi-Preset-v5.0.0-x64.exe.chaessi-release.json`
+- `Chaessi-Preset-v5.0.0-x64.exe.chaessi-release.sig`
+- `chaessi-publisher-keys.json` · `chaessi-publisher-keys.sig`
+- `mcp/server.mjs`
 
-3. データを維持して同じ Windows アカウントで新 EXE を開きます。同じデータフォルダを複数の版で同時に開かないでください。全体・人物プリセット、名前・分類・下位分類・サムネイル、履歴の原画、設定、ワイルドカード、参照・構成・背景を確認します。認証情報は OS の保護を受けます。別アカウントで読めない場合はアプリで再認証します。
-4. Reader 1.1.1 で起動中の新しい Preset を選びます。以下の4ファイルを EXE の隣に置きます。拒否されたら版の混在を確認し、ZIP 全体を再展開します。Reader の署名と Windows Authenticode は別の仕組みです。検証を無効にしないでください。
+## 既存のアプリを入れ替える
 
-```text
-Chaessi-Preset-v4.0.4-x64.exe.chaessi-release.json
-Chaessi-Preset-v4.0.4-x64.exe.chaessi-release.sig
-chaessi-publisher-keys.json
-chaessi-publisher-keys.sig
-```
-
-5. アプリ情報 → 起動とバックグラウンドで常駐とログイン時の起動を確認します。ログイン起動が有効なら EXE の移動や名前変更の前にオフにし、新しい場所で再度オンにします。AI を使う場合、v3.9.1 の読み取り専用登録を残し、新しい権限を確認してから接続します。次の更新では `mcp` フォルダ全体を同じ場所に置くかスクリプトのパスを修正し、再接続後に状態を2回確認します。アプリと MCP は独立したバージョンで手動更新です。
+1. 作業を保存し、実行中と待機中の処理が完了するまで待ちます。ログイン時の自動起動を使っている場合は「アプリ情報」で先にオフにします。トレイから完全に終了し、接続先の AI アプリも閉じます。
+2. アプリの全ファイル、ユーザーデータ（既定は `%APPDATA%\Chaessi Preset`）、接続設定を個別にバックアップします。公開せず安全に保管してください。
+3. 新しい ZIP は別の空フォルダーに展開します。旧版をバックアップとして保管し、新版一式を**元の固定パス**に置きます。版を混在させないでください。Node.js のコマンド、`mcp/server.mjs` の絶対パス、作業者と読み取り専用の制限を維持します。既存の登録先が違う場合は上書きや重複登録を避け、先に確認します。
+4. 同じ Windows アカウントで新しい EXE を起動します。「アプリ情報」の版、プリセット、キャラクター、参照、背景、ワイルドカードの順番、履歴を確認します。ショートカットや自動起動を使う場合は新しい EXE を指定してください。
+5. AI を再接続したら、新しい会話でツール一覧を1回、`status` を2回だけ依頼します。アプリと MCP はともに 5.0.0 です。全213個のうち権限に応じたものだけが表示されます。接続確認のために画像を生成する必要はありません。
 
 ## 復旧
 
-データが見えない場合は保存を止め、アカウントと実際の保存先を確認します。元に戻すには完全に終了し、現在のデータも別途保管してから以前のバックアップ全体を元の場所に復元し、対応する旧 EXE と同梱ファイルを使います。版の異なるフォルダを混ぜないでください。旧クライアント設定は元のサーバーにだけ復元します。バックアップ後の変更はそのコピーに含まれません。
-
-## V4.5 · V5 · Camera
-
-- **モデル選択** — テキスト生成と画像からの生成（I2I）では V5 Full は High・Medium、V5 Curated は High に対応します。Curated の結果を部分修正するには原画像に指定し、自分で Full に切り替えて Inpaint のマスクを塗ります。自動では切り替わりません。V4.5 の資料は読み込み・編集・保存が可能です。新規生成には V5 を選んでください。
-
-既存のプリセット、人物・衣装、分類、Wildcard、設定、画像、履歴は保持し、一括強制変換しません。旧カメラ情報は履歴で読めますが、旧セッション・補正値の編集・再実行・変換には対応しません。以前のカメラ作業を実行するにはv3.8.1と対応するデータバックアップを使ってください。V4.5資料は読み込み・編集・保存でき、新しい生成にはV5を選びます。
-
-画像や履歴から新しいカメラを始めると、正面0°のT2Iで開始します。保存済みのv3.8.2カメラ作業を明示的に再開すると角度と文章を復元します。再起動後の自動再開はありません。入力画像とマスクはカメラ作業に保存しないため、I2I/Inpaintでは別途準備してください。
-
-名前を付けて保存は別のプリセットを作ります。自動更新と終了後の未保存編集の自動復旧はありません。トークン・個人履歴・原文・データフォルダ全体を共有しないでください。
-
-[AI 接続ガイド](MCP.ja.md) · [開発者向け仕様](MCP-Developer.ja.md) · [tools.json](../mcp/tools.json) · [更新と復旧](UPDATING.ja.md) · [オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ja) · [Camera](CAMERA.ja.md) · [README](../README.ja.md)
+データが見つからない場合や版が一致しない場合は保存や初期化を中止します。現在のデータのコピーを保管し、アプリと接続を完全に終了します。検証済みの旧版アプリと MCP を一緒に元のパスに戻し、同じアカウントでデータと権限を確認します。データの復旧が必要な場合に限り、該当する版のバックアップを使います。有料処理が受け付けられたか不明な場合は再送せず、同じ作業者で進行状況と履歴を確認してください。

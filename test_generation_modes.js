@@ -3,12 +3,13 @@ import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { deflateSync } from "node:zlib";
 
-import { buildGeneratePayload, createDefaultPreset } from "./src/adapters/novelai-v45-full.js";
+import { buildV5GeneratePayload } from "./src/adapters/novelai-v5-full.js";
+import { createDefaultPreset } from "./src/state/preset-schema.js";
 import {
   buildModeGeneratePayload,
   GENERATION_MODES,
   validateModeGeneratePayload,
-} from "./src/adapters/novelai-v45-generation-modes.js";
+} from "./src/adapters/generation-modes.js";
 import {
   assertMaskHasPaintedPixels,
   assertMatchingDimensions,
@@ -48,7 +49,7 @@ try {
   const maskBase64 = maskBytes.toString("base64");
 
   const textPayload = buildModeGeneratePayload(resolvedPreset, { mode: GENERATION_MODES.TEXT_TO_IMAGE });
-  assert.deepEqual(textPayload, buildGeneratePayload(resolvedPreset));
+  assert.deepEqual(textPayload, buildV5GeneratePayload(resolvedPreset));
   assert.equal(textPayload.parameters.image, undefined);
   assert.equal(textPayload.parameters.mask, undefined);
 
@@ -75,7 +76,7 @@ try {
     add_original_image: true,
   });
   assert.equal(inpaintPayload.action, "infill");
-  assert.equal(inpaintPayload.model, "nai-diffusion-4-5-full-inpainting");
+  assert.equal(inpaintPayload.model, "nai-diffusion-5-full-inpainting");
   assert.equal(inpaintPayload.parameters.request_type, "NativeInfillingRequest");
   assert.equal(inpaintPayload.parameters.add_original_image, false);
   assert.equal(validateModeGeneratePayload(inpaintPayload, { mode: GENERATION_MODES.INPAINT }).ok, true);
@@ -117,9 +118,9 @@ try {
     responseInfo: {
       generation_id: "generation_mode_test",
       created_at: "2026-01-02T03:04:05.000Z",
-      response_container: "zip",
-      response_image_entry: "image_0.png",
-      response_content_type: "application/zip",
+      response_container: "msgpack",
+      response_image_entry: "final.image",
+      response_content_type: "application/msgpack",
     },
     mode: GENERATION_MODES.INPAINT,
     modeSettings: {

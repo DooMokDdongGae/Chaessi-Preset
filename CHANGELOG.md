@@ -1,3 +1,37 @@
+# Chaessi Preset v5.0.0 · Chaessi Preset MCP v5.0.0
+
+## [한국어](README.ko.md)
+
+- **NovelAI V5 전용** — 새 작업은 V5 Full High로 시작합니다. Full Medium과 Curated High도 선택할 수 있습니다. Curated 결과를 인페인트할 때는 원본을 지정하고 직접 Full로 전환하세요. V4.5 지원과 메타 리더 연결·문구 전송은 종료됐습니다. 기존 파일은 삭제하지 않으며 PNG 메타데이터 읽기와 JSON 가져오기는 계속 지원합니다.
+- **독립 합성** — 배경과 전경을 각각 불러와 위치·크기·회전·좌우 반전을 조절하세요. 마스크와 경계를 다듬어 로컬에서 0 Anlas로 합성한 뒤 히스토리에 저장하고 다시 편집할 수 있습니다. 생성형 부분 수정과 배경 제거는 별도 작업이며 비용이 들 수 있습니다.
+- **원문과 프리셋** — 원문 모드에서는 무작위 묶음과 와일드카드를 펼치지 않고 품질·제외 문구도 자동으로 추가하지 않습니다. 공백과 가중치를 보존합니다. 일반 프리셋을 불러와도 현재 모델·시드·해상도·생성 설정을 유지합니다. 문구와 카드만 저장하거나 저장된 설정까지 명시적으로 복원할 수 있습니다.
+- **편집과 히스토리** — 캐릭터를 불러오면 이름과 긍정·부정 문구가 함께 바뀝니다. 추가하면 이름과 좌표를 유지합니다. 편집 충돌을 확인하고 묶음 편집을 한 번에 되돌릴 수 있습니다. 히스토리에서는 기록에 남아 있는 원본·요청용 이미지·마스크·참조·변형을 따로 확인하고 내보낼 수 있습니다. 과거에 저장되지 않은 파일은 복구되지 않습니다.
+- **AI 연결과 MCP** — 앱에서 ChatGPT 데스크톱, 뮤즈 또는 다른 AI를 선택합니다. Chaessi Preset MCP 5.0.0은 전권 연결 기준 **213개 도구**를 제공합니다. 편집·검색·이미지·기록 도구를 복구했고, 38개 작업은 검토와 실행을 분리했습니다. 검토만으로는 실행되지 않습니다. 실제 목록은 연결 권한에 따라 달라집니다.
+
+- **설치와 수동 업데이트** — 기존 사용자는 진행 중인 작업을 마치고 편집을 저장한 뒤 트레이에서 앱을 완전히 종료하세요. 기존 앱 폴더와 실제 데이터 폴더를 각각 백업합니다. 새 ZIP을 별도 폴더에 풀어 확인하고 **기존 설치 경로**에 새 배포 파일 전체를 한 세트로 교체하세요. 이때 앱과 MCP가 함께 갱신됩니다. 기존 `mcp/server.mjs` 경로와 작업자·권한을 유지하고 AI를 다시 연결하세요. 등록이 유효하면 재등록할 필요가 없습니다. 문제가 생기면 이전 배포 파일 전체를 복원하세요.
+
+## [English](README.en.md)
+
+- **NovelAI V5 only** — New work starts in V5 Full High. Full Medium and Curated High are also available. To inpaint a Curated result, set it as the source and switch to Full yourself. V4.5 support and the Metadata Reader connection and prompt transfer have ended. Existing files stay intact. PNG metadata reading and JSON import remain available.
+- **Independent compositing** — Load a background and foreground separately. Move, scale, rotate or flip the foreground, then refine the mask and edges. Composite locally for 0 Anlas, save to History and reopen the composition for editing. Generative inpainting and background removal are separate operations that may incur charges.
+- **Literal prompts and presets** — Literal mode preserves spacing and weights, skips random group and Wildcard expansion and adds no automatic quality or negative prompts. Loading a preset normally keeps the current model, seed, resolution and generation settings. Save only prompts and character cards, or explicitly restore saved settings when loading.
+- **Editing and History** — Loading a character replaces the name and both positive and negative prompts. Appending keeps the name and position. Check for edit conflicts and undo a batch in one step. Inspect and export saved originals, request images, masks, references and variants from History. Earlier records cannot recover files that were never saved.
+- **AI connections and MCP** — Choose ChatGPT desktop, Muse or another AI in the app. Chaessi Preset MCP 5.0.0 exposes **213 tools** with full access. Search, editing, image and history tools have been restored. For 38 operations, review and execution are separate calls. Reviewing alone makes no changes. The available list depends on connection permissions.
+
+- **Installation and manual updates** — Finish active jobs, save your work and fully quit from the tray. Back up the existing app folder and your actual data folder separately. Extract the new ZIP elsewhere, verify it, then replace the complete distribution in the **existing installation path**. This updates the app and MCP together. Keep the `mcp/server.mjs` path, actor and permissions unchanged and reconnect your AI. A valid registration carries over. If the update fails, restore the entire previous distribution.
+
+## [日本語](README.ja.md)
+
+- **NovelAI V5 専用** — 新規作業は V5 Full High で始まります。Full Medium と Curated High も選べます。Curated の結果をインペイントする場合は原画像に指定し、自分で Full に切り替えてください。V4.5 のサポートとメタデータリーダーとの接続・プロンプト転送は終了しました。既存ファイルは削除しません。PNG メタデータの読み取りと JSON の取り込みは引き続き利用できます。
+- **独立した画像合成** — 背景と前景を別々に読み込み、前景の位置・大きさ・回転・左右反転を調整します。マスクと境界を整え、ローカルで 0 Anlas で合成できます。履歴に保存すれば再編集も可能です。生成による部分修正や背景除去は別の操作で、費用がかかる場合があります。
+- **原文とプリセット** — 原文モードでは空白と重みを保ち、ランダムグループやワイルドカードを展開せず、品質・除外プロンプトも自動追加しません。通常の読み込みでは現在のモデル・シード・解像度・生成設定を維持します。プロンプトとキャラクターカードだけの保存や、保存済みの設定を含めた明示的な復元もできます。
+- **編集と履歴** — キャラクターを読み込むと名前と正・負のプロンプトが一緒に変わります。追記では名前と座標を保ちます。編集の競合を確認し、一括編集を一度に取り消せます。履歴に残っている原画像・リクエスト用画像・マスク・参照・派生画像を個別に確認して書き出せます。過去に保存されなかったファイルは復元できません。
+- **AI 接続と MCP** — アプリで ChatGPT デスクトップ、ミューズ、またはほかの AI を選びます。Chaessi Preset MCP 5.0.0 は全権限で **213個のツール**を提供します。検索・編集・画像・履歴の操作を復元し、38の操作で確認と実行を別々の呼び出しに分けました。確認だけでは実行されません。使えるツールは接続権限によって変わります。
+
+- **導入と手動更新** — 実行中の作業を終え、編集を保存してトレイから完全終了します。アプリのフォルダーと実際のデータフォルダーを別々にバックアップします。新しい ZIP を別の場所に展開して確認し、**既存のインストール先**で配布ファイル一式を入れ替えると、アプリと MCP が一緒に更新されます。`mcp/server.mjs` のパス、作業者、権限を維持して AI を再接続します。有効な登録はそのまま使えます。失敗時は以前の配布ファイル一式を復元してください。
+
+---
+
 # Chaessi Preset v4.0.4 PUBLIC · Chaessi Preset MCP v1.1.0 PUBLIC
 
 ## [한국어](docs/RELEASE-v4.0.4.ko.md)
@@ -83,7 +117,7 @@
 - Correct the category-memory scope introduced in v3.4.1: store each numbered Character Prompt field's category and subcategory in the app's persistent browser profile, separately from presets and temporary UI state.
 - Restore choices after app restart, loading any main preset, and applying a History preset. Preferences remain associated with field numbers across reorder, deletion, re-addition, model changes and changing character counts; only a direct category choice updates that field's preference.
 - Keep Base Prompt browsing independent and saved presets, NovelAI requests, History schemas and PDFs unchanged. Reuse the README and guides shipped with v3.4.1 without modification.
-- Publish the previously verified PRIVATE correction as v3.4.2 without rerunning feature, regression or PDF verification. Earlier Releases remain unchanged.
+- Publish the previously verified correction as v3.4.2 without rerunning feature, regression or PDF verification. Earlier Releases remain unchanged.
 
 ## v3.4.1
 
@@ -695,7 +729,7 @@ Chaessi Preset v1.0.0 is the first public desktop release for local NovelAI V4.5
 - Saved tokens are encrypted through Electron safeStorage.
 - The saved NovelAI token is injected into the local server child process environment at runtime.
 - Payload files, sidecar files, preset files, and history records are checked to avoid secret-like values.
-- `.env`, secrets, logs, tmp folders, project-local `data/`, private docs, and local test artifacts are excluded from packaged output.
+- `.env`, secrets, logs, tmp folders, project-local `data/`, and local test artifacts are excluded from packaged output.
 
 ### Still Excluded
 

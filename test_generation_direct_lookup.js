@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { buildGeneratePayload, createDefaultPreset } from "./src/adapters/novelai-v45-full.js";
+import { buildV5GeneratePayload } from "./src/adapters/novelai-v5-full.js";
+import { createDefaultPreset } from "./src/state/preset-schema.js";
 import { createGenerationStore } from "./src/services/generation-store.js";
 
 const root = await mkdtemp(path.join(os.tmpdir(), "chaessi-generation-direct-"));
@@ -11,7 +12,7 @@ try {
   const preset = createDefaultPreset({
     prompt_parts: { base: "direct lookup test", undesired: "lowres", characters: [] },
   });
-  const payload = buildGeneratePayload(preset);
+  const payload = buildV5GeneratePayload(preset);
   const saved = await store.saveGeneration({
     preset,
     payload,
@@ -44,7 +45,12 @@ try {
   }), "utf8");
   assert.equal((await recreated.getGeneration(legacyId)).generation_id, legacyId);
 
+  // Moving the sidecar does not move the original and payload.
+  assert.deepEqual(await recreated.readGenerationAsset(saved.id),Buffer.from("89504e470d0a1a0a","hex"));
   await recreated.deleteGeneration(saved.id);
+  for (const file of [movedSidecarPath,path.join(root,saved.image_path),path.join(root,saved.payload_path)]) {
+    await assert.rejects(access(file), {code:"ENOENT"});
+  }
   await assert.rejects(() => recreated.getGeneration(saved.id), errorType("generation_not_found", 404));
 
   const externallyRemoved = await recreated.saveGeneration({

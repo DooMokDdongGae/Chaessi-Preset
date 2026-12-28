@@ -29,7 +29,7 @@ export function getServerBaseUrl() {
   return `http://127.0.0.1:${serverPort}`;
 }
 
-export async function startServerProcess({ isolated = false, onLost } = {}) {
+export async function startServerProcess({ isolated = false, desktop, onLost } = {}) {
   if (serverProcess && !serverProcess.killed) return serverProcess;
 
   stopping = false;
@@ -76,7 +76,24 @@ export async function startServerProcess({ isolated = false, onLost } = {}) {
     serverProcess = null;
   });
 
-  serverProcess.on("message", (message) => {
+  const child = serverProcess;
+  child.on("message", (message) => {
+    if (child !== serverProcess || !child.connected || stopping) return;
+    if (message?.channel === "desktop-request") {
+      desktop?.request(child, message);
+      return;
+    }
+    if (message?.channel === "ai-approval" && message.name === "desktop_edit") {
+      void desktop?.review(child, message);
+      return;
+    }
+    if (message?.channel === "ai-approval") {
+      const sender = serverProcess;
+      void import("../src/services/ai-approval-dialog.js")
+        .then(({showApproval}) => showApproval(sender,message))
+        .catch(() => {}); // absent decision expires closed in the server
+      return;
+    }
     if (message?.channel === "app-render") {
       dispatchRender(serverProcess, getServerBaseUrl(), message);
       return;

@@ -1,3 +1,4 @@
+import {mediaLabel} from './media-controls.js';
 import {confirmAction} from './confirmation.js';
 import {protectWindowClose} from './window-close-guard.js';
 import {getJson,postJson} from '../api/client.js';
@@ -22,7 +23,7 @@ export function createCompositionController({getPreset,onSaved,onUseSource,showT
     <details open><summary>Scene prompt</summary><p>Changes here apply only to this composition.</p><textarea id="compositionPrompt" rows="3" data-no-i18n></textarea><label>Undesired content<textarea id="compositionNegative" rows="2" data-no-i18n></textarea></label><button id="compositionCurrentPrompt">Copy current workbench prompt</button></details>
     <details><summary>Characters</summary><p>Place a new character in the blue area or paint space for it.</p><label><input id="compositionUseCoords" type="checkbox">Use marker positions</label><div id="compositionCharacters"></div><button id="compositionAddCharacter">Add character</button></details>
     <details><summary>Generation settings</summary><label>Effort<select id="compositionEffort"><option value="high">High</option><option value="medium">Medium</option></select></label><label>Inpaint Strength<input id="compositionStrength" type="number" min="0" max="1" step="0.05" value="1"></label><label>Image Strength<input id="compositionImageStrength" type="number" min="0" max="1" step="0.05" value="0.7"></label><label>Image Noise<input id="compositionNoise" type="number" min="0" max="1" step="0.05" value="0"></label><label>Padding (px)<input id="compositionPadding" type="number" min="0" max="32" step="8" value="16"></label><label>Blend boundary (px)<input id="compositionSeam" type="number" min="0" max="32" step="1" value="8"></label><p>The original interior is preserved. The selected area and boundary can change.</p></details>
-    <div class="composition-submit"><button id="compositionReview" class="primary">Review image and mask</button><div id="compositionCost" role="status"></div><button id="compositionRun" class="primary" disabled>Generate expanded image</button></div>
+    <div class="composition-submit"><button id="compositionLocalPlan" data-media-label="offline"></button><button id="compositionReview" class="primary">Review image and mask</button><div id="compositionCost" role="status"></div><button id="compositionRun" class="primary" disabled>Generate expanded image</button></div>
   </aside></div><footer id="compositionStatus" role="status" aria-live="polite">Ready.</footer>
   <section id="compositionPreview" class="composition-preview" hidden><h3>Ready to send</h3><p>These are the exact image and mask prepared for this generation. White areas can change.</p><div class="composition-preview-grid"><figure><img id="compositionPreviewSource" alt="Prepared source"><figcaption>Source image</figcaption></figure><figure><img id="compositionPreviewMask" alt="Generation mask"><figcaption>Generation mask</figcaption></figure><figure><img id="compositionPreviewApply" alt="Result application mask"><figcaption>Result application mask</figcaption></figure></div><p id="compositionPreparedPrompt" data-no-i18n></p></section>
   <section id="compositionResult" class="composition-result" hidden><h3>Saved result</h3><img id="compositionResultImage" alt="Completed result"><div class="actions"><button id="compositionProtected">Preserved original</button><button id="compositionFull">Full generated result</button><button id="compositionAdopt">Use result and keep editing</button><button id="compositionBranch">Try another arrangement</button><button id="compositionUseInpaint">Use for Inpaint</button><a id="compositionDownload" download>Save PNG</a></div><p>Adopting the result starts a fresh brush session. The original arrangement stays in History.</p></section>`;
@@ -70,7 +71,7 @@ export function createCompositionController({getPreset,onSaved,onUseSource,showT
       else if(item)await loadImage(item,options.mode||'move');else if(!editor.getRecipe()){status('Choose an image first.');}else{editor.fit();}
     }catch(e){status(e.message,true);showToast(e.message,true);}finally{locked(false);}
   }
-  async function review(){
+  async function review(localOnly=false){
     if(busy)return;
     // onchange from the focused prompt runs before this click; freeze one revision.
     let state;try{state=editor.export();}catch(e){status(e.message,true);return;}
@@ -78,13 +79,14 @@ export function createCompositionController({getPreset,onSaved,onUseSource,showT
     try{
       const body={tool:'composition',prompt_source:'current',preset:state.preset,settings:{...settings(),composition:state.recipe,manual_mask_png:state.manual_mask_png}};
       if(sourceId)body.source_id=sourceId;else{body.source_png=state.source_png;if(parentId)body.composition_parent_id=parentId;}
+      if(localOnly)body.local_only=true;
       const response=await postJson('/api/image-tools/prepare',body);
       if(revision!==rev)throw new Error('The composition changed. Review it again.');
-      prepared={...response,revision:rev};const p=response.plan;
+      prepared=localOnly?null:{...response,revision:rev};const p=response.plan;
       for(const [id,key]of [['compositionPreviewSource','source'],['compositionPreviewMask','mask'],['compositionPreviewApply','apply']])$(id).src=dataUrl(p.preview[key].png);
       $('compositionPreparedPrompt').textContent=p.prompt_preview;$('compositionPreview').hidden=false;
       $('compositionCost').textContent=t('Estimated {anlas} Anlas',{anlas:p.cost.anlas??t('Unknown')})+` · ${p.request_size.width} × ${p.request_size.height}`;
-      status('Reviewed. Generate when the image and white mask match your intent.');
+      status(localOnly?mediaLabel('offlineDone'):'Reviewed. Generate when the image and white mask match your intent.');
       $('compositionPreview').scrollIntoView({block:'nearest',behavior:'smooth'});
     }catch(e){invalidate();status(e.message,true);}finally{locked(false);}
   }
@@ -101,7 +103,7 @@ export function createCompositionController({getPreset,onSaved,onUseSource,showT
   function close(){if(!busy)dialog.close();}
   $('compositionClose').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
   protectWindowClose({isBusy:()=>busy,isDirty:()=>editor.isDirty(),discard:()=>editor.markSaved()},message=>showToast(message,true));
-  $('compositionReview').onclick=review;$('compositionRun').onclick=run;
+  $('compositionLocalPlan').onclick=()=>review(true);$('compositionReview').onclick=()=>review();$('compositionRun').onclick=run;
   $('compositionUpload').onclick=()=>$('compositionFile').click();$('compositionFile').onchange=async()=>{const file=$('compositionFile').files[0];$('compositionFile').value='';if(file)await open({file});};
   $('compositionImport').onclick=()=>$('compositionDraftFile').click();$('compositionDraftFile').onchange=async()=>{const file=$('compositionDraftFile').files[0];$('compositionDraftFile').value='';if(!file||busy)return;locked(true);try{if(file.size>48*1024*1024)throw new Error('Session file is too large.');const session=JSON.parse(await file.text());if(editor.isDirty()&&!await confirmAction(t('Replace the current composition? Save the editing session to keep it.')))return;await loadSession({...session,parent_id:null});}catch(e){status(e.message,true);}finally{locked(false);}};
   $('compositionExport').onclick=()=>{try{const state=editor.export(),session={schema:'chaessi.composition-draft.v1',...state,settings:settings()},url=URL.createObjectURL(new Blob([JSON.stringify(session)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='chaessi-composition.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);}catch(e){status(e.message,true);}};

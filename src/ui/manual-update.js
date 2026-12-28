@@ -1,6 +1,6 @@
 // Apply only the common product changes. Online-only captions and examples stay intact.
 import { aiChapters } from './manual-ai.js';
-
+import { nextChapters, extendGuide } from './manual-next.js';
 export function updateManual(chapters) {
   const topic = id => chapters.find(c => c.id === id);
   for (const [i, lang] of ['ko', 'en', 'ja'].entries()) {
@@ -8,9 +8,9 @@ export function updateManual(chapters) {
     const text = (ko,en,ja) => [ko,en,ja][i];
     const add = (id,...values) => row(id)[2].push(text(...values));
     add('start',
-      'AI 연결은 선택 사항입니다. 처음 설치하거나 업데이트한다면 「설치·업데이트와 트레이」를 먼저 읽으세요. AI를 쓰려면 목차에서 MCP를 찾으세요.',
-      'AI is optional. For a new installation or an update, read “Install, update and use the tray” first. Look for MCP in Contents to connect an AI.',
-      'AI との連携は任意です。初回や更新時は「導入・更新とトレイ」を先にお読みください。AI を使う場合は目次で MCP を探してください。');
+      'AI 연결은 선택 사항입니다. 처음 시작할 때는 「설치·업데이트와 트레이」를, AI를 쓰려면 「AI 연결과 첫 요청」을 읽으세요.',
+      'AI is optional. Start with “Install, update and use the tray”. For AI access, see “Connect AI and send your first request”.',
+      'AI 接続は任意です。まず「導入・更新とトレイ」を、AI を使うときは「AI 接続と最初の依頼」をお読みください。');
     const models = row('models');
     models[0] = text('V5 Full·Curated와 Effort', 'V5 Full, Curated and Effort', 'V5 Full・Curated と Effort');
     models[1] = text(
@@ -26,19 +26,9 @@ export function updateManual(chapters) {
       'Try quality tags, Undesired Content (UC), character positions and quoted dialogue in Curated. To retouch the result, use it as a source from History, select V5 Full and Inpaint yourself, then paint the mask. There is no automatic switch.',
       'Curated では品質タグ、除外プロンプト（UC）、人物の位置、かぎ括弧の台詞が使えます。部分修正には履歴から結果を元画像に指定し、自分で V5 Full と Inpaint を選んでマスクを塗ります。自動切替はありません。');
     add('models',
-      'V4.5는 기존 자료만 읽을 수 있습니다. 새로 생성하려면 지원되는 V5 모델과 설정을 직접 고르세요. Vibe Transfer는 지원하지 않습니다.',
-      'V4.5 is for reading saved material only. Choose a supported V5 model and settings before generating. Vibe Transfer is unavailable.',
-      'V4.5 は保存資料の読み込み専用です。生成には対応する V5 モデルと設定を選んでください。Vibe Transfer は非対応です。');
-    const ref = row('v5-reference');
-    ref[2][0] = text(
-      '작업대에서 이미지 참조를 펼칩니다. V5 Precise는 V5 Full High의 텍스트 생성, V5 Curated의 텍스트 생성과 I2I(이미지에서 다시 그리기)에서 사용합니다.',
-      'Expand Image references in Workbench. V5 Precise works with Text to Image on V5 Full High and with Text to Image or Image to Image (I2I) on V5 Curated.',
-      '作業台の画像参照を開きます。V5 Precise は V5 Full High のテキスト生成、V5 Curated のテキスト生成と I2I（画像からの再描画）で使えます。');
-    ref[2][4] = text(
-      'Full의 I2I, Medium 또는 Inpaint로 바꾸면 카드는 남고 적용은 보류됩니다. 지원 조합에서 적용 수를 다시 확인하세요. V5 Vibe는 지원하지 않습니다.',
-      'Full I2I, Medium and Inpaint keep cards on hold. Check the ready count again in a supported mode. V5 Vibe is unavailable.',
-      'Full の I2I、Medium、Inpaint ではカードを保持したまま適用を保留します。対応モードで使用準備数を確認してください。V5 Vibe は非対応です。');
-    ref[3] = ref[3].replace('V5 Full',text('지원되는 V5 모델','a supported V5 model','対応する V5 モデル'));
+      '새 작업은 V5 Full High로 시작합니다. 모델을 알 수 없거나 지원하지 않는 자료는 자동 변환하지 않습니다. 원본을 보관하고 지원되는 작업에서 문구만 따로 사용하세요.',
+      'New work starts with V5 Full High. An unknown or unsupported model cannot be applied automatically. Keep the original and reuse its text separately in a supported draft.',
+      '新規作業は V5 Full High で始まります。不明または非対応のモデルは自動変換しません。原本を保管し、対応する下書きで文章だけを再利用してください。');
     add('characters',
       '캐릭터 카드의 「불러오기」는 저장된 이름·긍정·제외 프롬프트를 함께 교체합니다. 위치와 켜짐 상태, 모델·크기·시드는 그대로입니다. 이름까지 되돌리려면 「되돌리기」를, 다시 적용하려면 「다시 실행」을 누릅니다.',
       'Load on a character card replaces the name, positive prompt and Undesired Content together. Position, enabled state, model, size and seed stay put. Undo and Redo include the name.',
@@ -60,9 +50,9 @@ export function updateManual(chapters) {
       'Use Save for one image. For several, choose Select images. To save everything, clear search and filters, then choose Select all results, including those beyond the visible page. Press Save selected and choose one folder. Original PNGs keep existing metadata. Duplicate names get numbers.',
       '1枚なら「保存」、複数なら「画像を選択」を使います。全部保存するには検索と絞り込みを解除して「検索結果をすべて選択」を押します。未表示の結果も含みます。「選択項目を保存」でフォルダーを一度選べば元の PNG と残っているメタデータを保ち、同名なら番号を付けます。');
     add('questions',
-      'MCP 도구가 안 보이나요? Node.js 경로와 server.mjs 위치, 중복 등록 여부와 클라이언트 권한을 확인한 뒤 재시작합니다. connection_failed라면 같은 계정에서 앱을 먼저 열고 status만 다시 확인하세요.',
-      'No MCP tools? Check the Node.js and server.mjs paths, duplicate entries and client permissions, then restart the client. For connection_failed, first open the app under the same account and retry only status.',
-      'MCP ツールが見えない場合は Node.js と server.mjs のパス、重複登録、権限を確認し、クライアントを再起動します。connection_failed なら同じアカウントでアプリを開き、status だけ再確認します。');
+      'AI에 도구가 보이지 않나요? 같은 계정에서 앱을 열고 「AI 연결」에서 대상을 다시 확인합니다. 상대 앱을 완전히 종료했다가 열고 새 대화에서 상태만 물어보세요. 등록을 반복하지 마세요.',
+      'Missing tools? Open Preset under the same account, then recheck the client in Connect AI. Quit and reopen that client, start a new chat and ask only for status. Avoid duplicate registrations.',
+      'ツールが表示されない場合は同じアカウントでアプリを開き、AI 接続で対象を再確認します。接続先を完全に終了して開き直し、新しい会話で状態だけを尋ねます。重複登録を避けてください。');
     add('questions',
       'AI에 무엇을 허용하나요? 프리셋·히스토리 읽기, 이미지·문구 전송, 저장·수정·삭제 권한을 따로 검토하세요. 생성·편집에는 Anlas가 들 수 있습니다. 예상액은 보장되지 않으며 취소해도 이미 보낸 작업은 과금될 수 있습니다. 계정 조회도 외부 통신입니다.',
       'What should I allow? Review preset and History access, image and prompt transfers, writes, edits and deletion separately. Generation and edits may cost Anlas. Estimates can change, and cancellation may not prevent charges for submitted work. Account checks contact an external service.',
@@ -71,7 +61,8 @@ export function updateManual(chapters) {
       '중계기에서 큰 이미지가 끊기나요? 개발자 명세와 tools.json을 확인하고 tools/list로 현재 입력 규격을 읽어 tools/call로 호출하세요. history_chunk로 원본을 나눠 읽고 순서대로 합칩니다. 축소하거나 메타데이터를 지우지 마세요. 생성 엔진을 다시 만들 필요는 없습니다.',
       'Large image interrupted at the relay? Check the developer reference and tools.json. Discover current schemas with tools/list and invoke tools with tools/call. Read original data in ranges with history_chunk and assemble in order. Keep dimensions and metadata intact. The app already provides the generation engine.',
       '中継で大きな画像が途切れますか？ 開発者向け仕様と tools.json を確認し、tools/list で現行の入力仕様を取得して tools/call で呼びます。history_chunk で元データを分割取得して順に結合し、解像度とメタデータを維持します。生成エンジンの再実装は不要です。');
+    extendGuide(row, add, text);
   }
-  chapters.push(...aiChapters);
+  chapters.push(...aiChapters, ...nextChapters);
   return chapters;
 }

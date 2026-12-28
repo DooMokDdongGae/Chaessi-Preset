@@ -1,22 +1,41 @@
-import { access, readFile, writeFile } from "node:fs/promises";
+import { access, lstat, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
+import { createHash } from "node:crypto";
+import { historyFile, inventory, historyFolder, historyAttachments } from "./history-assets.js";
 import {
   createTimestampId,
   ensureDir,
   listDirectories,
   listFiles,
   readJsonFile,
-  removePath,
   sanitizeStoreId,
   storeError,
   toPosixPath,
   writeJsonFile,
 } from "./file-store-utils.js";
-import { buildSidecar } from "../adapters/novelai-v45-full.js";
+import { buildSidecar } from "../adapters/preset.js";
 import {
   GENERATION_MODES,
   redactPayloadAssets,
-} from "../adapters/novelai-v45-generation-modes.js";
+} from "../adapters/generation-modes.js";
+
+// Retain the original resolution for History. Only the independently
+// validated V5 crop is sent to the provider.
+export async function originalReference(input) {
+  const invalid = () => storeError(400, "invalid_reference_original", "Choose a valid original PNG up to 16,777,216 pixels.");
+  if (typeof input !== "string") throw invalid();
+  const encoded = input.replace(/^data:image\/png;base64,/, "").replace(/[\r\n]/g,"");
+  const bytes = Buffer.from(encoded,"base64");
+  if (!bytes.length || bytes.toString("base64") !== encoded) throw invalid();
+  try {
+    const image = sharp(bytes, {limitInputPixels: 16_777_216, failOn:"error"});
+    const {width,height,format,pages} = await image.metadata();
+    if (format !== "png" || pages > 1 || width * height > 16_777_216) throw invalid();
+    await image.resize(1,1).raw().toBuffer();
+    return {width,height,bytes};
+  } catch { throw invalid(); }
+}
 
 export function createGenerationStore({ rootDir }) {
   const generationsDir = path.join(rootDir, "data", "generations");
@@ -27,7 +46,7 @@ export function createGenerationStore({ rootDir }) {
     async saveGeneration({ preset, payload, imageBytes, responseInfo, mode = GENERATION_MODES.TEXT_TO_IMAGE, modeSettings = {}, sourceAssets = {}, cameraInput = null, wildcardSelection = null, backgroundLock = null }) {
       const createdAt = responseInfo.created_at ? new Date(responseInfo.created_at) : new Date();
       const date = datePart(createdAt);
-      const id = responseInfo.generation_id || createTimestampId(createdAt);
+      const id = sanitizeStoreId(responseInfo.generation_id || createTimestampId(createdAt));
       const relativeFolder = path.join("data", "generations", date);
       const absoluteFolder = path.join(rootDir, relativeFolder);
       await ensureDir(absoluteFolder);
@@ -38,6 +57,8 @@ export function createGenerationStore({ rootDir }) {
       const sourceRelativePath = sourceAssets.sourceBytes
         ? toPosixPath(path.join(relativeFolder, `${id}.source.png`))
         : null;
+      const requestSourcePath = sourceAssets.requestSourceBytes
+        ? toPosixPath(path.join(relativeFolder, id + ".request-source.png")) : null;
       const maskRelativePath = sourceAssets.maskBytes
         ? toPosixPath(path.join(relativeFolder, `${id}.mask.png`))
         : null;
@@ -46,11 +67,13 @@ export function createGenerationStore({ rootDir }) {
         : null;
       const referenceAssets = (sourceAssets.referenceAssets || []).map((reference, index) => ({
         ...reference,
+        requestPath: reference.requestBytes
+          ? toPosixPath(path.join(relativeFolder, id + ".request-reference-" + String(index+1).padStart(2, "0") + ".png")) : null,
         storedAs: toPosixPath(path.join(relativeFolder, `${id}.reference-${String(index + 1).padStart(2, "0")}.png`)),
       }));
       const storedPayload = redactPayloadAssets(payload, {
-        sourceBytes: sourceAssets.sourceBytes,
-        sourcePath: sourceRelativePath,
+        sourceBytes: sourceAssets.requestSourceBytes || sourceAssets.sourceBytes,
+        sourcePath: requestSourcePath || sourceRelativePath,
         maskBytes: sourceAssets.generationMaskBytes || sourceAssets.maskBytes,
         maskPath: generationMaskRelativePath || maskRelativePath,
         referenceAssets,
@@ -71,7 +94,6 @@ export function createGenerationStore({ rootDir }) {
       sidecar.generation.mode = mode;
       sidecar.generation.model = payload.model;
       sidecar.generation.action = payload.action;
-      if (sourceAssets.vibeUsage) sidecar.generation.vibe_transfer = sourceAssets.vibeUsage;
       sidecar.generation.width = payload.parameters.width;
       sidecar.generation.height = payload.parameters.height;
       if (mode !== GENERATION_MODES.TEXT_TO_IMAGE) {
@@ -86,6 +108,7 @@ export function createGenerationStore({ rootDir }) {
         }
         sidecar.source_assets = {
           source_image_filename: sourceRelativePath,
+          request_source_image_filename: requestSourcePath,
           mask_image_filename: maskRelativePath,
           generation_mask_image_filename: generationMaskRelativePath,
           source_info: modeSettings.source_info || {},
@@ -94,6 +117,8 @@ export function createGenerationStore({ rootDir }) {
       if (referenceAssets.length) {
         sidecar.reference_assets = referenceAssets.map((reference) => ({
           image_filename: reference.storedAs,
+          sha256: createHash("sha256").update(reference.bytes).digest("hex"),
+          request_image_filename: reference.requestPath,
           file_name: reference.file_name,
           original_width: reference.original_width,
           original_height: reference.original_height,
@@ -111,14 +136,16 @@ export function createGenerationStore({ rootDir }) {
       if (wildcardSelection) sidecar.wildcard_selection = structuredClone(wildcardSelection);
       if (backgroundLock && mode === GENERATION_MODES.INPAINT) sidecar.background_lock = structuredClone(backgroundLock);
 
-      await writeFile(path.join(absoluteFolder, `${id}.png`), imageBytes);
+      await writeFile(path.join(absoluteFolder, `${id}.png`), imageBytes, {flag:"wx"});
       if (sourceAssets.sourceBytes) await writeFile(path.join(absoluteFolder, `${id}.source.png`), sourceAssets.sourceBytes);
+      if (requestSourcePath) await writeFile(resolveGenerationPath(rootDir, requestSourcePath), sourceAssets.requestSourceBytes);
       if (sourceAssets.maskBytes) await writeFile(path.join(absoluteFolder, `${id}.mask.png`), sourceAssets.maskBytes);
       if (sourceAssets.generationMaskBytes) {
         await writeFile(path.join(absoluteFolder, `${id}.generation-mask.png`), sourceAssets.generationMaskBytes);
       }
       for (const reference of referenceAssets) {
         await writeFile(resolveGenerationPath(rootDir, reference.storedAs), reference.bytes);
+        if (reference.requestPath) await writeFile(resolveGenerationPath(rootDir, reference.requestPath), reference.requestBytes);
       }
       await writeJsonFile(path.join(absoluteFolder, `${id}.payload.json`), storedPayload);
       await writeJsonFile(path.join(absoluteFolder, `${id}.json`), sidecar);
@@ -142,15 +169,17 @@ export function createGenerationStore({ rootDir }) {
         const files = await listFiles(folder);
         for (const fileName of files.filter((name) => name.endsWith(".json") && !name.endsWith(".payload.json"))) {
           try {
-            const sidecar = await readJsonFile(path.join(folder, fileName));
-            if (sidecar.generation_id) sidecarPathById.set(sidecar.generation_id, path.join(folder, fileName));
-            items.push(toGenerationSummary(sidecar, dateDir));
+            const raw = await readFile(path.join(folder, fileName));
+            const sidecar = JSON.parse(raw);
+            if (!sidecar.generation_id || fileName !== sidecar.generation_id + ".json") continue;
+            sidecarPathById.set(sidecar.generation_id, path.join(folder, fileName));
+            items.push({...toGenerationSummary(sidecar, dateDir), version:createHash("sha256").update(raw).digest("hex")});
           } catch {
             // Ignore incomplete generation sidecars.
           }
         }
       }
-      items.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+      items.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")) || String(a.id).localeCompare(String(b.id)));
       return items;
     },
 
@@ -165,21 +194,32 @@ export function createGenerationStore({ rootDir }) {
       return sidecar;
     },
 
+    async describeGenerationAssets(id, record = null) {
+      record ??= await this.getGeneration(id);
+      if (record.generation_id !== sanitizeStoreId(id)) throw storeError(404,"generation_not_found","Generation not found.");
+      return inventory(rootDir, path.dirname(await findGenerationSidecarPath(id)), record);
+    },
+
+    async readGenerationAsset(id, asset = 'image', index = 0) {
+      const record = await this.getGeneration(id);
+      const folder = path.dirname(await findGenerationSidecarPath(id));
+      const candidate = await historyFile(rootDir, folder, record, asset, index);
+      if (!candidate.file) throw storeError(404,'missing_asset','Requested image unavailable: '+candidate.status);
+      return readFile(candidate.file);
+    },
+
     // Image, source and masks of one record, for the fixed-background pair export.
     async readGenerationAssets(id) {
       const generationId = sanitizeStoreId(id);
       const sidecarPath = await findGenerationSidecarPath(generationId);
       const sidecar = await readGenerationSidecar(sidecarPath);
       if (sidecar.generation_id !== generationId) throw storeError(404, "generation_not_found", "Generation not found.");
-      const item = toGenerationSummary(sidecar, path.basename(path.dirname(sidecarPath)));
-      const read = async (storedPath) => (storedPath ? readFile(resolveGenerationPath(rootDir, storedPath)).catch(() => null) : null);
-      return {
-        sidecar,
-        image: await read(item.image_path),
-        source: await read(sidecar.source_assets?.source_image_filename),
-        mask: await read(sidecar.source_assets?.mask_image_filename),
-        generationMask: await read(sidecar.source_assets?.generation_mask_image_filename),
-      };
+      const result = {sidecar};
+      for (const asset of ['image','source','mask','generationMask']) {
+        const {file} = await historyFile(rootDir, path.dirname(sidecarPath), sidecar, asset, 0);
+        result[asset] = file ? await readFile(file).catch(() => null) : null;
+      }
+      return result;
     },
 
     async deleteGeneration(id) {
@@ -264,35 +304,67 @@ export function createGenerationStore({ rootDir }) {
       sidecarPathById.delete(generationId);
       throw storeError(404, "generation_not_found", "Generation not found.");
     }
-    const dateDir = path.basename(path.dirname(sidecarPath));
-    const item = toGenerationSummary(sidecar, dateDir);
-    const storedPaths = [item.image_path, item.payload_path];
-    if (sidecar?.source_assets?.source_image_filename) storedPaths.push(sidecar.source_assets.source_image_filename);
-    if (sidecar?.source_assets?.mask_image_filename) storedPaths.push(sidecar.source_assets.mask_image_filename);
-    if (sidecar?.source_assets?.generation_mask_image_filename) {
-      storedPaths.push(sidecar.source_assets.generation_mask_image_filename);
+    const folder = await historyFolder(rootDir, path.dirname(sidecarPath), sidecar);
+    const unsafe = () => storeError(400, "invalid_generation_path", "Generation storage path is invalid.");
+    const assets = [path.join(folder,generationId+".png"),path.join(folder,generationId+".payload.json")];
+    for (const [stored,suffix] of historyAttachments(sidecar)) {
+      const expected = path.join(folder,generationId+suffix);
+      if (typeof stored !== "string" || path.resolve(rootDir,stored) !== expected) throw unsafe();
+      assets.push(expected);
     }
-    for (const reference of sidecar?.reference_assets || []) {
-      if (reference?.image_filename) storedPaths.push(reference.image_filename);
-    }
-    if (sidecar?.source_assets?.request_source_image_filename) storedPaths.push(sidecar.source_assets.request_source_image_filename);
-    for (const key of ['manual_mask_image_filename', 'apply_mask_image_filename']) if(sidecar?.source_assets?.[key]) storedPaths.push(sidecar.source_assets[key]);
-    for (const variant of sidecar?.image_operation?.variants || []) {
-      if (variant.image_filename) storedPaths.push(variant.image_filename);
-    }
-    for (const receipt of sidecar?.image_operation?.provider_receipt_files || []) storedPaths.push(receipt);
+    const receipts = sidecar.image_operation?.provider_receipt_files ?? [];
+    if (receipts.length) assets.push(...await ownedReceipts(sidecar,receipts,unsafe));
 
     // Validate every sidecar-provided path before deleting any file. Keep the
     // sidecar until last so an interrupted deletion can be retried safely.
-    const assetPaths = [...new Set(storedPaths.map((storedPath) => resolveGenerationPath(rootDir, storedPath)))];
-    for (const assetPath of assetPaths) await removePath(assetPath);
-    await removePath(sidecarPath);
+    const assetPaths = new Set(assets);
+    for (const file of assetPaths) {
+      try {
+        if (!(await lstat(file)).isFile() || path.relative(file, await realpath(file))) throw unsafe();
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+    for (const file of assetPaths) await rm(file, {force:true});
+    await rm(sidecarPath, {force:true});
     sidecarPathById.delete(generationId);
     return {
       id: generationId,
       deleted: true,
       delete_mode: "image_sidecar_payload_mode_assets",
     };
+  }
+
+  async function ownedReceipts(sidecar,receipts,unsafe) {
+    if (!Array.isArray(receipts)) throw unsafe();
+    const files = receipts.map(value => resolveGenerationPath(rootDir,value));
+    const capture = path.basename(files[0]).split(".receipt-")[0];
+    if (!/^\d{4}-\d{2}-\d{2}_\d{6}_[a-f0-9]{6}$/.test(capture)) throw unsafe();
+    const dir = path.resolve(generationsDir,capture.slice(0,10));
+    for (const file of files) {
+      if (path.dirname(file)!==dir || !path.basename(file).startsWith(capture+".receipt-") ||
+          !/\.receipt-(response\.bin|metadata|(?:original|image|mask)\.png)$/.test(file)) throw unsafe();
+    }
+    if (capture === sidecar.generation_id) return files;
+    if (sidecar.image_operation.provider_receipt_id !== undefined) throw unsafe();
+    // Earlier captures were assigned an independent ID. Verify the complete
+    // manifest and reject references shared with any other saved operation.
+    const manifest = path.join(dir,capture+".receipt-metadata");
+    if (!files.includes(manifest) || await realpath(manifest).catch(()=>null) !== manifest) throw unsafe();
+    const metadata = await readJsonFile(manifest).catch(()=>null);
+    if (!metadata || !metadata.source_sha256 || metadata.source_sha256 !== sidecar.image_operation.input_sha256 ||
+        metadata.tool !== sidecar.image_operation.tool || JSON.stringify(metadata.files) !== JSON.stringify(receipts)) throw unsafe();
+    for (const date of await listDirectories(generationsDir)) {
+      const directory = path.join(generationsDir,date);
+      for (const file of await listFiles(directory)) {
+        if (!/^[a-zA-Z0-9_-]+\.json$/.test(file) || file === sidecar.generation_id+".json") continue;
+        const other = await readJsonFile(path.join(directory,file)).catch(()=>null);
+        const claimed = other?.image_operation?.provider_receipt_files;
+        if (other?.generation_id === capture || (Array.isArray(claimed) && claimed.some(
+          value => typeof value === "string" && files.some(asset=>!path.relative(asset,path.resolve(rootDir,value)))))) throw unsafe();
+      }
+    }
+    return files.filter(file=>file!==manifest).concat(manifest);
   }
 
   async function findGenerationSidecarPath(generationId) {
@@ -331,6 +403,7 @@ export function createGenerationStore({ rootDir }) {
 
   async function readGenerationSidecar(sidecarPath) {
     try {
+      if (path.relative(sidecarPath, await realpath(sidecarPath))) throw new Error("Unsafe sidecar.");
       return await readJsonFile(sidecarPath);
     } catch {
       throw storeError(404, "generation_not_found", "Generation not found.");
@@ -340,12 +413,14 @@ export function createGenerationStore({ rootDir }) {
 
 function toGenerationSummary(sidecar, dateDir) {
   const id = sidecar.generation_id;
+  const prefix = typeof id === "string" && id.match(/^(\d{4}-\d{2}-\d{2})_/)?.[1];
+  const payloadDate = prefix && sidecar.output?.image_filename === "data/generations/"+prefix+"/"+id+".png" ? prefix : dateDir;
   return {
     id,
     created_at: sidecar.created_at,
     image_path: sidecar.output?.image_filename || toPosixPath(path.join("data", "generations", dateDir, `${id}.png`)),
     sidecar_path: sidecar.output?.sidecar_filename || toPosixPath(path.join("data", "generations", dateDir, `${id}.json`)),
-    payload_path: toPosixPath(path.join("data", "generations", dateDir, `${id}.payload.json`)),
+    payload_path: toPosixPath(path.join("data", "generations", payloadDate, `${id}.payload.json`)),
     model: sidecar.generation?.model,
     logical_model: sidecar.generation?.logical_model,
     effort: sidecar.generation?.effort || (String(sidecar.generation?.model).includes("-medium") ? "medium" : String(sidecar.generation?.model).includes("diffusion-5") ? "high" : null),

@@ -25,7 +25,7 @@ export function encryptedSigningKey(filename, passphraseFd) {
 }
 
 export async function writeSignedFiles(directory, entries) {
-  // Each signing operation requires a fresh artifact location. Partial sets fail closed at Reader.
+  // Each signing operation requires a fresh artifact location. An incomplete set cannot be distributed.
   await fsp.mkdir(directory,{recursive:true});
   for (const name of Object.keys(entries)) {
     if (path.basename(name)!==name) throw new Error('Unsafe output name');

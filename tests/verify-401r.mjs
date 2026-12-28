@@ -1,12 +1,13 @@
 import { fork } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { once } from "node:events";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { chromium } from "playwright";
+import { chromium, _electron } from "playwright";
 import { NOVELAI_V5_FULL_MODEL as full, NOVELAI_V5_CURATED_MODEL as curated } from "../src/state/model-profiles.js";
 
 const folder = await mkdtemp(join(tmpdir(), "preset-401r-"));
@@ -30,8 +31,25 @@ try {
   const base = "http://127.0.0.1:" + port;
   const get = async route => (await fetch(base + route)).json();
   const post = async (route, body) => fetch(base + route, {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
-  browser = await chromium.launch({channel:"chrome", headless:true});
-  const page = await browser.newPage({viewport:{width:1600,height:980}, serviceWorkers:"block"});
+  let page;
+  if (process.env.CHAESSI_V5_ELECTRON === "1") {
+    const fixture = join(folder, "isolated-ui.cjs");
+    await writeFile(fixture, [
+      "const {app, BrowserWindow} = require('electron');",
+      "app.setPath('userData', __dirname);",
+      "app.whenReady().then(() => {",
+      "  const win = new BrowserWindow({width:1600,height:980,useContentSize:true,show:false,webPreferences:{backgroundThrottling:false}});",
+      "  win.loadURL('about:blank');",
+      "});",
+    ].join("\n"));
+    browser = await _electron.launch({ executablePath: createRequire(import.meta.url)("electron"),
+      args: ["--user-data-dir=" + folder, fixture], cwd: folder,
+      env: {SystemRoot:process.env.SystemRoot, TEMP:folder, TMP:folder, APPDATA:folder, LOCALAPPDATA:folder, USERPROFILE:folder} });
+    page = await browser.firstWindow();
+  } else {
+    browser = await chromium.launch({channel:"chrome", headless:true});
+    page = await browser.newPage({viewport:{width:1600,height:980}, serviceWorkers:"block"});
+  }
   await page.route("**/*",route => route.request().url().startsWith(base + "/") ? route.continue() : route.abort());
   const errors = [];
   page.on("pageerror", e => {errors.push(e.message);console.log(e.message);});
@@ -49,13 +67,24 @@ try {
   await page.waitForFunction(()=>document.querySelector("#presetName")?.value);
   assert.equal(await value("#paramModel"),full);
   const defaultPreset = (await get("/api/preset/default")).preset;
+  assert.deepEqual([defaultPreset.params.model,defaultPreset.params.effort,defaultPreset.params.scale],[full,"high",7]);
+  const language = await value("#uiLanguage");
+  const options = id => page.locator(id+" option").evaluateAll(items=>items.map(item=>item.value));
+  for (const locale of ["ko","en","ja",language]) {
+    await page.locator("#uiLanguage").selectOption(locale);
+    await page.waitForFunction(locale=>document.documentElement.lang===locale,locale);
+    assert.deepEqual(await options("#paramModel"),[full,curated]);
+    assert.deepEqual(await options("#historyModelFilter"),["",full,curated]);
+    assert.deepEqual([await value("#paramModel"),await value("#paramEffort"),await value("#paramScale")],[full,"high","7"]);
+  }
+  pass("Full High defaults and model choices in Korean, English and Japanese");
   await set("#basePrompt","studio, clouds");
   await set("#paramSeed","78921");
   await choose(curated);
   assert.equal(await value("#paramModel"),curated);
   assert.ok(await page.locator("#effortField").evaluate(el=>el.hidden));
   assert.ok(await page.locator('[data-generation-mode="inpaint"]').isDisabled());
-  pass("Curated selected, no Medium or V4.5 fallback");
+  pass("Curated selected, no Medium or model fallback");
   let index=0;
   const generate = async (model, action) => {
     const done = page.waitForResponse(r=>r.url().endsWith("/api/novelai/generate"),{timeout:20000});
@@ -196,14 +225,14 @@ try {
   assert.deepEqual(await snapshot(),state.map(([key,v,checked])=>[key,key==="name" ? a.name : v,checked]));
   assert.equal(await readFile(legacyPath,"utf8"),old);
   pass("Slot Load applies name, Add retains it, settings, coordinates and original file are unchanged");
-  const legacy=structuredClone(defaultPreset);legacy.params.model="nai-diffusion-4-5-full";
+  const legacy=structuredClone(defaultPreset);legacy.params.model="unsupported";
   const rejected=await post("/api/novelai/prepare",{preset:legacy});
   assert.equal(rejected.status,400);
   legacy.params.model=curated;
   assert.equal((await post("/api/novelai/prepare",{preset:legacy,mode:"inpaint"})).status,400);
   const section=await (await post("/api/base-prompts",{preset:{name:"section",prompt:"P",undesired:"N",params:{seed:8}}})).json();
   assert.equal(section.preset.undesired,"N");assert.equal(section.preset.prompt,"P");assert.ok(!section.preset.params);
-  pass("V4.5 and fallback rejected, isolated Base section");
+  pass("Unsupported model and Curated Inpaint rejected, isolated Base section");
 
   const ref = await sharp({create:{width:1024,height:1024,channels:3,background:"#304050"}}).png().toBuffer();
   const candidate=structuredClone(defaultPreset);

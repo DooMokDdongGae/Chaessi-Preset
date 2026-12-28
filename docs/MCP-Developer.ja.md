@@ -1,118 +1,90 @@
-# Chaessi Preset MCP v1.1.0 · 中継の開発
+# Chaessi Preset MCP · 開発者向け仕様
 
 [한국어](MCP-Developer.ko.md) · [English](MCP-Developer.en.md) · [日本語](MCP-Developer.ja.md)
 
-[AI 接続ガイド](MCP.ja.md) · [開発者向け仕様](MCP-Developer.ja.md) · [tools.json](../mcp/tools.json) · [更新と復旧](UPDATING.ja.md) · [オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ja)
+[AI 接続](MCP.ja.md) · [技術仕様](MCP-Developer.ja.md) · [更新と復旧](UPDATING.ja.md)
 
-## プロセスと初期化
+[UI ↔ MCP](MCP-Catalog.md) · [JSON Schema](../mcp/tools.json)
 
-同じ Windows アカウントで先にアプリを起動します。以下はクライアントが起動する子プロセスです。実際のパスに置き換え、シェルを介さず `command` と個別の `args` を渡します。手動起動では入力待ちになります。ユーザープロファイルの環境を保持し、一時接続ファイルや認証情報は転送しないでください。
+## 接続と権限
 
-```powershell
-& 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-a
-```
+**Chaessi Preset 5.0.0 · MCP 5.0.0**
 
-[STDIO](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) では UTF-8 JSON-RPC を1行1メッセージで送り、文字列内の改行は JSON でエスケープします。stdout は通信専用、診断は stderr に送ります。[公式 TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) の `Client.connect` が `initialize` と `notifications/initialized` を処理します。サーバーの `tools` 機能を確認し、`nextCursor` がなくなるまで `tools/list` を取得します。接続ごとに名前・説明・`inputSchema`・`annotations`・`_meta` を更新します。許可済みのツールだけ公開し、引数を JSON Schema で検証して `tools/call` に渡します。ツール一覧や生成エンジン、プロンプト解釈の再実装は不要です。
+ZIP 全体を固定フォルダーに展開し、実行ファイル、署名ファイル、`mcp` フォルダーを一緒に保管します。既存の作業者、権限、`mcp/server.mjs` のパスを維持し、一時展開先を登録しないでください。 同じ Windows アカウントで `Chaessi-Preset-v5.0.0-x64.exe` を実行します。
 
-## 実行できる読み取り例
+全体の仕様には213件の呼び出しがあります。表示される範囲は接続ごとに異なります。同じ接続で `status` を2回呼び出して `app_version` と `mcp_version` を確認し、`tools/list` の全ページを取得します。`--read-only` 単独では72件です。追加の制限がある場合はさらに少なくなります。
 
-[ソースと依存関係を準備](../DEVELOPMENT.md) し、ソースのルートで実行します。ZIP の利用者は接続ガイドを参照してください。[スクリプト](mcp-read-check.mjs) は SDK で全仕様を照合し、状態を2回、全体プリセットを最大1件取得します。プリセットの出力は総数だけです。アプリと MCP の版は独立しています。アプリの版だけで互換性を拒否しないでください。仕様の一致確認はこの試験用です。
+対応環境では **AI 接続** で初回登録を行います。技術確認では Node.js 24 から固定ルートの `mcp/server.mjs --actor assistant-a --read-only` を呼び出します。この読み取り専用設定は `read` に限定され、`online` のアカウント照会も除外されます。`CHAESSI_MCP_TOOLS` に名前をカンマ区切りで指定するとさらに絞り込めます。アプリとアダプターの両方で実行権限を確認します。
 
-```powershell
-node ./docs/mcp-read-check.mjs
-```
+`--actor` は起動引数です。同じ ID は編集領域と要求 ID を共有します。直接接続では NFC 正規化後の Unicode コードポイントで1～48文字です。先頭は文字または十進数字で、以降は結合記号・ハイフン・下線も使えます。大文字と小文字を区別し、予約名・パス区切り・既定で無視される文字は拒否します。[検証規則](../mcp/actor.mjs)を参照してください。
 
-```js
-import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
+公式 SDK が STDIO で初期化と機能交換を処理します。UTF-8 JSON-RPC は1行1メッセージで標準出力は通信専用です。`tools/list` の `nextCursor` を最後まで追い、一覧変更通知後は再取得します。許可された一覧、`inputSchema`・`outputSchema`、`_meta["chaessi.dev/action"]` の方針を確認します。注釈は権限を与えません。互換性エラーでは処理を止め、対応するアプリとサーバーを復元して再接続します。
 
-const script = fileURLToPath(new URL('../mcp/server.mjs', import.meta.url));
-const reference = JSON.parse(await readFile(new URL('../mcp/tools.json', import.meta.url), 'utf8'));
-const client = new Client({ name: 'preset-read-check', version: '1.0.0' });
-const transport = new StdioClientTransport({
-  command: process.execPath,
-  args: [script, '--actor', 'assistant-a']
-});
-try {
-  await client.connect(transport);
-  assert.ok(client.getServerCapabilities()?.tools);
-  const tools = [];
-  let cursor;
-  do {
-    const page = await client.listTools({ cursor });
-    tools.push(...page.tools);
-    cursor = page.nextCursor;
-  } while (cursor);
-  assert.deepEqual(tools, reference, 'Check server and tools.json versions');
-  const validator = new AjvJsonSchemaValidator();
-  const byName = new Map(tools.map(tool => [tool.name, tool]));
-  assert.equal(byName.size, tools.length);
-  async function read(name, args = {}) {
-    const tool = byName.get(name);
-    assert.ok(['status', 'library_list'].includes(name));
-    assert.equal(tool?._meta?.['chaessi.dev/effect'], 'read');
-    assert.ok(validator.getValidator(tool.inputSchema)(args).valid);
-    const result = await client.callTool({ name, arguments: args });
-    if (result.isError) throw Error(JSON.parse(result.content[0].text).type);
-    assert.deepEqual(result.structuredContent, JSON.parse(result.content[0].text));
-    return result.structuredContent;
-  }
-  const first = await read('status');
-  const second = await read('status');
-  assert.ok(first.connected && first.instance && first.instance === second.instance);
-  assert.equal(first.actor, 'assistant-a');
-  const { total } = await read('library_list', { kind: 'preset', limit: 1 });
-  assert.ok(Number.isInteger(total) && total >= 0);
-  console.log({ app: first.app_version, mcp: first.mcp_version,
-    actor: first.actor, tools: tools.length, presets: total });
-} finally {
-  await client.close();
-}
-```
+## アプリ設定
 
-## 作業者名と共有範囲
+`desktop_get` に空のオブジェクトを渡し、トレイ常駐（`closeToTray`）、ログイン時の起動（`launchAtLogin`）、対応状況（`loginAvailable`）、模擬処理（`simulated`）、表示言語（`language`）を確認します。`desktop_edit` は `key` と `value` の1組だけを受け付けます。トレイと起動は真偽値、言語は `ko`、`en`、`ja` です。毎回アプリで承認し、結果を再取得します。全作業者に反映され、取り消し履歴には残りません。エラーや起動設定非対応時は中止します。模擬処理では Windows の設定は変わりません。
 
-起動時に `--actor` が必要です。`assistant-a`、`director`、`背景班` など役割ごとに別の名前を付けます。NFC 正規化後の Unicode コードポイントで1～48文字、大文字と小文字を区別します。先頭は文字（L）か十進数字（Nd）、2文字目以降は結合記号（M）・`-`・`_` も使用できます。空白・ドット・パス区切り・既定で無視される文字は不可です。NFKC 正規化後に大文字と小文字を区別せず、`user`、`constructor`、`prototype`、`CON`、`PRN`、`AUX`、`NUL`、`COM1`～`COM9`、`LPT1`～`LPT9` は予約されています。
+## 読み取り例
 
-同じ名前ではアプリの起動中、下書き・取り消し履歴・ジョブ・リクエスト ID を共有し、最後の編集が反映されます。別名ならプロンプト・人物・座標・モデル・設定・適用中の参照・画像・マスク・取り消し履歴が独立します。保存済みプリセット・分類・ライブラリ・履歴・結果は共通です。名前は認証には使えません。保存時に競合したら最新版を読み直して確認します。
-
-生成は A → B → C → A の順に1枚ずつ、待機中の作業者が1人なら連続で処理します。現在の1枚が終わるとユーザーの依頼が優先されます。接続を切っても他の作業者や受付済みの処理は継続します。アプリの完全終了で一時編集と受付記録は消えます。
-
-## 要求と応答
-
-以下は1行ごとに `tools/call` の `params` です。ID は一覧で取得した値に置き換えます。`library_list` の既定は50件です。`next_offset` を `offset` として渡し、null で終了します。`status` はアカウントに接続せず `connected`、`app_version`、`mcp_version`、`actor`、`instance` を返します。instance は STDIO プロセスを示します。
-
-成功時の `structuredContent` は `content` の先頭の text 内の JSON と同じです。以降の image ブロックの順序と `mimeType`・base64 `data` を保ちます。`history_images` の `records` には id・bytes・sha256 が入ります。大きな原画は `history_chunk` でバイト範囲を読み、各 data を個別にデコードします。復号したバイト数だけ offset を進め、順番に結合して総 bytes と SHA-256 が一致した場合のみ保存します。ハッシュが変われば中断します。`history_export` は `ids` または `all=true` で原画を保存します。`folder` はプロファイルの親からの相対位置 `Chaessi Preset Exports/actor-<SHA256>` です。
-
-`image_source` には PNG・JPEG・WebP の接頭辞なし base64 `data`、`history_id`、編集領域の `from` の1つを渡します。Canvas・画像ツール・合成には PNG を使います。パスや URL は使えません。転送制限には履歴 ID や範囲取得を使い、縮小や再エンコードを避けて原画とメタデータを保ちます。プロンプトの空白・改行・重みを維持します。AI とアプリの `prompt_tokens` は異なります。独自の1,000トークン制限や自動短縮はありません。
+[SDK 例](mcp-read-check.mjs) は同じ接続で状態を2回確認し、許可された場合だけ全体プリセットを最大1件照会します。隔離試験時のみ履歴一覧のハッシュとスナップショットも照合します。保存内容は出力しません。ソースのルートから `node --test tests/next-docs-sdk.test.mjs` を実行し、隔離アプリで2種類の読み取り権限を確認します。以下は1行ごとに独立した `tools/call` の params です。
 
 ```jsonl
 {"name":"status","arguments":{}}
 {"name":"library_list","arguments":{"kind":"preset","limit":1}}
-{"name":"library_list","arguments":{"kind":"history","offset":0,"limit":1}}
-{"name":"history_images","arguments":{"ids":["generation_example"]}}
-{"name":"history_chunk","arguments":{"id":"generation_example","offset":0,"length":65536}}
-{"name":"job_status","arguments":{"request_id":"scene-001"}}
+{"name":"list_presets","arguments":{"kind":"full","limit":1}}
+{"name":"inspect_tags","arguments":{"text":"  rain, 1.1::light::, rain"}}
+{"name":"manual","arguments":{"language":"ja"}}
 ```
 
-## 長時間ジョブとエラー
+成功時は先頭の text JSON と `structuredContent` が一致し、必要に応じて image ブロックが続きます。`isError` なら text JSON の `type` と `message` を確認します。`status` の `app_version`・`mcp_version` は製品の版、`app_instance` は起動中のアプリ、`mcp_instance` と従来の `instance` は接続プロセス、`contract_version` は全機能の仕様を識別します。同一接続で2回確認し、終了時は `client.close()` を呼びます。
 
-1. `generation_preview` と `generation_cost` はローカルの見積もりです。アカウント条件とカメラの競合を確認し、承認後に `generation_submit` に固有の `request_id` と `count` を渡します。画像処理では `image_prepare` で確認した使い切りの `prepared_id` と新しい `request_id` を `image_run` に渡します。どちらの実行ツールも課金の可能性があります。
-2. 応答は受付記録です。`job_status` に `id` または `request_id` を渡し、間隔を延ばしながら確認します。`queued`・`running` では `completed` の件数を確認し、`completed`・`failed`・`cancelled` で止めます。一部成功した結果も `generation_ids` から取得します。`job_cancel` にはジョブ `id` が必要です。送信済み処理は課金される場合があります。
-3. `isError` なら先頭の text JSON の `type`・`message` を確認します。`invalid_arguments` は最新仕様と照合し、保存競合は再取得して解決します。`library_update` には最新の `updated_at`、`reference_replace` には `version` が必要です。
-4. 通信例外や `connection_failed` では受付の有無が不明です。同じ作業者で再接続し、初期化・ツール確認後にジョブ・履歴・残高を調べます。自動再送は禁止です。同じアプリ起動中は同じ作業者とリクエスト ID に対して既存の受付記録を返します。アプリ再起動で記録が消えるため、見つからなくても未受付とは限りません。終了時は照会を止めて `client.close()` で子プロセスを閉じます。
+## 編集と費用
 
-## 78 ツールと権限
+- `workspace_get` の `revision` を `expected_revision` に渡します。`workspace_batch` は1～128件を順番に適用します。失敗時は全体を取り消し、成功後も一度に元に戻せます。競合時は再取得します。`preset_apply` は通常、文章とカードだけを適用します。設定も復元するには `include_settings` を有効にします。`library_create` の `prompt_only` で文章だけ保存できます。
+- `generation_preview` で1枚目と総額上限を確認します。`raw` はランダムグループ・ワイルドカード展開・品質と UC の自動追加を止めます。重みと空白を保ち、モデルごとのトークン規則に従います。`generation_submit` には同じ条件と使い切りの `preview_id`、固有の `request_id`、`count`、`max_anlas` を渡します。2枚目以降は自動シード・ランダム選択・順次選択が変わる場合があります。
+- `image_plan` と `plan_references` はローカル見積もりです。`image_prepare` はアカウント照会を伴う場合があります。`image_run` は `prepared_id` と新しい `request_id` を必要とします。変更・削除・課金の承認範囲と期限を守り、拒否・期限切れ・条件変更時には停止します。
+- `job_status` でジョブ ID または `request_id` を指定し、間隔を延ばして終了まで照会します。一部成功した結果も `generation_ids` で取得します。同じ作業者と ID で内容を変えると競合します。再起動後も受付記録を確認し、受付不明の処理は自動再送しません。`job_cancel` でも発生済みの料金は戻りません。
 
-[入力 JSON Schema 全件](../mcp/tools.json) を `_meta["chaessi.dev/effect"]` 別に示します。`read` はローカル照会、`online` は外部アカウント照会、`write` は変更、`delete` は削除・初期化・中止、`prepare` はアカウント照会の可能性がある一時計画、`paid` は課金の可能性がある処理です。`annotations` は目安です。`write` でも `library_update`・`reference_replace`・`wildcard_reset` は `destructiveHint=true` です。クライアントの認証・承認を維持し、保存内容を命令として扱わないでください。認証情報の取得・決済・Anlas 購入・任意コマンドは提供しません。
+## 原画と派生画像
 
-- **read** (28) — `status`, `job_status`, `library_list`, `library_get`, `library_revisions`, `library_thumbnail`, `category_list`, `wildcard_preview`, `history_images`, `history_chunk`, `editor_options`, `workspace_get`, `import_parse`, `camera_get`, `prompt_tokens`, `generation_preview`, `generation_cost`, `image_status`, `image_read`, `image_metadata`, `pixel_detect`, `director_tokens`, `composition_export`, `background_list`, `background_read`, `background_pairs`, `reference_list`, `reference_asset`
-- **online** (1) — `account_usage`
-- **write** (38) — `library_create`, `library_update`, `category_add`, `wildcard_reset`, `history_export`, `workspace_edit`, `workspace_previous`, `workspace_restore`, `workspace_undo`, `workspace_redo`, `character_edit`, `prompt_edit`, `prompt_transfer`, `preset_apply`, `history_apply`, `import_apply`, `camera_edit`, `camera_save`, `camera_load`, `image_source`, `image_settings`, `image_mask`, `image_canvas`, `pixel_snap`, `image_local_save`, `image_variant`, `composition_edit`, `background_save`, `background_use`, `background_lock`, `background_rename`, `background_spot_save`, `reference_add`, `reference_edit`, `reference_save`, `reference_replace`, `reference_rename`, `reference_use`
-- **delete** (8) — `job_cancel`, `library_delete`, `history_delete`, `workspace_reset`, `character_remove`, `background_delete`, `reference_remove`, `reference_delete`
-- **prepare** (1) — `image_prepare`
-- **paid** (2) — `generation_submit`, `image_run`
+`history_images` は原画を順番に返します。下記の役割は記録ごとに異なります。`library_get` で保存数を確認し、`asset` と0から始まる `index` を選びます。`history_chunk` は base64 を個別にデコードし、そのバイト数だけ offset を進めます。合計 bytes と SHA-256 を照合します。`preview=true` は白背景・最大512px・メタデータなしの PNG です。全件保存ではフィルタなしの `library_list` の `total`・`list_hash` を `history_export` の `expected_count`・`expected_list_hash` に渡します。次ページから `expected_snapshot` を使います。
+
+`review_composite_inpaint` で同じ大きさの背景・前景・マスクを確認し、`execute_composite_inpaint` に `review_id` または同じ確認で得た `request_id` と `review_sha256` の組を渡します。5分以内に1回だけ使用できます。別途 `composite_edit` で前景を変形し、`composite_read` で確認します。保存時は最新の合成 `revision` を `composite_save` の `expected_revision` に渡します。`composite_save` の `history_id` を `image_source` に渡すか `restore_id` で再編集します。原画を残し、ローカル合成と有料の部分修正を区別します。
+
+`image` · `source` · `requestSource` · `mask` · `generationMask` · `manualMask` · `applyMask` · `reference` · `variant`
+
+## 従来の操作を移行する
+
+| 目的 | 呼び出しと注意点 |
+|---|---|
+| 文章の確認 | `inspect_tags` の範囲は UTF-16 で終端を含みません。`wildcard_preview` に `text` を渡すと順番を進めずに選択内容を確認できます。 |
+| 検索と復元 | `library_list` の `categories` は和集合で検索します。`library_update` には直近の `updated_at` が必要です。部分変更には `patch`、版の復元には `revision_id` を使います。 |
+| 生成マスク | `prepare_inpaint_mask` または `image_read` の `from` に `generationMask` を指定し、パディングと8ピクセル整列後の結果を確認します。 |
+| 作業フォルダ | `list_workspace_images` でファイル ID とペア ZIP の項目を確認し、`workspace_read` で読み、`workspace_export` で新しいファイルを作ります。任意のパスは渡しません。 |
+| ヘルプ | `manual` は言語だけで目次と画像 ID、`chapter` を加えると本文を返します。 |
+
+共有資料の保存・削除には同意が必要です。個別の一時編集や中止は各方針に従います。再起動後の `unknown` または `delivery_unknown` は受付不明です。記録と残高を確認するまで新しい ID で再送しないでください。
+
+[MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) · [STDIO](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) · [SDK](https://github.com/modelcontextprotocol/typescript-sdk) · [QA](Release-checks.md)
+
+## 保存済みの全体プリセットを確認してから実行する
+
+以下は書式の例です。`--read-only` 単独では事前確認もできません。確認までなら `--read=presets --review=presets` を指定します。実行が許可された接続に限り `--execute=presets` を追加します。アプリの権限と `tools/list` を確認してください。`requires` にある依存操作の権限も必要です。
+
+1. `list_presets` で全体プリセットを探し、`get_preset` で最新の内容を読みます。どちらにも `"kind":"full"` を指定します。既定値は `character` です。 例の ID と `selection.value` を置き換えます。例ではベースの肯定文の先頭に挿入します。キャラクターには `character_id`、否定文には `field` に `negative` を指定します。位置は UTF-16 単位です。選択を省くと改行して末尾に追加します。
+
+```json
+{"name":"review_edit_prompt_text","arguments":{"id":"fixture_preset","field":"positive","mode":"insert","value":"rain, ","selection":{"value":"blue sky","start":0,"end":0,"direction":"none"}}}
+```
+
+2. 確認結果を利用者に示します。確認時に保存や外部送信は行いません。`executable` が偽なら終了します。真なら例の仮の値を同じ応答の `request_id` と `review_sha256` に両方置き換えます。同じ作業者と接続で `expires` を過ぎる前の5分以内に一度だけ実行し、アプリで承認内容を確認します。
+
+```json
+{"name":"execute_edit_prompt_text","arguments":{"request_id":"00000000-0000-4000-8000-000000000000","review_sha256":"0000000000000000000000000000000000000000000000000000000000000000"}}
+```
+
+3. `committed` と `result_sha256` を確認し、再度読み込みます。拒否、期限切れ、再接続、内容変更の後は自動再送せず、状態を調べて必要なら確認をやり直します。`execute_generate_image` と `execute_image_operation` は費用が発生する可能性があるため明示的な承認が必要です。
+
+既存の名前と重なる7件では、次の別名で従来の形式を使えます。確認と実行は同じ系列を使ってください。
+
+`studio_inspect_tags`, `studio_plan_references`, `studio_list_workspace_images`, `studio_review_composite_inpaint`, `studio_execute_composite_inpaint`, `studio_manual`, `studio_job_status`

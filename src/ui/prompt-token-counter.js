@@ -2,27 +2,11 @@ import { curatedPrompt } from "../adapters/curated-prompt.js";
 import { NOVELAI_V5_CURATED_MODEL, getModelProfile } from "../state/model-profiles.js";
 import { applyQualityToPrompt } from "../adapters/novelai-v5-full.js";
 
-export const NOVELAI_V45_FULL_TOKEN_PROFILE = Object.freeze({
-  model: "nai-diffusion-4-5-full",
-  tokenizer: "google-t5-small-compatible",
-  promptLimit: 512,
-  randomCombinationLimit: 256,
-  qualitySuffix: ", very aesthetic, masterpiece, no text",
-  ucPresets: Object.freeze([
-    "lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page",
-    "lowres, artistic error, scan artifacts, worst quality, bad quality, jpeg artifacts, multiple views, very displeasing, too many watermarks, negative space, blank page",
-    "{worst quality}, distracting watermark, unfinished, bad quality, {widescreen}, upscale, {sequence}, {{grandfathered content}}, blurred foreground, chromatic aberration, sketch, everyone, [sketch background], simple, [flat colors], ych (character), outline, multiple scenes, [[horror (theme)]], comic",
-    "lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page, @_@, mismatched pupils, glowing eyes, bad anatomy",
-    "",
-  ]),
-});
-
 export const NOVELAI_V5_FULL_TOKEN_PROFILE = Object.freeze({
   model: "nai-diffusion-5-full",
   tokenizer: "qwen35-compatible",
   promptLimit: 1471,
   randomCombinationLimit: 256,
-  qualitySuffix: "",
   qualitySuffixes: Object.freeze({ none: "", standard: "very aesthetic, masterpiece, no text", light: "very aesthetic, amazing quality, no text" }),
   ucPresets: Object.freeze([
     "lowres, artistic error, film grain, scan artifacts, worst quality, bad quality, jpeg artifacts, very displeasing, chromatic aberration, dithering, halftone, screentone, multiple views, logo, too many watermarks, negative space, blank page",
@@ -44,30 +28,30 @@ const RANDOM_BLOCK_PATTERN = /\|\|([\s\S]*?)\|\|/g;
 export function analyzePresetPromptTokens(
   preset,
   tokenizer,
-  profile = NOVELAI_V45_FULL_TOKEN_PROFILE,
+  profile = preset?.params?.model === NOVELAI_V5_CURATED_MODEL ? NOVELAI_V5_CURATED_TOKEN_PROFILE : NOVELAI_V5_FULL_TOKEN_PROFILE,
 ) {
   const promptParts = preset?.prompt_parts ?? {};
   const params = preset?.params ?? {};
+  if (profile.model !== params.model) throw new Error("Tokenizer model mismatch.");
   const medium = params.model === "nai-diffusion-5-full" && params.effort === "medium";
   const characters = Array.isArray(promptParts.characters)
     ? promptParts.characters.slice(0, getModelProfile(profile.model).maxCharacters).filter((character) => character?.enabled !== false)
     : [];
-  const rawBaseVariants = expandRandomPrompt(
+  const raw = preset.raw === true;
+  const variants = raw ? text => ({ exact: true, variants: [String(text ?? "")], combinations: 1 }) : expandRandomPrompt;
+  const rawBaseVariants = variants(
     promptParts.base,
     profile.randomCombinationLimit,
     tokenizer,
   );
   const basePrompt = countVariantSet(
-    transformVariantSet(rawBaseVariants, (text) => curatedPrompt(preset, applyQuality(text, params, profile))),
+    raw ? rawBaseVariants : transformVariantSet(rawBaseVariants, (text) => curatedPrompt(preset, applyQuality(text, params, profile))),
     tokenizer,
   );
-  const characterPrompts = characters.map((character) => countPromptText(
-    character?.prompt,
-    tokenizer,
-    profile.randomCombinationLimit,
-  ));
+  const characterPrompts = characters.map(character =>
+    countVariantSet(variants(character?.prompt, profile.randomCombinationLimit, tokenizer), tokenizer));
 
-  const rawUndesiredVariants = expandRandomPrompt(
+  const rawUndesiredVariants = variants(
     medium ? "" : promptParts.undesired,
     profile.randomCombinationLimit,
     tokenizer,
@@ -76,14 +60,11 @@ export function analyzePresetPromptTokens(
     rawBaseVariants,
     rawUndesiredVariants,
     tokenizer,
-    medium ? 0 : params.ucPreset,
+    raw ? 4 : medium ? 0 : params.ucPreset,
     profile,
   );
-  const characterUndesired = characters.map((character) => countPromptText(
-    medium ? "" : character?.undesired,
-    tokenizer,
-    profile.randomCombinationLimit,
-  ));
+  const characterUndesired = characters.map(character =>
+    countVariantSet(variants(medium ? "" : character?.undesired, profile.randomCombinationLimit, tokenizer), tokenizer));
 
   const positiveContext = sumRanges([basePrompt, ...characterPrompts]);
   const negativeContext = sumRanges([baseUndesired, ...characterUndesired]);
@@ -103,21 +84,18 @@ export function analyzePresetPromptTokens(
 }
 
 function applyQuality(text, params, profile) {
-  if (profile.qualitySuffixes) {
-    const suffix = profile.qualitySuffixes[params.qualityPreset] ?? profile.qualitySuffixes.standard;
-    let prompt = applyQualityToPrompt(text, [params.transparentBackground ? "transparent background" : "", suffix].filter(Boolean).join(", "));
-    if (params.dataset === "furry" && !prompt.startsWith("fur dataset") && !prompt.startsWith("background dataset")) prompt = `fur dataset, ${prompt}`;
-    return prompt;
-  }
-  return params.qualityToggle === false ? text : `${text}${profile.qualitySuffix}`;
+  const suffix = profile.qualitySuffixes[params.qualityPreset] ?? profile.qualitySuffixes.standard;
+  let prompt = applyQualityToPrompt(text, [params.transparentBackground ? "transparent background" : "", suffix].filter(Boolean).join(", "));
+  if (params.dataset === "furry" && !prompt.startsWith("fur dataset") && !prompt.startsWith("background dataset")) prompt = `fur dataset, ${prompt}`;
+  return prompt;
 }
 
-export function formatPromptTokenCounter(range, limit = 512) {
+export function formatPromptTokenCounter(range, limit = NOVELAI_V5_FULL_TOKEN_PROFILE.promptLimit) {
   if (!range) return "Unavailable";
   return `${range.max} tokens | context ${range.context?.max ?? range.max} / ${limit}`;
 }
 
-export function getPromptTokenCounterState(range, limit = 512) {
+export function getPromptTokenCounterState(range, limit = NOVELAI_V5_FULL_TOKEN_PROFILE.promptLimit) {
   const maximum = range?.context?.max ?? 0;
   if (maximum > limit) return "over";
   if (maximum >= limit * 0.8) return "near";

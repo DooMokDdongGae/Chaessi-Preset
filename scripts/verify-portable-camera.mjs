@@ -7,7 +7,7 @@ import {cameraFixture,correctionAt40} from './camera-fixtures.mjs';
 import {createCameraStore} from '../src/services/camera-store.js';
 import {createCameraSession,LEGACY_CAMERA_RULES,cameraRequest} from '../src/camera/camera-model.js';
 import {createGenerationStore} from '../src/services/generation-store.js';
-import {buildModeGeneratePayload} from '../src/adapters/novelai-v45-generation-modes.js';
+import {buildModeGeneratePayload} from '../src/adapters/generation-modes.js';
 import {APP_VERSION} from '../src/state/build-version.js';
 const root=fileURLToPath(new URL('../',import.meta.url)),exe=process.env.CHAESSI_NEW_PORTABLE;assert.ok(exe);
 const folder=path.join(root,'.cache/portable-camera',String(Date.now())),profile=path.join(folder,'profile');

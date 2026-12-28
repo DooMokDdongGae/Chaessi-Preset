@@ -1,4 +1,4 @@
-import { getLanguage, t } from "./i18n.js";
+import { getLanguage, setLanguage, t } from "./i18n.js";
 
 export function installDesktopSettings() {
   const bridge = window.desktopPreferences;
@@ -45,7 +45,21 @@ export function installDesktopSettings() {
     });
   }
   document.getElementById("healthStatus").addEventListener("click", () => update());
-  const setLanguage = () => bridge.language(getLanguage());
-  document.addEventListener("chaessi:language-change", setLanguage);
-  setLanguage();
+  let syncing = false;
+  document.addEventListener("chaessi:language-change", () => {
+    if (!syncing) bridge.language(getLanguage());
+  });
+  bridge.subscribe(getLanguage(), state => {
+    if (state.language !== getLanguage()) {
+      syncing = true;
+      try { setLanguage(state.language); } finally { syncing = false; }
+    }
+    if (typeof state.closeToTray === "boolean") {
+      tray.checked = state.closeToTray;
+      login.checked = state.launchAtLogin;
+      login.disabled = !state.loginAvailable;
+      status.classList.toggle("error", Boolean(state.error));
+      status.textContent = t(message(state));
+    }
+  });
 }

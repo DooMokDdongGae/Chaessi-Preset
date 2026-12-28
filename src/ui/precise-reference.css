@@ -26,18 +26,6 @@
   gap: 8px;
 }
 
-.reference-tabs [aria-pressed="true"] {
-  border-color: var(--cyan);
-  color: var(--cyan);
-}
-
-.reference-encoding-icon {
-  display: grid;
-  place-items: center;
-  min-height: 86px;
-  background: var(--surface);
-}
-
 .precise-reference-card [data-reference-dimensions]:empty {
   display: none;
 }
@@ -136,4 +124,29 @@
   .precise-reference-fields {
     grid-template-columns: 1fr;
   }
+}
+
+.reference-plan {
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+
+.reference-plan summary {
+  cursor: pointer;
+  color: var(--cyan);
+}
+
+.reference-plan fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 8px;
+  align-items: end;
+  border: 0;
+  padding: 8px 0;
+  min-width: 0;
+}
+
+.reference-plan :is(input, select) {
+  width: 100%;
+  min-width: 0;
 }

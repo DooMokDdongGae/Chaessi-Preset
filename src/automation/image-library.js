@@ -1,7 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {MAX_REFERENCES,newImageCard} from '../ui/reference-session.js';
 import {readReference,saveReference} from '../ui/reference-library-client.js';
-import {detectImageMimeFromBytes} from '../ui/image-intake.js';
 import {getModelProfile} from '../state/model-profiles.js';
 import {imageInput,imageOutput,sourcePixels,maskPixels,findCard,requireValue} from './image-input.js';
 
@@ -18,15 +17,14 @@ function asFile(item) {
 }
 
 async function prepareCard(card,ctx) {
-  const pixels = card.kind === 'precise' ? await ctx.render('image',{
+  const pixels = await ctx.render('image',{
     op:'reference',data:card.original.data,fileName:card.fileName,
-  }) : null;
+  });
   return {...card,pixels,id:randomUUID()};
 }
 
 function patchCard(card,args) {
   if (args.type !== undefined) {
-    requireValue(card.kind === 'precise','Saved Vibe types cannot be changed.');
     card.type = args.type;
     card.preferSameOutfit = args.type === 'character&style';
   }
@@ -52,7 +50,7 @@ export async function referenceAction(name,a,ctx) {
     case 'reference_add': {
       ensureCapacity(ws.cards.length+1);
       const file = await imageInput(a,ctx);
-      const card = await prepareCard(newImageCard({file:{...file,name:file.fileName},fileName:file.fileName},'precise'),ctx);
+      const card = await prepareCard(newImageCard({file:{...file,name:file.fileName},fileName:file.fileName}),ctx);
       card.fileName = card.original.name = card.pixels.fileName;
       checkpoint();
       ws.cards.push(patchCard(card,a));
@@ -84,14 +82,13 @@ export async function referenceAction(name,a,ctx) {
       const {item} = await request(itemRoute);
       requireValue(a.version === item.version,'Reload this entry before choosing an asset.');
       const bytes = Buffer.from(await request(itemRoute+'/assets/'+a.slot+'?version='+a.version));
-      if (detectImageMimeFromBytes(bytes)) return imageOutput(bytes);
-      return {mimeType:'application/octet-stream',data:bytes.toString('base64')};
+      return imageOutput(bytes);
     }
     case 'reference_save':
     case 'reference_replace': {
       const cards = a.card_id ? [findCard(ws,a.card_id)] : ws.cards;
       requireValue(cards.length,'Register an image before saving.');
-      const snapshot = {normalizeStrength:ws.normalizeStrength,cards:cards.map(card=>({
+      const snapshot = {cards:cards.map(card=>({
         ...card,original:asFile(card.original),thumbnail:asFile(card.thumbnail),
       }))};
       return {item:await saveReference({item:a.id ? a : undefined,name:a.name,scope:a.card_id?'single':'set',snapshot},request)};
@@ -110,7 +107,6 @@ export async function referenceAction(name,a,ctx) {
       },ctx));
       checkpoint();
       ws.cards = append ? ws.cards.concat(cards) : cards;
-      if (!append) ws.normalizeStrength = incoming.normalizeStrength !== false;
       return {ids:cards.map(c=>c.id),count:ws.cards.length};
     }
   }

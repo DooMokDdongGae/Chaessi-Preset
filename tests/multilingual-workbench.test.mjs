@@ -34,28 +34,10 @@ test('Every UI message has three translations with identical parameter names', (
   assert.equal(translateText('Sample only: $&', 'ko'), '시험 선택: $&');
   assert.equal(translateText(formatUIError('HTTP 502: upstream diagnostic'), 'ja'), 'エラーの詳細: HTTP 502: upstream diagnostic');
 });
-test('Reader help matches the online chapter and teaches one send action with skipped slots', async () => {
-  const { manualChapters: online } = await import('../web/help/content.mjs');
-  const chapter = manualChapters.find(c => c.id === 'reader-transfer');
-  assert.deepEqual(chapter, online.find(c => c.id === chapter.id));
-  const labels = {
-    ko: ['프리셋으로 보내기', '초안에 적용', '리더 전송 되돌리기'],
-    en: ['Send to Preset', 'Apply to draft', 'Undo Reader transfer'],
-    ja: ['プリセットに送る', '下書きに適用', 'リーダー転送を元に戻す'],
-  };
-  for (const [locale, [send, apply, undo]] of Object.entries(labels)) {
-    const steps = chapter[locale][2];
-    assert.equal(steps.filter(step => step.includes(send)).length, 1, locale);
-    const preview = steps.find(step => step.includes(apply) && step.includes('Off'));
-    assert.ok(preview && ['3', '4', '5'].every(number => preview.includes(number)), locale);
-    assert.ok(steps.some(step => step.includes(undo)), locale);
-  }
-});
 test('Integrated guide keeps the same chapters and step counts in all three languages', () => {
-  assert.equal(manualChapters.length, 51);
+  assert.equal(manualChapters.length, 52);
   assert.equal(new Set(manualChapters.map(c => c.id)).size, manualChapters.length);
   assert.ok(manualChapters.some(c=>c.id==='tool-pixel-snap'));
-  assert.equal(manualChapters.find(c => c.id === 'reader-transfer').en[2].length, 9);
   assert.ok(manualChapters.some(c => c.id === 'wildcards'));
   for (const chapter of manualChapters) for (const locale of ['ko', 'en', 'ja']) {
     const [title, introduction, steps, note] = chapter[locale];
@@ -66,29 +48,46 @@ test('Integrated guide keeps the same chapters and step counts in all three lang
   }
 });
 
-test('All six new chapters match in both readers with complete localized instructions', async () => {
+test('All connection, approval and compositing chapters match in both readers with complete localized instructions', async () => {
   const { manualChapters: online } = await import('../web/help/content.mjs');
-  const ids = ['startup','ai-examples','ai-connect','ai-local','ai-team','ai-remote'];
-  assert.deepEqual(manualChapters.slice(45).map(c => c.id), ids);
+  const {labels}=await import('../src/ui/ai-connect-text.js');
+  const ids = ['startup','ai-examples','ai-connect','ai-local','ai-team','ai-remote','ai-approval','local-composite'];
+  assert.deepEqual(manualChapters.slice(44).map(c => c.id), ids);
   assert.deepEqual(online.map(c => c.id), manualChapters.map(c => c.id));
-  assert.deepEqual(online.slice(45), manualChapters.slice(45));
-  const [setup, examples, connection, local, team, remote] = manualChapters.slice(45);
-  const config = JSON.parse(local.config).mcpServers['chaessi-preset'];
-  assert.ok(config.command.endsWith('node.exe'));
-  assert.ok(config.args[0].endsWith('mcp\\server.mjs'));
-  assert.deepEqual(config.args.slice(1), ['--actor','assistant-a']);
+  assert.deepEqual(online.slice(44), manualChapters.slice(44));
+  const [setup, examples, connection, local, team, remote, approval, composite] = manualChapters.slice(44);
+  assert.equal(local.request.ko,'채씨 프리셋에 연결해서 현재 상태를 확인해 줘.');
   for (const locale of ['ko','en','ja']) {
     for (const c of online) {
       assert.equal(c[locale][2].length,c.ko[2].length,c.id+' '+locale);
       assert.ok(c[locale][2].every(Boolean));
     }
-    for (const c of online.slice(45)) {
+    for (const c of online.slice(44)) {
       const text = JSON.stringify([c[locale],c.table?.[locale],c.request?.[locale],c.imageNote[locale]]);
       assert.doesNotMatch(text,/\uFFFD/);
       if (locale !== 'ko') assert.doesNotMatch(text,/[가-힣]/);
       if (locale !== 'ja') assert.doesNotMatch(text,/[ぁ-ヺ]/);
     }
-    assert.ok(setup.links[locale][0][1].endsWith('Chaessi-Preset-v4.0.4-Windows-x64.zip'));
+    const language=manualChapters.find(c=>c.id==='language');
+    const approvalWord={ko:'승인',en:'approve',ja:'承認'}[locale];
+    for(const chapter of [setup,language]){
+      const instruction=chapter[locale][2].at(-1);
+      assert.ok(instruction.toLowerCase().includes(approvalWord));
+      assert.equal(instruction,online.find(c=>c.id===chapter.id)[locale][2].at(-1));
+    }
+    assert.match(setup[locale][2].at(-1),/Windows/);
+    const guide=JSON.stringify([setup[locale],connection[locale],local[locale]]);
+    assert.doesNotMatch(guide,/\b(?:Start|Update|Restore)\.cmd|검수판|시험판|개발본|review builds?|test builds?|development build|テスト版|検証版|開発版/i);
+    assert.ok(approval[locale][2].some(step=>step.includes('38') && step.includes('review_') && step.includes('execute_')));
+    assert.ok(setup.links[locale][0][1].endsWith('/releases'));
+    for (const file of ['Chaessi-Preset-v5.0.0-x64.exe','mcp/server.mjs','SHA-256']) assert.ok(setup[locale][2].some(step=>step.includes(file)));
+    assert.equal(local.request[locale],labels(locale).first);
+    for (const key of ['readOnly','connect','confirm','check','copy','askMuse','request']) assert.ok(local[locale][2].some(step=>step.includes(labels(locale)[key])),locale+' '+key);
+    assert.match(local.request[locale],/채씨 프리셋|Chaessi Preset/);
+    assert.doesNotMatch(JSON.stringify(local[locale]),/Node\.js|STDIO|JSON|server\.mjs|--actor/);
+    for (const term of ['ChatGPT','Codex',locale==='ko'?'뮤즈':'Muse']) assert.ok(local[locale][2].some(step=>step.includes(term)));
+    assert.ok(approval[locale][2].some(step=>step.includes('job_status')));
+    for (const term of ['Anlas','I2I','Inpaint','PNG']) assert.ok(JSON.stringify(composite[locale]).includes(term));
     assert.equal(examples[locale][2].length,10);
     assert.deepEqual(connection.table[locale].slice(1).map(row => [...row[2]][0]),['✅','✅','🟢','🟢','🟢','🟡','🟡','🟡']);
     assert.ok(team[locale][2].some(step=>step.includes('job_status') && step.includes('job_cancel')));

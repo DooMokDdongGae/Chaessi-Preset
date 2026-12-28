@@ -27,7 +27,7 @@ function releaseFor(key = signer) {
   return {schema:RELEASE_SCHEMA,issuer:'chaessi-studio',product:'chaessi-preset',channel:'private',
     releaseId:'synthetic-test-1',version:'3.8.5-private.1',sequence:1,issuedAt:before,expiresAt:after,
     keyId:keyRecord(key.publicKey,before,after).keyId,minKeysetSequence:1,
-    protocols:['chaessi.prompt-transfer/1'],layout:'portable',launcher:file('Synthetic.exe','outside'),
+    protocols:[],layout:'portable',launcher:file('Synthetic.exe','outside'),
     receiver:'Synthetic.exe',files:[file('Synthetic.exe','inside'),file('resources/app.asar','synthetic-app')]};
 }
 function keysetFor(keys = [signer], sequence = 1) {
@@ -114,9 +114,9 @@ test('schemas reject unknown/missing nested and top-level fields',()=>{
   }
 });
 
-test('PRIVATE identity, protocol, validity, SemVer and sequence are enforced',()=>{
-  for (const patch of [{channel:'public'},{issuer:'other'},{product:'other'},{protocols:['other/1']},
-    {protocols:['chaessi.prompt-transfer/1','other/1']},{sequence:0},{minKeysetSequence:0},
+test('PRIVATE identity, metadata, validity, SemVer and sequence are enforced',()=>{
+  for (const patch of [{channel:'public'},{issuer:'other'},{product:'other'},{protocols:'other/1'},
+    {protocols:['other/1']},{protocols:['invalid']},{sequence:0},{minKeysetSequence:0},
     {version:'03.8.5'},{version:'3.8.5-01'},{issuedAt:'2026-02-30T00:00:00Z'},
     {issuedAt:after},{layout:'other'}]) assert.throws(()=>validateRelease({...releaseFor(),...patch}));
 });

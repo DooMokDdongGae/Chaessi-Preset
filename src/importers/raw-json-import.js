@@ -1,5 +1,4 @@
-import { NOVELAI_V45_FULL_MODEL } from "../state/defaults.js";
-import { isV5Model, NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL } from "../state/model-profiles.js";
+import { isV5ApiModel, isV5Model, NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL } from "../state/model-profiles.js";
 
 const SECRET_KEYS = new Set([
   "token",
@@ -38,10 +37,7 @@ const PARAM_MAP = {
   extra_noise_seed: "extra_noise_seed",
   n_samples: "n_samples",
   noise_schedule: "noise_schedule",
-  qualityToggle: "qualityToggle",
   ucPreset: "ucPreset",
-  sm: "sm",
-  sm_dyn: "sm_dyn",
   dynamic_thresholding: "dynamic_thresholding",
   qualityPresetId: "qualityPreset",
   ucPresetId: "ucPreset",
@@ -59,13 +55,13 @@ const REQUIRED_COMMON_PARAM_KEYS = [
   "n_samples",
   "noise_schedule",
 ];
-const REQUIRED_V45_PARAM_KEYS = ["qualityToggle", "ucPreset", "sm", "sm_dyn", "dynamic_thresholding"];
 const REQUIRED_V5_PARAM_KEYS = ["qualityPreset", "ucPreset", "transparentBackground"];
 
-export function parseRawJsonImport(input) {
+export function parseRawJsonImport(input, { pngSource } = {}) {
   const warnings = [];
   const source = parseInputJson(input);
-  const sanitized = expandNestedMetadataJson(sanitizeImportedValue(source, warnings), warnings);
+  const outer = sanitizeImportedValue(source, warnings);
+  const sanitized = expandNestedMetadataJson(outer, warnings);
   const payload = findPayload(sanitized);
   const parameters = payload?.parameters ?? sanitized?.parameters ?? {};
 
@@ -99,14 +95,25 @@ export function parseRawJsonImport(input) {
   const positivePrompt = parameters?.v4_prompt ?? payload?.v4_prompt ?? sanitized?.v4_prompt;
   const positiveChars = getCharCaptions(positivePrompt);
   const negativeChars = getCharCaptions(parameters?.v4_negative_prompt ?? payload?.v4_negative_prompt ?? sanitized?.v4_negative_prompt);
-  const characters = mergeCharacters(positiveChars, negativeChars, positivePrompt?.use_coords === true);
-  const params = extractParams(payload, parameters, sanitized);
-  basePrompt = stripQualitySuffix(basePrompt, params.qualityPreset);
-  basePrompt = stripTransparentSuffix(basePrompt, params.transparentBackground);
-  undesired = stripUcPrefix(undesired, params.ucPreset, basePrompt);
+  const parts = !payload && sanitized?.prompt_parts;
+  const characters = Array.isArray(parts?.characters) ? parts.characters
+    : mergeCharacters(positiveChars, negativeChars, positivePrompt?.use_coords === true);
+  const params = extractParams(payload, parameters, sanitized, outer, pngSource);
+  if (params.model === null) warnings.push("Unsupported or conflicting model metadata.");
+  if (parts) {
+    basePrompt = parts.base ?? basePrompt;
+    undesired = parts.undesired ?? undesired;
+    for (const key of ["qualityPreset", "transparentBackground", "dataset"]) {
+      if (sanitized.params?.[key] !== undefined) params[key] = sanitized.params[key];
+    }
+  } else {
+    basePrompt = stripQualitySuffix(basePrompt, params.qualityPreset);
+    basePrompt = stripTransparentSuffix(basePrompt, params.transparentBackground);
+    undesired = stripUcPrefix(undesired, params.ucPreset, basePrompt);
+  }
   const requiredKeys = [
     ...REQUIRED_COMMON_PARAM_KEYS,
-    ...(isV5Model(params.model) ? REQUIRED_V5_PARAM_KEYS : REQUIRED_V45_PARAM_KEYS),
+    ...REQUIRED_V5_PARAM_KEYS,
   ];
   const missingParams = requiredKeys.filter((key) => params[key] === undefined);
   if (missingParams.length) {
@@ -151,8 +158,9 @@ function expandNestedMetadataJson(source, warnings) {
   const nested = parseOptionalJsonObject(source.Comment) ?? parseOptionalJsonObject(source.comment);
   if (!nested) return source;
   warnings.push("Parsed nested JSON metadata from Comment field.");
+  const { Comment, comment, ...metadata } = source;
   return {
-    ...source,
+    ...metadata,
     ...sanitizeImportedValue(nested, warnings),
   };
 }
@@ -193,27 +201,36 @@ function detectSourceType(source, payload) {
   return "raw_json";
 }
 
-function extractParams(payload, parameters, source) {
+function extractParams(payload, parameters, source, outer, pngSource) {
   const params = {};
   const candidates = {
     ...(source && typeof source === "object" ? source : {}),
+    ...(source?.params ?? {}),
     ...parameters,
     ...(payload ?? {}),
     ...(source?.generation ?? {}),
   };
 
-  const modelEvidence = payload?.model || source?.generation?.model || parameters?.model || source?.model || source?.model_name || source?.Source;
-  const hash = String(candidates.model_hash || source?.Source || "").toUpperCase();
-  if (modelEvidence === NOVELAI_V5_CURATED_MODEL) {
-    params.model = NOVELAI_V5_CURATED_MODEL;
-    params.effort = "high";
-  } else if (modelEvidence || /70AB5786|93F4BD30|0ADF9AB7|657484A5/.test(hash)) {
-    params.model = /70AB5786|93F4BD30|0ADF9AB7|657484A5/.test(hash) ? NOVELAI_V5_FULL_MODEL : detectModel(modelEvidence);
-  } else if (payload || parameters || source) {
-    params.model = NOVELAI_V45_FULL_MODEL;
+  // Inspect both sides of Comment expansion. A nested model cannot override an incompatible outer one.
+  const sources = source === outer ? [source] : [source, outer];
+  const evidence = [payload?.model, parameters?.model, ...sources.flatMap(item => [
+    item?.model, item?.params?.model, item?.generation?.model, item?.generation?.logical_model,
+    item?.internal_preset?.params?.model, item?.parameters?.model,
+  ])].filter(value => value !== undefined);
+  const hash = String(candidates.model_hash || pngSource || source?.Source || "").toUpperCase();
+  const labels = sources.flatMap(item => [item?.model_name, item?.Source]).concat(pngSource).filter(value => value !== undefined);
+  const models = evidence.map(detectModel);
+  // A generic family label accompanies both variants. Explicit labels and known hashes are stronger.
+  for (const label of labels) {
+    if (typeof label !== "string" || !/^(?:NovelAI )?Diffusion V5(?: [0-9a-f]{8})?$/i.test(label.trim())) models.push(detectModel(label));
   }
+  if (/\b(?:70AB5786|93F4BD30|0ADF9AB7|657484A5)\b/.test(hash)) models.push(NOVELAI_V5_FULL_MODEL);
+  if (!models.length && labels.length) models.push(NOVELAI_V5_FULL_MODEL);
+  if (!models.length && candidates.model_hash !== undefined) models.push(null);
+  if (models.length) params.model = models.every(model => model === models[0]) ? models[0] : null;
+  if (params.model === NOVELAI_V5_CURATED_MODEL) params.effort = candidates.effort ?? "high";
   if (params.model === NOVELAI_V5_FULL_MODEL) {
-    const exactModel = String(payload?.model || source?.generation?.model || parameters?.model || source?.model || "");
+    const exactModel = String(evidence[0] ?? "");
     params.effort = /nai-diffusion-5-full-medium(?:-inpainting)?$/.test(exactModel) ? "medium"
       : ["high", "medium"].includes(candidates.effort) ? candidates.effort
       : /70AB5786|93F4BD30/.test(hash) ? "medium"
@@ -226,9 +243,6 @@ function extractParams(payload, parameters, source) {
   params.transparentBackground = candidates.tag_hint_transparent_background === true;
   if (isV5Model(params.model)) params.dataset = String(firstString(source?.Description, payload?.input, candidates.prompt)).startsWith("fur dataset") ? "furry" : "anime";
 
-  if (source?.generation?.quality_toggle !== undefined) {
-    params.qualityToggle = source.generation.quality_toggle;
-  }
   if (source?.generation?.batch_size !== undefined) {
     params.n_samples = source.generation.batch_size;
   }
@@ -237,9 +251,6 @@ function extractParams(payload, parameters, source) {
   }
   if (source?.generation?.guidance_rescale !== undefined) {
     params.cfg_rescale = source.generation.guidance_rescale;
-  }
-  if (params.qualityToggle === undefined && params.model === NOVELAI_V45_FULL_MODEL && looksLikeNovelAiV4Source(payload, parameters, source)) {
-    params.qualityToggle = true;
   }
   if (typeof params.qualityPreset === "number") {
     params.qualityPreset = new Map([[0, "none"], [1, "standard"], [3, "light"]]).get(params.qualityPreset) || "standard";
@@ -252,33 +263,17 @@ function extractParams(payload, parameters, source) {
   } else if (params.ucPreset === undefined && candidates.tag_hint_uc_preset !== undefined) {
     params.ucPreset = new Map([[2, 0], [3, 1], [5, 2], [4, 3], [0, 4]]).get(Number(candidates.tag_hint_uc_preset)) ?? 4;
   }
-  if (params.ucPreset === undefined && params.model === NOVELAI_V45_FULL_MODEL && looksLikeNovelAiV4Source(payload, parameters, source)) {
-    params.ucPreset = 0;
-  }
 
   return params;
 }
 
 function detectModel(value) {
-  const text = String(value || "");
-  return /diffusion[- ]?v5|nai-diffusion-5|NovelAI Diffusion V5/i.test(text)
-    ? NOVELAI_V5_FULL_MODEL
-    : text === NOVELAI_V45_FULL_MODEL ? text : NOVELAI_V45_FULL_MODEL;
-}
-
-function looksLikeNovelAiV4Source(payload, parameters, source) {
-  return Boolean(
-    payload?.model === NOVELAI_V45_FULL_MODEL
-      || parameters?.model === NOVELAI_V45_FULL_MODEL
-      || source?.model === NOVELAI_V45_FULL_MODEL
-      || source?.generation?.model === NOVELAI_V45_FULL_MODEL
-      || parameters?.v4_prompt
-      || parameters?.v4_negative_prompt
-      || payload?.v4_prompt
-      || payload?.v4_negative_prompt
-      || source?.v4_prompt
-      || source?.v4_negative_prompt,
-  );
+  if (value === NOVELAI_V5_CURATED_MODEL) return value;
+  if (isV5ApiModel(value)) return NOVELAI_V5_FULL_MODEL;
+  if (typeof value !== "string") return null;
+  const match = /^(?:NovelAI )?Diffusion V5(?: (Full|Curated))?(?: [0-9a-f]{8})?$/i.exec(value.trim());
+  if (!match) return null;
+  return match[1]?.toLowerCase() === "curated" ? NOVELAI_V5_CURATED_MODEL : NOVELAI_V5_FULL_MODEL;
 }
 
 function getCharCaptions(v4Prompt) {

@@ -1,7 +1,7 @@
 {
   "name": "chaessi-preset",
   "productName": "Chaessi Preset",
-  "version": "4.0.4",
+  "version": "5.0.0",
   "description": "Generate with NovelAI. Organize and finish with CHAESSI PRESET.",
   "author": "Chaessi Preset",
   "license": "MIT",
@@ -30,14 +30,18 @@
     "test:background-lock-ui": "node scripts/verify-background-lock-ui.mjs",
     "test:image-tools-ui": "node scripts/verify-image-tools-ui.mjs",
     "prestart": "node scripts/sync-version.mjs",
-    "preelectron:pack": "node scripts/sync-version.mjs",
-    "preelectron:dist": "node scripts/sync-version.mjs",
+    "preelectron:pack": "npm run next:prepare",
+    "preelectron:dist": "npm run next:prepare",
     "test:composition": "node --test tests/composition.test.mjs",
     "test:composition-ui": "node scripts/verify-composition-ui.mjs",
     "test:pixel-resolution": "node --test tests/pixel-snap.test.mjs tests/resolutions.test.mjs",
     "test:pixel-resolution-ui": "node scripts/verify-pixel-resolution-ui.mjs",
     "test:camera-input": "node --test tests/camera-input.test.mjs",
-    "test:camera-input-ui": "node scripts/verify-camera-input.mjs"
+    "test:camera-input-ui": "node scripts/verify-camera-input.mjs",
+    "test:update": "node --test tests/update*.test.mjs",
+    "next:verify": "node scripts/mcp-catalog.mjs --check && node scripts/check-next-contract.mjs && node scripts/next-docs.mjs --check",
+    "next:prepare": "node scripts/sync-version.mjs && node scripts/mcp-catalog.mjs && npm run next:verify",
+    "package:release": "node scripts/package-404-distribution.mjs"
   },
   "devDependencies": {
     "electron": "^42.11.16",
@@ -95,7 +99,7 @@
     "portable": {
       "unpackDirName": true
     },
-    "buildVersion": "4.0.4.1",
+    "buildVersion": "5.0.0.0",
     "afterPack": "scripts/package-dependencies.cjs"
   },
   "dependencies": {

@@ -22,7 +22,7 @@ const card = (type, strength, prefer) => ({ type, strength, prefer_same_outfit: 
 test('V5 Full High actual multipart: each ordered caption shares matching PNG, independent outfit flag and strength', async () => {
   const request = base();
   const { images, summary } = await attachV5Precise(request, [
-    card('outfit', 4), card('character', 1, true), card('character&style', 0.25, false),
+    {...card('outfit', 4),fidelity:0.75,original_image_base64:'local-only'}, card('character', 1, true), card('character&style', 0.25, false),
     { enabled: false, type: 'style' }, card('style', 2.75), card('character', 1, false), card('character&style', 1, true),
   ]);
   const parts = createNovelAiMultipartBody(request, { directorReferences: images });
@@ -37,7 +37,8 @@ test('V5 Full High actual multipart: each ordered caption shares matching PNG, i
   assert.deepEqual(actual.director_reference_strength_values,[4,1,0.25,2.75,1,1]);
   assert.deepEqual(actual.director_reference_descriptions.map(x=>x.caption.base_caption),
     ['costume','character_mainoutfit','character&style_anyoutfit','style','character','character&style']);
-  assert.deepEqual(actual.director_reference_secondary_strength_values,Array(6).fill(0));
+  assert.deepEqual(actual.director_reference_secondary_strength_values,[0.25,0,0,0,0,0]);
+  assert.ok(!JSON.stringify(actual).includes('local-only'));
   assert.deepEqual(actual.director_reference_information_extracted,Array(6).fill(1));
   assert.equal(actual.director_reference_images_cached.length,6);
   assert.ok(actual.director_reference_images_cached.every(x=>x.data==='director_ref_0' && /^[a-f0-9]{64}$/.test(x.cache_secret_key)));
@@ -50,7 +51,7 @@ test('held modes, invalid dimensions, types and toggle rejected; no effective re
   for (const request of [{...base(),action:'infill'}, {...base(),model:'nai-diffusion-5-full-medium'}, {...base(),action:'img2img'}]) {
     await assert.rejects(()=>attachV5Precise(request,[item]),/High Text to Image/);
   }
-  for (const bad of [card('bogus',1),card('outfit',1,true),card('style',NaN),{...item,image_base64:encodeRgbaPng(Buffer.alloc(16),2,2).toString('base64')}]) {
+  for (const bad of [card('bogus',1),card('outfit',1,true),card('style',NaN),{...item,fidelity:1.01},{...item,image_base64:encodeRgbaPng(Buffer.alloc(16),2,2).toString('base64')}]) {
     await assert.rejects(()=>attachV5Precise(base(),[bad]));
   }
   await assert.rejects(()=>attachV5Precise(base(), Array(17).fill(item)));
@@ -85,6 +86,6 @@ test('renderer entry point and its transitive JS imports are served by the real 
       queue.push(new URL(match[1],url).href);
     }
   }
-  for(const name of ['/src/services/vibe-cost.js','/src/services/vibe-import.js','/src/state/v5-reference-buckets.js'])assert.ok(seen.has(root+name));
+  for(const name of ['/src/ui/reference-plan-ui.js','/src/actions/ui.js','/src/state/v5-reference-buckets.js'])assert.ok(seen.has(root+name));
   assert.equal((await fetch(root+'/src/services/reference-library.js')).status,404);
 });

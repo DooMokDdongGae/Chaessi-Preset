@@ -1,3 +1,5 @@
+import {generationMaskPng} from './media-preview.js';
+import {readMedia} from './media-workspace.js';
 import { createHash } from 'node:crypto';
 import { detectImageMimeFromBytes } from '../ui/image-intake.js';
 import { sanitizeStoreId, storeError } from '../services/file-store-utils.js';
@@ -25,9 +27,10 @@ export function imageOutput(bytes, range = {}) {
 }
 
 export function hasInput(args) {
-  const choices = [args.data,args.history_id,args.from].filter(x=>x !== undefined);
+  const choices = [args.data,args.history_id,args.from,args.file_id].filter(x=>x !== undefined);
   requireValue(choices.length <= 1,'Choose a single image input.');
-  requireValue(!args.asset || args.history_id,'asset requires history_id.');
+  requireValue((args.asset===undefined && args.index===undefined) || args.history_id,'asset and index require history_id.');
+  requireValue(args.entry===undefined || args.file_id,'entry requires file_id.');
   requireValue(!args.reference_id || args.from === 'reference','reference_id requires from=reference.');
   return choices.length > 0;
 }
@@ -36,10 +39,14 @@ export async function imageInput(args,ctx,fallback='original') {
   const {ws} = ctx;
   hasInput(args);
   let data, fileName, history_id;
-  if (args.history_id) {
-    const assets = await ctx.generationStore.readGenerationAssets(sanitizeStoreId(args.history_id));
+  if (args.file_id) {
+    const file = await readMedia(ctx,args);
+    data = file.bytes.toString('base64');
+    fileName = file.name.split('/').at(-1);
+  } else if (args.history_id) {
     const key = args.asset ?? 'image';
-    data = assets[key]?.toString('base64');
+    const bytes = await ctx.generationStore.readGenerationAsset(sanitizeStoreId(args.history_id),key,args.index ?? 0);
+    data = bytes?.toString('base64');
     if (key === 'image') history_id = args.history_id;
     fileName = args.history_id + '.' + key + '.png';
   } else if (args.data !== undefined) {
@@ -57,6 +64,7 @@ export async function imageInput(args,ctx,fallback='original') {
       case 'pixel': data = ws.pixel?.png; break;
       case 'mask': data = ws.mask?.png; break;
       case 'binary': data = ws.mask?.binary; break;
+      case 'generationMask': data = generationMaskPng(ws).toString('base64'); break;
       case 'manual': data = ws.composition?.manual_mask_png; break;
       case 'composition': data = ws.composition?.source_png; break;
       case 'reference': {

@@ -1,87 +1,34 @@
-# Chaessi Preset MCP v1.1.0 · 연결과 활용
+# AI 연결 · Chaessi Preset
 
 [한국어](MCP.ko.md) · [English](MCP.en.md) · [日本語](MCP.ja.md)
 
-[다운로드 · Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v4.0.4/Chaessi-Preset-v4.0.4-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v4.0.4) · [README](../README.ko.md) · [개발자 명세](MCP-Developer.ko.md)
+**AI 연결**에서 사용할 대상 하나를 선택하세요. 앱만으로도 편집할 수 있습니다. 기존 연결이 있다면 등록 경로와 허용 범위를 먼저 확인하세요.
 
-MCP는 AI가 앱의 도구를 찾고 호출하는 표준입니다. 연결은 선택 사항입니다. **v3.9.1의 읽기 전용 등록을 그대로 덮어쓰지 마세요.** 새 버전은 저장·삭제·유료 작업도 지원합니다. 클라이언트에서 기존 설정을 백업하고 새 항목의 권한과 승인을 검토하세요.
+ZIP 전체를 고정 폴더에 풀고 실행 파일과 서명 파일, `mcp` 폴더를 함께 유지합니다. 기존 연결은 작업자와 권한, `mcp/server.mjs` 경로를 유지하세요. 임시 압축 해제 경로에 등록하지 마세요. 같은 Windows 계정에서 `Chaessi-Preset-v5.0.0-x64.exe`를 실행합니다.
 
-## 1. 로컬 연결 준비
+### ChatGPT 데스크톱
 
-1. ZIP을 모두 풀고 같은 Windows 계정으로 앱을 먼저 여세요. `mcp` 폴더를 EXE 옆에 계속 둡니다. 앱을 열어 둔 채 트레이에 숨겨도 됩니다. MCP는 실행 중인 앱에 연결하며 생성 엔진을 따로 실행하지 않습니다.
-2. [Node.js](https://nodejs.org/en/download)에서 Windows x64용 24 LTS를 설치합니다. 통합본은 SDK를 포함합니다. PowerShell을 다시 열고 아래 명령으로 버전, Node.js 경로, 스크립트 위치를 확인하세요. 예시 폴더는 실제 압축 해제 위치로 바꿉니다.
+1. 기존 등록과 허용할 자료를 확인합니다. 조회만 필요하면 **읽기만 허용**을 선택하고 **동의하고 연결**을 누릅니다. ChatGPT와 Codex가 같은 설정을 쓰면 한 번만 등록합니다. 같은 이름이 다른 앱을 가리키면 덮어쓰지 마세요.
+2. 설정 완료 후 재시작 안내가 뜨면 ChatGPT 데스크톱을 완전히 종료한 뒤 다시 엽니다. **첫 요청문 복사**를 누르고 로컬 Work 세션에 붙여넣어 직접 보내세요. 복사에 실패하면 아래 문장을 선택하세요.
 
-```powershell
-node.exe --version
-(Get-Command node.exe).Source
-Resolve-Path -LiteralPath 'C:\Apps\Chaessi Preset\mcp\server.mjs'
-```
+> 채씨 프리셋에 연결해서 현재 상태를 확인해 줘.
 
-## 2. 사용할 클라이언트 하나 선택
+3. 설정·복사만으로 연결이 확인되지는 않습니다. 같은 세션에서 상태를 두 번, 도구 목록을 한 번 확인하도록 요청한 뒤 **다시 확인**을 누르세요. 대상 AI의 답변을 직접 본 뒤 **AI 응답을 확인했어요**를 누르세요. 웹 세션에서는 로컬 등록을 확인할 수 없습니다.
 
-STDIO는 AI 클라이언트가 Node.js를 직접 실행하고 표준 입출력으로 통신하는 방식입니다. 서버 주소 칸 대신 명령과 인수를 사용합니다. 임시 압축 해제 경로와 Electron 실행 파일은 지정하지 않습니다.
+### 뮤즈와 다른 AI
 
-- [ChatGPT Desktop 로컬 Work](https://learn.chatgpt.com/docs/extend/mcp)와 [Codex](https://developers.openai.com/codex/mcp/)에서는 **Settings → MCP servers → Add server → STDIO**에서 새 이름을 지정합니다. 아래 `command`와 `args`를 입력합니다. 인수는 세 항목으로 나누며 공백을 포함한 경로도 한 항목입니다. 같은 호스트에서는 설정을 공유하므로 CLI와 중복 등록하지 마세요.
-- [Claude Desktop](https://modelcontextprotocol.io/docs/2026-07-28/develop/connect-local-servers)은 **Settings → Developer → Edit Config**로 `%APPDATA%\Claude\claude_desktop_config.json`을 열고 기존 `mcpServers` 안에 아래의 `preset-local` 항목만 병합합니다. 완전히 종료한 뒤 다시 여세요.
-- 명령줄을 쓰면 아래에서 [Codex CLI](https://developers.openai.com/codex/mcp/), [Claude Code](https://code.claude.com/docs/en/mcp), [Antigravity CLI](https://antigravity.google/docs/mcp/) 중 해당 줄만 실행하세요. Claude Code와 Antigravity에서는 `/mcp`로 확인합니다.
+- **뮤즈**에서는 기존 중계기를 먼저 확인합니다. 응답이 늦어도 기존 설정을 지우지 마세요. **뮤즈에 부탁하기**로 요청을 전달합니다. 필요한 연결을 뮤즈에서 준비하고 앱 쪽 수정이 필요하면 Codex에 전달할 요청을 작성하도록 합니다.
+- **다른 AI**에서는 **연결 요청 복사**를 눌러 해당 AI에게 보냅니다. 기존 설정을 보존하고 외부 접속·가입·비용·추가 권한이 필요할 때 먼저 동의를 구하세요. 시험 중에는 상태와 도구 목록만 확인합니다.
 
-```json
-{
-  "mcpServers": {
-    "preset-local": {
-      "command": "C:\\Program Files\\nodejs\\node.exe",
-      "args": [
-        "C:\\Apps\\Chaessi Preset\\mcp\\server.mjs",
-        "--actor",
-        "assistant-a"
-      ]
-    }
-  }
-}
-```
+### 안전하게 사용하기
 
-```powershell
-codex mcp add preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-a
-claude mcp add --transport stdio preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-b
-agy mcp add preset-local -- 'C:\Program Files\nodejs\node.exe' 'C:\Apps\Chaessi Preset\mcp\server.mjs' --actor assistant-c
-```
+데스크톱 앱의 표시 언어, 트레이 상주, 로그인 시 실행 상태도 AI에게 확인할 수 있습니다. 변경할 때는 한 번에 하나만 요청하고 앱에서 직접 승인하세요. 모든 작업자가 공유하는 설정입니다.
 
-## 3. 비용 없이 확인하고 연결 해제하기
+작업자 ID는 자동으로 지정됩니다. 같은 ID는 같은 편집 공간을 쓰며 다른 ID는 독립적으로 편집합니다. 표시 이름은 인증 수단이 아닙니다. 저장한 프리셋·보관함·히스토리와 대기열은 공유합니다. 한 장이 끝나면 사용자가 우선이고 AI는 한 장씩 돌아갑니다.
 
-새 로컬 대화에서 “`status`를 두 번 호출하고 `library_list`로 `kind=preset`, `limit=1`만 조회해 줘. 개인 내용은 출력하지 말고 변경이나 생성은 하지 마.”라고 요청하세요. 목록이 비어 있어도 정상입니다. `connected=true`, 작업자, 앱 4.0.4, MCP 1.1.0을 확인하세요. 한 연결에서는 `instance`가 같고 재연결하면 바뀔 수 있습니다.
+허용한 프롬프트와 이미지가 외부 서비스로 전송될 수 있습니다. 연결 동의와 저장·삭제·유료 생성 승인은 별개입니다. 변경 내용, 횟수, Anlas 상한과 유효 시간을 확인하고 예상과 다르면 거절하세요. **연결 해제** 후에도 이미 전송한 작업은 과금될 수 있습니다. 중계기를 썼다면 해당 외부 접근 권한도 취소하세요. 접수 불명 시 재시작 후에도 재전송하지 말고 먼저 히스토리와 작업 상태를 확인하세요.
 
-- 도구가 보이지 않으면 등록 중복, 권한, 경로와 공백, Node.js 버전을 확인하고 클라이언트를 재시작합니다. 도구 목록만 보이고 `connection_failed`가 나오면 같은 계정에서 앱이 실행 중인지 확인하세요. 앱을 다시 연 뒤 상태만 먼저 확인하세요.
-- 계정 조회는 외부 요청입니다. 예상 비용은 보장이 아닙니다. 유료 작업이 끊겼다면 같은 작업자로 `job_status`와 히스토리·잔액을 확인하세요. 자동 재전송하지 마세요. `job_cancel`로 중단해도 이미 전송된 작업은 과금될 수 있습니다.
-- 연결 해제는 클라이언트에서 해당 서버만 비활성화하거나 제거하고 재시작합니다. 원격 연결은 앱 권한을 취소하고 중계기·터널과 공개 경로를 끈 뒤 자격 증명을 폐기하고 외부 접근 차단을 확인하세요.
-
-## AI 연결 호환성
-
-| AI | 사용 환경 | MCP 연결 |
-| --- | --- | --- |
-| ChatGPT | Desktop 로컬 Work | ✅ 실증 완료 |
-| Codex | Desktop·CLI | ✅ 실증 완료 |
-| Claude | Desktop | 🟢 규격상 직접 연결 가능 |
-| Claude | Claude Code | 🟢 규격상 직접 연결 가능 |
-| Gemini | Antigravity CLI | 🟢 규격상 직접 연결 가능 |
-| Gemini | 웹·모바일 | 🟡 원격 MCP 주소 필요 |
-| ChatGPT | 웹·닷 | 🟡 원격 연결 필요 |
-| Muse | 클라우드 | 🟡 전용 중계기 사용 |
-
-✅ 기존 비공개 개발 환경의 연결 실증입니다. 이번 PUBLIC 배포본의 클라이언트별 시험이나 모든 이미지 생성·편집·결제 검증을 뜻하지 않습니다. 🟢 공식 규격상 로컬 직접 연결이 가능하며 실연결은 확인하지 않았습니다. 🟡 클라우드에서 직접 호출하려면 원격 구성이 필요합니다. Muse 전용 중계기는 별도입니다. OS·계정·요금제·지역·버전·플랫폼 정책에 따라 달라집니다.
-
-**PUBLIC 시험 범위** — 격리 환경에서 공식 SDK로 78개 도구 목록, 상태·프리셋 목록 조회와 재연결을 확인했습니다. v3.9.1의 읽기 전용 등록은 보존하고 새 서버의 권한을 따로 검토하세요.
-
-**중계기가 필요한가요?** 로컬 MCP를 실행하는 데스크톱 AI는 Node.js로 직접 연결할 수 있습니다. 클라우드 AI에는 별도 원격 경로나 중계기가 필요할 수 있습니다. 아래 공식 연결 안내와 명세를 AI에게 전달하고 내 PC에 맞게 설정해 달라고 요청하세요. 중계기·터널은 포함되지 않으며 자동 등록하지 않습니다.
-
-연결 전 클라이언트의 권한을 확인하세요. AI가 프리셋과 히스토리, 이미지와 프롬프트를 읽거나 외부로 전달하고 저장 자료를 변경·삭제할 수 있습니다. 이미지 생성·편집은 Anlas를 쓸 수 있습니다. 처음에는 “상태와 프리셋 목록만 확인하고 변경·생성하지 마”라고 요청하세요.
-
-## 작업자 이름과 공유 범위
-
-`--actor`는 필수 시작 인수입니다. `assistant-a`, `director`, `배경팀`처럼 역할마다 다른 이름을 쓰세요. NFC 정규화 후 유니코드 코드 포인트 1~48개이며 대소문자를 구분합니다. 첫 글자는 문자(L) 또는 십진 숫자(Nd), 이후에는 결합 표시(M)·`-`·`_`도 가능합니다. 공백·점·경로 구분자·기본 무시 문자는 허용하지 않습니다. NFKC 기준 대소문자와 무관하게 `user`, `constructor`, `prototype`, `CON`, `PRN`, `AUX`, `NUL`, `COM1`~`COM9`, `LPT1`~`LPT9`는 예약어입니다.
-
-같은 이름이면 앱이 실행되는 동안 초안·실행 취소·작업·요청 ID를 공유하며 마지막 편집이 반영됩니다. 다른 이름은 프롬프트·캐릭터·좌표·모델·설정·참조·이미지·마스크·실행 취소가 분리됩니다. 저장 프리셋·분류·보관함·히스토리와 결과는 공통입니다. 이름은 인증 수단이 아닙니다. 다른 작업자가 저장한 자료와 충돌하면 최신본을 다시 읽고 확인하세요.
-
-생성은 한 번에 한 장씩 A → B → C → A 순으로 진행합니다. 혼자 대기하면 연속 처리합니다. 진행 중인 장이 끝나면 사용자 요청이 우선입니다. AI 연결을 끊어도 다른 사람의 작업이나 이미 접수한 작업은 계속됩니다. 앱 완전 종료 시 임시 편집과 접수 기록은 사라집니다.
+[AI 연결](MCP.ko.md) · [기술 명세](MCP-Developer.ko.md) · [업데이트와 복구](UPDATING.ko.md)
 
 ## 원하는 결과부터 설명하기
 
@@ -115,8 +62,4 @@ AI가 사용 가능한 도구를 찾아 조합할 수 있습니다. 플랫폼 �
 
 **보호할 정보** — 인증되지 않은 접근을 차단하고 필요한 도구만 허용하세요. PC나 앱을 그대로 공개하지 마세요. 주소와 인증정보를 보호하고 NovelAI 토큰은 앱에만 보관하세요. 로컬 연결도 AI에 전송된 프롬프트와 이미지가 외부에서 처리될 수 있습니다. 운영체제 임의 명령 권한은 필요 없습니다. 앱은 외부 서버를 운영하거나 안전성을 보증하지 않습니다.
 
-## AI에게 복사해 보낼 연결 요청
-
-> 내 PC에 설치된 Chaessi Preset의 공식 MCP를 지금 쓰는 AI에서 연결하고 싶어. 아래 공식 안내와 명세를 읽고 내 PC 환경과 AI 서비스의 지원 방식을 확인해 줘. 가능하면 로컬로 직접 연결하고, 필요하면 내 환경에 맞는 안전한 원격 경로와 중계기를 구성해 줘. 기존 기능과 데이터를 보존하고 공식 도구 목록과 호출 규격을 그대로 사용해 줘. 인증정보와 개인 자료를 노출하지 말고 가입·비용이 필요하면 먼저 알려줘. 설치 후 상태와 프리셋 목록만 확인해 줘. 유료 이미지 생성이나 기존 데이터 변경은 하지 마.
-
-[AI 연결 안내](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/MCP.ko.md) · [개발자 명세](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/MCP-Developer.ko.md) · [tools.json](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/mcp/tools.json) · [업데이트·복구](https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v4.0.4/docs/UPDATING.ko.md) · [온라인 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v4.0.4/?lang=ko)
+[README](../README.ko.md)

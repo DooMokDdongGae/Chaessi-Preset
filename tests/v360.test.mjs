@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { createDefaultPreset } from "../src/state/preset-schema.js";
 import { switchPresetModel } from "../src/state/model-state.js";
 import { switchPresetEffort, effectiveGenerationPreset } from "../src/state/effort-state.js";
-import { buildModeGeneratePayload, validateModeGeneratePayload } from "../src/adapters/novelai-v45-generation-modes.js";
+import { buildModeGeneratePayload, validateModeGeneratePayload } from "../src/adapters/generation-modes.js";
 import { validateV5Payload, validateMediumContract } from "../src/adapters/novelai-v5-full.js";
 import { resolveGenerationPrompts, createPreparedPromptStore } from "../src/services/generation-prompt-resolver.js";
 import { createPresetStore } from "../src/services/preset-store.js";
@@ -83,13 +83,16 @@ test("WebP becomes PNG without losing RGBA, Effort or reusable prompt metadata",
   assert.equal((await receivedImageToPng(result.imageBytes, payload)).imageBytes, result.imageBytes);
 });
 
-test("Overwrite preserves old v2 data in revisions; concurrent saves preserve each previous state", async () => {
+test("Overwrite preserves old v2 data in revisions; stale concurrent saves conflict and an explicit retry preserves both revisions", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "chaessi-v360-revisions-"));
   try {
     const store = createPresetStore({ rootDir: root }); const preset = make();
     preset.metadata.schema = "chaessi-preset/v2"; preset.prompt_parts.base = "first";
     let saved = await store.savePreset(preset); const id = saved.metadata.id;
-    await Promise.all(["second", "third"].map(base => store.savePreset({ ...saved, prompt_parts: { ...saved.prompt_parts, base } })));
+    const [second, stale] = await Promise.allSettled(["second", "third"].map(base => store.savePreset({ ...saved, prompt_parts: { ...saved.prompt_parts, base } })));
+    assert.equal(second.status, "fulfilled");
+    assert.equal(stale.reason?.type, "save_conflict");
+    await store.savePreset({ ...second.value, prompt_parts: { ...saved.prompt_parts, base: "third" } });
     const revisions = await store.listPresetRevisions(id); assert.equal(revisions.length, 2);
     const texts = await Promise.all(revisions.map(async item => (await store.getPresetRevision(id, item.revision_id)).prompt_parts.base));
     assert.deepEqual(new Set(texts), new Set(["first", "second"]));
@@ -121,7 +124,7 @@ test("V5 High Inpaint exactly matches frozen v3.5.0 requests at the same inputs"
 });
 
 test("New workflow and Effort text has Korean, English and Japanese translations", () => {
-  for (const key of ["Effort", "High", "Medium", "Restore saved", "Previous work", "Saved revisions", "V4.5 Full (legacy data)"]) {
+  for (const key of ["Effort", "High", "Medium", "Restore saved", "Previous work", "Saved revisions", "Unknown — choose Effort"]) {
     for (const locale of ["ko", "en", "ja"]) assert.ok(messages[key]?.[locale], `${locale} ${key}`);
   }
 });

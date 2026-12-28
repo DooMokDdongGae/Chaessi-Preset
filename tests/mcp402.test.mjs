@@ -12,8 +12,24 @@ import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import sharp from 'sharp';
 import {isActor} from '../mcp/actor.mjs';
 import {catalog} from '../src/automation/engine.js';
+import {testConnection} from './ai-connect-fixture.mjs';
 
 const root = fileURLToPath(new URL('../',import.meta.url));
+const versionOf=async file=>JSON.parse(await readFile(new URL(file,import.meta.url))).version;
+const appVersion=await versionOf('../package.json');
+const mcpVersion=await versionOf('../mcp/package.json');
+async function allTools(client) {
+  const tools=[],seen=new Set();
+  let cursor;
+  do {
+    assert.ok(!seen.has(cursor),'Repeated tools cursor');
+    seen.add(cursor);
+    const page=await client.listTools({cursor});
+    tools.push(...page.tools);
+    cursor=page.nextCursor;
+  } while(cursor);
+  return tools;
+}
 const script = process.env.CHAESSI_TEST_MCP_SCRIPT || path.join(root,'mcp','server.mjs');
 async function fixture(t,{version=false}={}) {
   const sandbox = await mkdtemp(path.join(tmpdir(),'mcp402-'));
@@ -26,6 +42,10 @@ async function fixture(t,{version=false}={}) {
     env:{...env,PORT:'0',CHAESSI_USER_DATA_DIR:folder,CHAESSI_ELECTRON_SERVER:'1',NAI_ACCESS_TOKEN:'synthetic-local-only'},
   });
   child.stderr.pipe(process.stderr);
+  // This fixture has a private temporary profile and a local mock provider.
+  child.on('message',m=>{
+    if(m?.channel==='ai-approval')child.send({channel:'ai-approval-result',id:m.id,digest:m.digest,approved:true});
+  });
   const clients = [];
   const exited = once(child,'exit');
   t.after(async () => {
@@ -55,17 +75,17 @@ test('frozen adapter contract, honest annotations, version-only app update',asyn
   assert.deepEqual(JSON.parse(await readFile(path.join(root,'mcp','tools.json'))),catalog);
   const {connect} = await fixture(t,{version:true});
   const {client,call} = await connect('assistant-a');
-  const list = (await client.listTools()).tools;
+  const list = await allTools(client);
   assert.equal(list.length,catalog.length);
   for (const tool of list) {
     const kind = tool._meta['chaessi.dev/effect'];
     assert.equal(tool.annotations.readOnlyHint,['read','online'].includes(kind));
-    assert.equal(tool.annotations.destructiveHint,['delete','paid'].includes(kind) || ['library_update','reference_replace','wildcard_reset'].includes(tool.name));
+    assert.equal(tool.annotations.destructiveHint,/^(studio_)?execute_/.test(tool.name) && tool.name!=='execute_composite_inpaint' || ['delete','paid'].includes(kind) || ['library_update','reference_replace','wildcard_reset'].includes(tool.name));
     assert.equal(tool.annotations.openWorldHint,['online','paid','prepare'].includes(kind));
   }
   const status = await call('status');
   assert.equal(status.app_version,'4.0.99');
-  assert.equal(status.mcp_version,'1.1.0');
+  assert.equal(status.mcp_version,mcpVersion);
   assert.equal(status.instance,(await call('status')).instance);
   assert.equal((await call('library_list',{kind:'preset'})).total,0);
 });
@@ -150,11 +170,11 @@ test('concurrent public STDIO clients, canonical reconnects, independent drafts 
   const clients = await Promise.all(actors.map(connect));
   const states = await Promise.all(clients.map(async({client,call},i)=>{
     const status = await call('status');
-    assert.equal(status.app_version,'4.0.4');
-    assert.equal(status.mcp_version,'1.1.0');
+    assert.equal(status.app_version,appVersion);
+    assert.equal(status.mcp_version,mcpVersion);
     assert.equal(status.actor,actors[i]);
-    const list = await client.listTools();
-    assert.equal(list.tools.length,78);
+    const list = await allTools(client);
+    assert.deepEqual(list.map(t=>t.name),catalog.map(t=>t.name));
     await call('workspace_edit',{base:actors[i],params:{width:832,height:1216,seed:i+10},
       characters:[{name:actors[i],prompt:'actor '+i,centers:[{x:i/5,y:0.6}]}]});
     return (await call('workspace_get')).preset;
@@ -185,7 +205,7 @@ test('concurrent public STDIO clients, canonical reconnects, independent drafts 
       if (!['queued','running'].includes(job.status)) break;
       await delay(100);
     }
-    assert.equal(job.status,'completed');
+    assert.equal(job.status,'completed',JSON.stringify(job.error));
     assert.equal(job.generation_ids.length,1);
     assert.equal((await c.call('generation_submit',request)).id,job.id);
   }
@@ -217,8 +237,9 @@ test('invalid operators rejected at both the adapter and authenticated app bound
   }
   for(const actor of ['A','1','그림作家','Á'.normalize('NFC'),'a-b_5','𠀋'.repeat(48)]) assert.equal(isActor(actor),true);
   // Never accept a paid job if its receipt would be blocked by the app's response filter.
+  const connection=await testConnection(folder);
   const blocked=await fetch(base+'/api/automation',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+secret},
-    body:JSON.stringify({actor:'Bearer',name:'generation_submit',args:{request_id:'blocked'}})});
+    body:JSON.stringify({connection,actor:'Bearer',name:'generation_submit',args:{request_id:'blocked'}})});
   assert.equal((await blocked.json()).error.type,'secret_leak_prevented');
   const viewer=await connect('inspector');
   assert.equal((await viewer.call('library_list',{kind:'history'})).total,0);
@@ -228,4 +249,40 @@ test('invalid operators rejected at both the adapter and authenticated app bound
     assert.equal(p.status,2);
     assert.equal(p.stdout,'');
   }
+});
+
+test('explicit Full switch preserves editable content and revisions over STDIO',async t=>{
+  const {connect}=await fixture(t);
+  const {call,raw}=await connect('switch-test');
+  const original=await call('workspace_edit',{base:'Full draft',params:{seed:421}});
+  const before=await call('workspace_edit',{base:'  A, B  ',undesired:'C',params:{model:'nai-diffusion-5-curated',seed:873},
+    characters:[{name:'First',prompt:'red scarf',centers:[{x:0.4,y:0.6}]}]});
+  const params={model:'nai-diffusion-5-full'};
+  assert.equal((await raw('workspace_edit',{params,expected_revision:before.revision+1})).isError,true);
+  assert.equal((await call('workspace_get')).revision,before.revision);
+  const full=await call('workspace_edit',{params,expected_revision:before.revision});
+  assert.equal(full.preset.params.model,params.model);
+  // A model has its own editor. Switching restores its earlier draft.
+  assert.equal(full.preset.params.seed,421);
+  assert.deepEqual(full.preset.prompt_parts,original.preset.prompt_parts);
+  const curated=full.preset.model_states[before.preset.params.model];
+  assert.equal(curated.params.seed,873);
+  assert.deepEqual(curated.prompt_parts,before.preset.prompt_parts);
+  assert.equal(full.preset.metadata.id,before.preset.metadata.id);
+  const undone=await call('workspace_undo');
+  assert.equal(undone.preset.params.model,before.preset.params.model);
+  assert.equal(undone.preset.params.seed,873);
+  assert.deepEqual(undone.preset.prompt_parts,before.preset.prompt_parts);
+  const redone=await call('workspace_redo');
+  assert.deepEqual(redone.preset.prompt_parts,full.preset.prompt_parts);
+  assert.equal(redone.preset.params.seed,421);
+  const back=await call('workspace_edit',{params:{model:before.preset.params.model}});
+  assert.deepEqual(back.preset.prompt_parts,before.preset.prompt_parts);
+  assert.equal(back.preset.params.seed,873);
+  // Transfer only when the caller asks for the explicit source content.
+  const {base,undesired,characters}=back.preset.prompt_parts;
+  const transferred=await call('workspace_edit',{expected_revision:back.revision,
+    params:{...params,seed:873},base,undesired,characters});
+  assert.equal(transferred.preset.params.seed,873);
+  assert.deepEqual(transferred.preset.prompt_parts,back.preset.prompt_parts);
 });

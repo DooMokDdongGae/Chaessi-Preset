@@ -18,7 +18,7 @@ const env = {
   TEMP:folder,TMP:folder,USERPROFILE:folder,SystemRoot:process.env.SystemRoot,
   PATH:path.join(process.env.SystemRoot,'System32'),APPDATA:path.join(folder,'AppData','Roaming'),
   LOCALAPPDATA:path.join(folder,'AppData','Local'),CHAESSI_PRIVATE_TEST_PROFILE:path.join(folder,'시험 프로필'),
-  CHAESSI_TRANSFER_REGISTRY:path.join(folder,'reader'),PORT:'0',
+  PORT:'0',
 };
 for(const p of [env.APPDATA,env.LOCALAPPDATA,env.CHAESSI_PRIVATE_TEST_PROFILE]) await mkdir(p,{recursive:true});
 const legacy = path.join(env.CHAESSI_PRIVATE_TEST_PROFILE,'automation-endpoint.json');

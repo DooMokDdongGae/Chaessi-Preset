@@ -6,7 +6,7 @@ import os from 'node:os';
 import {createWildcardStore} from '../src/services/wildcard-store.js';
 import {resolveGenerationPrompts, usedSequentialChoices} from '../src/services/generation-prompt-resolver.js';
 import {createDefaultPreset} from '../src/state/preset-schema.js';
-import {buildModeGeneratePayload} from '../src/adapters/novelai-v45-generation-modes.js';
+import {buildModeGeneratePayload} from '../src/adapters/generation-modes.js';
 import {createGenerationStore} from '../src/services/generation-store.js';
 import {encodeRgbPng} from '../src/services/generation-image-utils.js';
 import {buildV5GeneratePayload} from '../src/adapters/novelai-v5-full.js';

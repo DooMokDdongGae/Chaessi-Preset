@@ -9,7 +9,7 @@ import { createDefaultPreset } from "../src/state/preset-schema.js";
 import { createPresetStore } from "../src/services/preset-store.js";
 import { createGenerationStore } from "../src/services/generation-store.js";
 import { encodeRgbPng } from "../src/services/generation-image-utils.js";
-import { buildModeGeneratePayload } from "../src/adapters/novelai-v45-generation-modes.js";
+import { buildModeGeneratePayload } from "../src/adapters/generation-modes.js";
 
 const require = createRequire(import.meta.url);
 const { _electron } = require(process.env.CHAESSI_PLAYWRIGHT || "playwright");

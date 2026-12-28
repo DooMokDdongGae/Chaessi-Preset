@@ -2,7 +2,7 @@
 
 Artwork in these guides was supplied by the project owner for public help documentation. The original artwork remains with its owner. Screenshots show the CHAESSI PRESET interface.
 
-The v3.8.5 Image size and Reader transfer illustrations show the Korean, English and Japanese dialogs captured on Windows. The transfer preview uses sample text.
+The v3.8.5 Image size illustrations show the Korean, English and Japanese dialogs captured on Windows.
 
 The workflow montage and earlier image-tool examples are from v3.8.1. They do not show results from the v3.8.2 absolute camera. Captions distinguish these examples from current interface captures and from input or mask preparation.
 

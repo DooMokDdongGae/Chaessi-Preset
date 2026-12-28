@@ -5,6 +5,7 @@ import { createCameraInputController } from './ui/camera-input-controller.js';
 import { createGenerationModeController } from "./ui/generation-mode-controller.js";
 import { createBackgroundLockController } from "./ui/background-lock-controller.js";
 import { confirmAction } from "./ui/confirmation.js";
+import { installComposite } from "./ui/composite-editor.js";
 import { createImageToolsController, getImageToolLabel } from "./ui/image-tools-controller.js";
 import { installGenerationCost } from "./ui/generation-cost.js";
 import { createPreciseReferenceController } from "./ui/precise-reference-controller.js";
@@ -19,6 +20,11 @@ import { insertPresetText } from "./ui/preset-append.js";
 import {createResolutionController} from './ui/resolution-controller.js';
 import {applyResolutionToDraft} from './state/resolutions.js';
 import { installDesktopSettings } from "./ui/desktop-settings.js";
+import { installAIConnect } from "./ui/ai-connect.js";
+import { bindPromptTools, readLiteral } from "./ui/prompt-tools.js";
+import { runAction } from "./actions/ui.js";
+import { applySavedPreset, isPromptRecord } from "./state/preset-content.js";
+import { assertRawPrompt } from "./state/raw-prompt.js";
 import { installLanguageUI, getLanguage, t, formatUIError } from "./ui/i18n.js";
 import { createSortControl, sortPresets } from "./ui/preset-sorting.js";
 import { confirmDeletion } from "./ui/delete-confirmation.js";
@@ -32,22 +38,18 @@ import {
   getImageFilesFromTransfer,
   hasFileTransfer,
 } from "./ui/image-intake.js";
-import { loadNovelAiT5Tokenizer } from "./ui/novelai-t5-tokenizer.js";
 import { loadNovelAiQwenTokenizer } from "./ui/novelai-qwen-tokenizer.js";
 import {
   analyzePresetPromptTokens,
   formatPromptTokenCounter,
   getPromptTokenCounterState,
-  NOVELAI_V45_FULL_TOKEN_PROFILE,
   NOVELAI_V5_CURATED_TOKEN_PROFILE,
   NOVELAI_V5_FULL_TOKEN_PROFILE,
 } from "./ui/prompt-token-counter.js";
-import { isV5Model, NOVELAI_V5_CURATED_MODEL, getEffectiveParams, getModelProfile, NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL } from "./state/model-profiles.js";
+import { isV5Model, NOVELAI_V5_CURATED_MODEL, getEffectiveParams, getModelProfile, NOVELAI_V5_FULL_MODEL } from "./state/model-profiles.js";
 import { switchPresetModel, syncActiveModelState } from "./state/model-state.js";
 import { switchPresetEffort } from "./state/effort-state.js";
 import { createPromptWorkflow } from "./ui/prompt-workflow.js";
-import { installTransferPreview } from "./ui/transfer-preview.js";
-import { createTransferEditor } from "./ui/transfer-editor.js";
 import { createWildcardController } from "./ui/wildcard-controller.js";
 import {
   DEFAULT_CHARACTER_PRESET_CATEGORY,
@@ -69,8 +71,7 @@ let referenceCapabilities = {};
 let imageIntakeController = null;
 let characterPositionPadController = null;
 let workbenchController = null;
-let transferPreview = null;
-const promptTokenizers = { t5: null, qwen: null };
+let promptTokenizer = null;
 let promptTokenCounterTimer = null;
 let promptTokenizerError = null;
 let promptTokenizerInitialized = false;
@@ -118,6 +119,7 @@ const state = {
   useFreshModeDefaults: true,
 };
 const promptWorkflow = createPromptWorkflow();
+const promptOnlyIds = new Set();
 let imageToolsController;
 let generationCostController;
 let resolutionController;
@@ -139,11 +141,7 @@ const fields = {
   sampler: $("paramSampler"),
   seed: $("paramSeed"),
   noiseSchedule: $("paramNoiseSchedule"),
-  qualityToggle: $("paramQualityToggle"),
   ucPreset: $("paramUcPreset"),
-  sm: $("paramSm"),
-  smDyn: $("paramSmDyn"),
-  dynamicThresholding: $("paramDynamicThresholding"),
   qualityPreset: $("paramQualityPreset"),
   transparentBackground: $("paramTransparentBackground"),
 };
@@ -177,6 +175,7 @@ init().catch((error) => showToast(error.message, true));
 async function init() {
   workbenchController = createWorkbenchController();
   installLanguageUI();
+  installAIConnect(getLanguage);
   installDesktopSettings();
   createManualReader();
   createSortControl('characterPresetSort', document.querySelector('.library-search').parentElement, () => {
@@ -201,9 +200,6 @@ async function init() {
   });
   $('presetSearch').addEventListener('input', renderPresetLibrary);
   $('paramModel').prepend($('paramModel').querySelector('[value="nai-diffusion-5-full"]'));
-  const legacyOption = fields.model.querySelector('[value="nai-diffusion-4-5-full"]');
-  legacyOption.disabled = true;
-  legacyOption.textContent = "V4.5 Full (legacy data)";
   createWildcardController({ showToast });
   $("healthStatus").addEventListener("click", () => $("aboutDialog").showModal());
   $("aboutCloseButton").addEventListener("click", () => $("aboutDialog").close());
@@ -222,7 +218,7 @@ async function init() {
     getLatestImagePath: () => state.lastGenerationResponse?.generation?.image_path
       ? toBrowserPath(state.lastGenerationResponse.generation.image_path)
       : "",
-    getModel: () => state.currentPreset?.params?.model || NOVELAI_V45_FULL_MODEL,
+    getModel: () => state.currentPreset?.params?.model ?? NOVELAI_V5_FULL_MODEL,
     onMaskChange: () => backgroundLockController?.handleMaskChange(),
     onSourceChange: () => backgroundLockController?.handleSourceChange(),
     onModeChange: () => {
@@ -281,6 +277,12 @@ async function init() {
       if(response.operation.estimated_cost?.kind!=='local')await refreshAccountUsage();
     },
   });
+  installComposite({
+    generation: generationModeController, tools: imageToolsController,
+    modes: () => getModelProfile(state.currentPreset.params.model).modes,
+    history: async () => { await loadHistory(false); return state.generations; },
+    showWorkbench: () => workbenchController.showWorkbench(),
+  });
   $('openInpaintComposition').onclick=()=>{try{const source=generationModeController.getCompositionSource();void imageToolsController.openComposition(source);}catch(error){showToast(error.message,true);}};
   preciseReferenceController = createPreciseReferenceController({
     showToast,
@@ -294,7 +296,6 @@ async function init() {
       $("generateButton").disabled = !state.currentPreset || state.generationBusy || !plan.canGenerate || state.currentPreset.params.effort === "unknown";
       generationCostController.render();
     },
-    onEncoded: () => { void refreshAccountUsage(); },
   });
   preciseReferenceController.bind();
   imageIntakeController = createImageIntakeController({
@@ -305,8 +306,8 @@ async function init() {
       $("importWorkspaceDialog").close();
       workbenchController.showWorkbench(); workbenchController.selectPane("result");
     },
-    routeToReferences: async (items, kind) => {
-      await preciseReferenceController.addIntakeItems(items, kind);
+    routeToReferences: async (items) => {
+      await preciseReferenceController.addIntakeItems(items);
       $("importWorkspaceDialog").close();
       workbenchController.showWorkbench(); workbenchController.selectPane("result");
     },
@@ -315,6 +316,7 @@ async function init() {
   });
   imageIntakeController.bind();
   bindActions();
+  $("rawPrompt").addEventListener("change", () => schedulePromptTokenCounterUpdate(0));
   bindImageIntake();
   const health = await refreshHealth();
   await refreshTokenStatus();
@@ -350,17 +352,6 @@ async function init() {
   const latestCamera = document.createElement('button'); latestCamera.type='button'; latestCamera.id='cameraInputLatest'; latestCamera.textContent='New absolute camera';
   latestCamera.onclick=async()=>{try{const id=state.lastGenerationResponse?.generation?.id;if(id)await cameraInputController.fromHistory((await getJson(`/api/generations/${encodeURIComponent(id)}`)).generation);}catch(error){showToast(error.message,true);}};
   $('latestResultActions').append(latestCamera);
-  if (window.promptTransfer) {
-    transferPreview = installTransferPreview({bridge:window.promptTransfer, ...createTransferEditor({
-      state, fields, renderCharacterCards, renderCharacterPositionPad,
-      refresh:() => { updateCurrentSummary(); schedulePromptTokenCounterUpdate(); },
-    })});
-    try {
-      await transferPreview.ready();
-    } catch {
-      showToast("Reader connection unavailable. Check the local registry permissions and restart Preset.", true);
-    }
-  }
 }
 
 function bindActions() {
@@ -407,6 +398,15 @@ function bindActions() {
   $("loadCharacterListButton").addEventListener("click", loadCharacterList);
   $("applyCharacterPresetButton").addEventListener("click", applyCharacterPreset);
   $("deleteCharacterPresetButton").addEventListener("click", deleteCharacterPreset);
+  bindPromptTools({
+    withButton,
+    current() { syncPresetFromForm(); return structuredClone(state.currentPreset); },
+    commit(parts) {
+      promptWorkflow.checkpoint(state.currentPreset);
+      state.currentPreset.prompt_parts = parts;
+      renderPresetForm();
+    },
+  });
   $("basePromptPresetButton").addEventListener("click", openBasePromptPresetDialog);
   $("dialogSaveCharacterPresetButton").addEventListener("click", saveCharacterSlotFromDialog);
   $("dialogSaveAsCharacterPresetButton").addEventListener("click", saveCharacterSlotAsFromDialog);
@@ -510,8 +510,9 @@ function bindActions() {
   });
   fields.model.addEventListener("change", () => {
     const targetModel = fields.model.value;
-    const currentModel = state.currentPreset.params?.model || NOVELAI_V45_FULL_MODEL;
+    const currentModel = state.currentPreset.params.model;
     fields.model.value = currentModel;
+    if (!isV5Model(targetModel)) return;
     syncPresetFromForm();
     promptWorkflow.checkpoint(state.currentPreset);
     state.modeByModel[currentModel] = generationModeController.getMode();
@@ -570,6 +571,7 @@ function bindActions() {
     syncHistorySelectionUi();
   });
   $("historySaveSelectedButton").addEventListener("click", saveSelectedHistory);
+  $("historySaveRole").addEventListener("change", syncHistorySelectionUi);
   protectWindowClose({ isBusy: () => historySelection.snapshot().busy, isDirty: () => false }, showToast);
   $("historyClearSelectionButton").addEventListener("click", clearHistorySelection);
   $("historyDeleteSelectedButton").addEventListener("click", openHistoryBulkDeleteDialog);
@@ -585,7 +587,7 @@ function bindActions() {
   $("saveTokenButton").addEventListener("click", saveNovelAiToken);
   $("clearTokenButton").addEventListener("click", clearSavedNovelAiToken);
   window.addEventListener("focus", () => {
-    if (!window.promptTransfer && Date.now() - lastAccountUsageRefreshAt >= ACCOUNT_USAGE_FOCUS_REFRESH_MS) void refreshAccountUsage();
+    if (!window.desktopPreferences && Date.now() - lastAccountUsageRefreshAt >= ACCOUNT_USAGE_FOCUS_REFRESH_MS) void refreshAccountUsage();
   });
 
   Object.values(fields).filter((field) => field !== fields.charactersJson && field !== fields.model && field !== fields.effort).forEach((field) => {
@@ -842,8 +844,8 @@ async function importRawJsonText(text, { notify = true } = {}) {
 }
 
 function pushPlainText(target) {
-  const text = $("plainTextInput").value.trim();
-  if (!text) return showToast("Paste text first.", true);
+  const text = $("plainTextInput").value;
+  if (!text.trim()) return showToast("Paste text first.", true);
   if (target === "base") fields.basePrompt.value = text;
   if (target === "undesired") fields.undesiredPrompt.value = text;
   syncPresetFromForm();
@@ -853,7 +855,6 @@ function pushPlainText(target) {
 }
 
 async function applyImport() {
-  if ($("applyParams").checked) state.useFreshModeDefaults = false;
   if (!state.importResult) return showToast("Import something first.", true);
   return withButton($("applyImportButton"), "Applying", async () => {
     syncPresetFromForm();
@@ -867,6 +868,7 @@ async function applyImport() {
         applyParams: $("applyParams").checked,
       },
     });
+    if ($("applyParams").checked) state.useFreshModeDefaults = false;
     state.currentPreset = response.preset;
     renderPresetForm();
     updateCurrentSummary();
@@ -876,7 +878,6 @@ async function applyImport() {
 }
 
 async function applyImportedResultAutomatically(message) {
-  state.useFreshModeDefaults = false;
   if (!state.importResult) return;
   syncPresetFromForm();
   const response = await postJson("/api/import/apply", {
@@ -886,9 +887,10 @@ async function applyImportedResultAutomatically(message) {
       applyBasePrompt: true,
       applyUndesired: true,
       applyCharacters: true,
-      applyParams: true,
+      applyParams: state.importResult.parsed.params?.model === state.currentPreset.params.model,
     },
   });
+  if (response.applied.params) state.useFreshModeDefaults = false;
   state.currentPreset = response.preset;
   renderPresetForm();
   updateCurrentSummary();
@@ -916,14 +918,17 @@ async function openPresetRevisions() {
     dialog = document.createElement("dialog"); dialog.id = "presetRevisionsDialog"; dialog.className = "workbench-tool-dialog";
     document.body.append(dialog);
   }
-  dialog.innerHTML = `<header class="dialog-header"><h2>Saved revisions</h2><button type="button" data-revision-close>Close</button></header><p>Loading a revision changes the workbench. Save to keep it; Previous work restores your draft.</p><div data-revision-list>${(response.items || []).map(item => `<button type="button" data-revision-id="${escapeHtml(item.revision_id)}"><span data-no-i18n>${escapeHtml(item.name)} · ${escapeHtml(item.updated_at)}</span></button>`).join("") || "<p>No earlier saved revisions.</p>"}</div>`;
+  dialog.innerHTML = `<header class="dialog-header"><h2>Saved revisions</h2><button type="button" data-revision-close>Close</button></header><p>Loading a revision changes the workbench. Save to keep it; Previous work restores your draft.</p><label class="inline"><input type="checkbox" data-revision-settings /> Restore saved settings too</label><div data-revision-list>${(response.items || []).map(item => `<button type="button" data-revision-id="${escapeHtml(item.revision_id)}"><span data-no-i18n>${escapeHtml(item.name)} · ${escapeHtml(item.updated_at)}</span></button>`).join("") || "<p>No earlier saved revisions.</p>"}</div>`;
   dialog.querySelector('[data-revision-close]').onclick = () => dialog.close();
   for (const button of dialog.querySelectorAll('[data-revision-id]')) button.onclick = () => withButton(button, "Loading", async () => {
-    const result = await getJson(`/api/presets/${encodeURIComponent(presetId)}/revisions/${encodeURIComponent(button.dataset.revisionId)}`);
-    syncPresetFromForm(); promptWorkflow.checkpoint(state.currentPreset);
-    // Restore the old contents as an edit against the currently loaded revision.
-    result.preset.metadata.updated_at = state.currentPreset.metadata.updated_at;
-    state.currentPreset = result.preset; state.characterUiState = []; renderPresetForm(); dialog.close();
+    const result = await runAction('library_get', { kind: 'preset', id: presetId, revision_id: button.dataset.revisionId });
+    syncPresetFromForm();
+    if (state.currentPreset.metadata.id !== presetId) throw new Error('Draft changed. Reopen the editor.');
+    const next = applySavedPreset(state.currentPreset, result.preset, dialog.querySelector('[data-revision-settings]').checked);
+    next.metadata.updated_at = state.currentPreset.metadata.updated_at;
+    next.metadata.thumbnail_path = state.currentPreset.metadata.thumbnail_path;
+    promptWorkflow.checkpoint(state.currentPreset);
+    state.currentPreset = next; state.characterUiState = []; renderPresetForm(); dialog.close();
   });
   dialog.showModal();
 }
@@ -933,6 +938,7 @@ async function openPresetSaveDialog(forceNew) {
   state.presetSaveForceNew = Boolean(forceNew || !state.currentPreset?.metadata?.id);
   state.presetThumbnailBlob = null;
   $("presetSaveDialogTitle").textContent = state.presetSaveForceNew ? "Save As" : "Save";
+  $("savePromptOnly").checked = promptOnlyIds.has(state.currentPreset.metadata?.id);
   $("presetSaveNameInput").value = state.currentPreset.metadata?.name || "Untitled Preset";
   setSummary($("presetSaveStatus"), state.presetSaveForceNew ? "Saving as a new preset." : "Saving current preset.");
   if (state.lastGeneratedImage) {
@@ -957,13 +963,24 @@ async function confirmPresetSave() {
       if (!state.presetThumbnailBlob) preset.metadata.thumbnail_path = null;
     }
 
-    const form = new FormData();
-    form.append("preset", JSON.stringify(preset));
+    const options = { kind: 'preset', prompt_only: $("savePromptOnly").checked, data: preset };
     if (state.presetThumbnailBlob) {
-      form.append("thumbnail", state.presetThumbnailBlob, "thumbnail.webp");
+      const blob = state.presetThumbnailBlob;
+      const url = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
+      options.thumbnail = { mimeType: blob.type, data: url.split(',')[1] };
     }
-    const response = await postForm("/api/presets", form);
-    state.currentPreset = response.preset;
+    const response = state.presetSaveForceNew
+      ? await runAction('library_create', options)
+      : await runAction('library_update', { ...options, id: preset.metadata.id, updated_at: preset.metadata.updated_at });
+    const saved = response.preset;
+    if (isPromptRecord(saved)) promptOnlyIds.add(saved.metadata.id);
+    else promptOnlyIds.delete(saved.metadata.id);
+    state.currentPreset = isPromptRecord(saved) ? applySavedPreset(state.currentPreset, saved) : saved;
     promptWorkflow.markSaved(state.currentPreset);
     renderPresetForm();
     updateCurrentSummary();
@@ -973,6 +990,7 @@ async function confirmPresetSave() {
 }
 
 async function openPresetLoadDialog() {
+  $("restorePresetSettings").checked = false;
   await loadPresetList();
   $("presetLoadDialog").showModal();
 }
@@ -989,7 +1007,7 @@ function renderPresetLibrary() {
   $("presetLoadList").innerHTML = items.map(renderPresetLoadCard).join("")
     || "<div class=\"summary\">No saved presets yet.</div>";
   document.querySelectorAll("[data-load-preset]").forEach((button) => {
-    button.addEventListener("click", () => loadPresetById(button.dataset.loadPreset));
+    button.addEventListener("click", () => withButton(button, "Loading", () => loadPresetById(button.dataset.loadPreset)));
   });
   document.querySelectorAll("[data-delete-preset]").forEach((button) => {
     button.addEventListener("click", async () => {
@@ -1004,10 +1022,15 @@ function renderPresetLibrary() {
 }
 
 async function loadPresetById(id) {
+  const settings = $("restorePresetSettings").checked;
+  const { preset } = await runAction('library_get', { kind: 'preset', id });
+  syncPresetFromForm();
+  const next = applySavedPreset(state.currentPreset, preset, settings);
+  if (isPromptRecord(preset)) promptOnlyIds.add(id);
+  else promptOnlyIds.delete(id);
   state.useFreshModeDefaults = false;
-  const response = await getJson(`/api/presets/${encodeURIComponent(id)}`);
-  syncPresetFromForm(); promptWorkflow.checkpoint(state.currentPreset);
-  state.currentPreset = response.preset;
+  promptWorkflow.checkpoint(state.currentPreset);
+  state.currentPreset = next;
   promptWorkflow.markSaved(state.currentPreset);
   state.characterUiState = [];
   renderPresetForm();
@@ -1017,6 +1040,7 @@ async function loadPresetById(id) {
 }
 
 function renderPresetLoadCard(item) {
+  const supported = item.prompt_only || isV5Model(item.model);
   const thumb = item.thumbnail_path
     ? `<img src="${escapeHtml(toBrowserPath(item.thumbnail_path))}?v=${encodeURIComponent(item.updated_at || "")}" alt="" />`
     : "<div class=\"preset-card-thumb\"></div>";
@@ -1026,9 +1050,9 @@ function renderPresetLoadCard(item) {
       <div>
         <strong data-no-i18n>${escapeHtml(item.name || "Untitled Preset")}</strong>
         <small>${escapeHtml(item.updated_at || "")}</small>
-        <small>${escapeHtml(item.model || "nai-diffusion-4-5-full")}</small>
+        <small>${escapeHtml(item.prompt_only ? t("Prompts and cards only") : supported ? item.model : t("Unsupported model or effort."))}</small>
         <div class="actions">
-          <button type="button" data-load-preset="${escapeHtml(item.id)}">Load</button>
+          <button type="button" data-load-preset="${escapeHtml(item.id)}"${supported ? "" : " disabled"}>Load</button>
           <button type="button" data-delete-preset="${escapeHtml(item.id)}">Delete</button>
         </div>
       </div>
@@ -1122,8 +1146,12 @@ const sectionConfig = {
       return { name: fields.presetName.value || "Params", params: state.currentPreset.params };
     },
     apply: (preset) => {
+      const params = { ...state.currentPreset.params, ...(preset.params || {}) };
+      if (!isV5Model(params.model) || (params.model === NOVELAI_V5_CURATED_MODEL && params.effort !== "high")) {
+        throw new Error("Unsupported model or effort.");
+      }
       state.useFreshModeDefaults = false;
-      state.currentPreset.params = { ...state.currentPreset.params, ...(preset.params || {}) };
+      state.currentPreset.params = params;
       renderPresetForm();
     },
   },
@@ -1504,15 +1532,12 @@ async function deleteCharacterPreset({ dialog = false } = {}) {
 async function initializePromptTokenCounters() {
   setAllPromptTokenCounters("Loading tokenizer...", "is-loading");
   try {
-    const [t5, qwen] = await Promise.allSettled([loadNovelAiT5Tokenizer(), loadNovelAiQwenTokenizer()]);
-    promptTokenizers.t5 = t5.status === "fulfilled" ? t5.value : null;
-    promptTokenizers.qwen = qwen.status === "fulfilled" ? qwen.value : null;
-    promptTokenizerError = promptTokenizers.t5 || promptTokenizers.qwen ? null : "Tokenizer assets could not be loaded.";
+    promptTokenizer = await loadNovelAiQwenTokenizer();
+    promptTokenizerError = null;
     promptTokenizerInitialized = true;
     schedulePromptTokenCounterUpdate(0);
   } catch (error) {
-    promptTokenizers.t5 = null;
-    promptTokenizers.qwen = null;
+    promptTokenizer = null;
     promptTokenizerError = error.message;
     promptTokenizerInitialized = true;
     setAllPromptTokenCounters("Token count unavailable", "is-unavailable");
@@ -1528,12 +1553,12 @@ function renderPromptTokenCounters() {
   const parts = state.currentPreset?.prompt_parts;
   const medium = state.currentPreset?.params.effort === "medium";
   const activeTexts = parts ? [parts.base, ...(medium ? [] : [parts.undesired]), ...parts.characters.filter(c => c.enabled !== false && c.prompt).flatMap(c => medium ? [c.prompt] : [c.prompt, c.undesired])] : [];
-  if (activeTexts.some(text => /__[^\s]+?__/.test(text))) {
+  const raw = $("rawPrompt").checked;
+  if (!raw && activeTexts.some(text => /__[^\s]+?__/.test(text))) {
     setAllPromptTokenCounters("Wildcard | counted after selection at Generate", "is-unavailable");
     return;
   }
   const profile = getActiveTokenProfile();
-  const promptTokenizer = isV5Model(profile.model) ? promptTokenizers.qwen : promptTokenizers.t5;
   if (!promptTokenizer || !state.currentPreset) {
     setAllPromptTokenCounters(
       promptTokenizerInitialized || promptTokenizerError ? "Token count unavailable" : "Loading tokenizer...",
@@ -1543,7 +1568,7 @@ function renderPromptTokenCounters() {
   }
 
   try {
-    const analysis = analyzePresetPromptTokens(state.currentPreset, promptTokenizer, profile);
+    const analysis = analyzePresetPromptTokens({ ...state.currentPreset, raw }, promptTokenizer, profile);
     setPromptTokenCounter($("basePromptTokenCounter"), analysis.basePrompt, analysis.limit,
       "Includes enabled Quality Tags and all enabled Character Prompts in the shared context.");
     setPromptTokenCounter($("undesiredPromptTokenCounter"), analysis.baseUndesired, analysis.limit,
@@ -1601,7 +1626,6 @@ function setPromptTokenCounterMessage(element, message, className) {
 
 function reportResolvedPromptLimits(preset) {
   const profile = getActiveTokenProfile(preset);
-  const promptTokenizer = isV5Model(profile.model) ? promptTokenizers.qwen : promptTokenizers.t5;
   if (!promptTokenizer) return;
   const analysis = analyzePresetPromptTokens(preset, promptTokenizer, profile);
   const exceeded = [];
@@ -1614,7 +1638,7 @@ function reportResolvedPromptLimits(preset) {
 
 function getActiveTokenProfile(preset = state.currentPreset) {
   if (preset?.params?.model === NOVELAI_V5_CURATED_MODEL) return NOVELAI_V5_CURATED_TOKEN_PROFILE;
-  return preset?.params?.model === "nai-diffusion-5-full" ? NOVELAI_V5_FULL_TOKEN_PROFILE : NOVELAI_V45_FULL_TOKEN_PROFILE;
+  return NOVELAI_V5_FULL_TOKEN_PROFILE;
 }
 
 async function generateImage() {
@@ -1626,20 +1650,24 @@ async function generateImage() {
     if(!await generationCostController.confirmSizeCost())return;
     const sourcePreset = structuredClone(state.currentPreset);
     const cameraSnapshot = cameraInputController?.request();
+    const raw = $("rawPrompt").checked;
+    if (raw) {
+      assertRawPrompt(sourcePreset);
+      if (cameraSnapshot?.enabled) throw new Error("Turn off camera input to use raw prompts.");
+    }
     const modeRequest = backgroundLockController.decorateRequest(generationModeController.getGenerateRequest());
     const referenceRequest = await preciseReferenceController.getGenerateRequest();
-    const vibeCount = referenceRequest.vibe_references?.length || 0;
-    const isV5 = isV5Model(sourcePreset.params?.model);
-    if (isV5) await refreshAccountUsage();
+    getModelProfile(sourcePreset.params?.model);
+    await refreshAccountUsage();
     setSummary($("generateStatus"), "Generating one image...", false);
-    const prepared = await postJson("/api/novelai/prepare", { preset: sourcePreset, mode: modeRequest.mode,
-      ...(vibeCount ? { vibe_count: vibeCount } : {}), ...(cameraSnapshot ? {camera_input:cameraSnapshot} : {}) });
+    const prepared = await postJson("/api/novelai/prepare", { raw, preset: sourcePreset, mode: modeRequest.mode,
+      ...(cameraSnapshot ? {camera_input:cameraSnapshot} : {}) });
     const resolvedPreset = prepared.preset;
     reportResolvedPromptLimits(resolvedPreset);
     showResolvedGenerationPrompt(resolvedPreset);
     if (!await cameraInputController.confirmPrepared(prepared)) { setSummary($('generateStatus'), 'Generation cancelled.', false); return; }
     const requestBody = {
-      preset: resolvedPreset,
+      raw, preset: resolvedPreset,
       prepared_id: prepared.prepared_id,
       ...(prepared.camera_input ? {camera_ack: prepared.camera_input.review_key} : {}),
       ...(modeRequest.mode === "text-to-image" ? {} : modeRequest),
@@ -1867,7 +1895,14 @@ async function saveSelectedHistory() {
   syncHistorySelectionUi();
   status.textContent = t("Saving selected images…");
   try {
-    const result = await window.historyExport.save(selection.selectedIds);
+    const asset = $("historySaveRole").value;
+    const index = ["reference","variant"].includes(asset) ? $("historySaveNumber").valueAsNumber - 1 : 0;
+    if (!Number.isSafeInteger(index) || index < 0) {
+      status.textContent = t("Choose an image number starting at 1.");
+      return;
+    }
+    const result = await window.historyExport.save(asset === "image" ? selection.selectedIds :
+      { ids: selection.selectedIds, asset, index });
     if (result.canceled) status.textContent = "";
     else if (result.profileDestination) status.textContent = t("Choose a folder outside the app profile.");
     else if (result.error) status.textContent = t("Could not save the selection.");
@@ -1892,6 +1927,9 @@ function syncHistorySelectionUi() {
   $("historySelectionCount").textContent = `${selection.count} selected`;
   if (!selection.active) $("historySaveStatus").textContent = "";
   $("historySaveSelectedButton").hidden = !window.historyExport;
+  $("historySaveRoleLabel").hidden = !window.historyExport;
+  $("historySaveNumberLabel").hidden = !window.historyExport || !["reference","variant"].includes($("historySaveRole").value);
+  $("historySaveRole").disabled = $("historySaveNumber").disabled = selection.busy;
   $("historySaveSelectedButton").disabled = selection.busy || !selection.count;
   $("historySelectAllButton").disabled = selection.busy || !historyPages.snapshot().visibleCount;
   $("historyDeleteSelectedButton").disabled = selection.busy || selection.count === 0;
@@ -2115,12 +2153,12 @@ async function applyGenerationSeed(id) {
 }
 
 async function applyGenerationParams(id) {
-  state.useFreshModeDefaults = false;
   const response = await getJson(`/api/generations/${encodeURIComponent(id)}`);
   const record = response.generation || {};
   syncPresetFromForm();
   const next = withHistoryParams(state.currentPreset, record);
   if (!next) return showToast("This generation has no reusable params.", true);
+  state.useFreshModeDefaults = false;
   promptWorkflow.checkpoint(state.currentPreset);
   state.currentPreset = next;
   renderPresetForm();
@@ -2129,13 +2167,14 @@ async function applyGenerationParams(id) {
 }
 
 async function applyGenerationPreset(id) {
-  state.useFreshModeDefaults = false;
   const response = await getJson(`/api/generations/${encodeURIComponent(id)}`);
   const generation = response.generation || {};
   const preset = generation.internal_preset;
   if (!preset?.prompt_parts || !preset?.params) return showToast("This generation has no internal preset snapshot.", true);
+  const snapshot = sanitizePresetSnapshot(preset);
   syncPresetFromForm(); promptWorkflow.checkpoint(state.currentPreset);
-  state.currentPreset = sanitizePresetSnapshot(preset);
+  state.useFreshModeDefaults = false;
+  state.currentPreset = snapshot;
   if (generation.generation?.seed !== undefined && generation.generation?.seed !== null) {
     state.currentPreset.params.seed = generation.generation.seed;
   }
@@ -2214,7 +2253,6 @@ function getEditedImportResult() {
 function renderPresetForm() {
   presetCarets.delete(fields.basePrompt);
   presetCarets.delete(fields.undesiredPrompt);
-  transferPreview?.invalidate();
   const focus = workbenchController?.captureFocus();
   state.currentPreset = sanitizePresetSnapshot(state.currentPreset);
   const preset = state.currentPreset;
@@ -2238,11 +2276,7 @@ function renderPresetForm() {
   fields.sampler.value = params.effort === "medium" ? "k_euler_ancestral" : profile.samplers.includes(params.sampler) ? params.sampler : profile.defaults.sampler;
   fields.seed.value = params.seed ?? "";
   fields.noiseSchedule.value = params.noise_schedule ?? "";
-  fields.qualityToggle.checked = params.qualityToggle !== false;
   fields.ucPreset.value = params.effort === "medium" ? 0 : params.ucPreset ?? 0;
-  fields.sm.checked = Boolean(params.sm);
-  fields.smDyn.checked = Boolean(params.sm_dyn);
-  fields.dynamicThresholding.checked = Boolean(params.dynamic_thresholding);
   fields.qualityPreset.value = params.qualityPreset || "standard";
   fields.transparentBackground.checked = params.transparentBackground === true;
   const visibleCharacters = (preset.prompt_parts?.characters || []).slice(0, profile.maxCharacters);
@@ -2263,18 +2297,18 @@ function syncPresetFromForm() {
   preset.metadata = preset.metadata || {};
   preset.prompt_parts = preset.prompt_parts || {};
   preset.params = preset.params || {};
-  preset.params.model = fields.model.value || preset.params.model || NOVELAI_V45_FULL_MODEL;
+  preset.params.model = getModelProfile(fields.model.value || preset.params.model).id;
 
   preset.metadata.name = fields.presetName.value.trim() || "Untitled Preset";
-  preset.prompt_parts.base = fields.basePrompt.value;
-  preset.prompt_parts.undesired = fields.undesiredPrompt.value;
+  preset.prompt_parts.base = readLiteral(fields.basePrompt, preset.prompt_parts.base);
+  preset.prompt_parts.undesired = readLiteral(fields.undesiredPrompt, preset.prompt_parts.undesired);
   preset.prompt_parts.characters = sanitizeCharacters(getCharactersFromCards());
   // Preserve invalid/empty edits as invalid dimensions; never silently generate
   // at a fallback size after a model/Effort change. Submission validates first.
   preset.params.width = Number(fields.width.value);
   preset.params.height = Number(fields.height.value);
   if (preset.params.effort !== "medium") preset.params.steps = numberValue(fields.steps.value, 23);
-  preset.params.scale = numberValue(fields.scale.value, 4);
+  preset.params.scale = numberValue(fields.scale.value, getModelProfile(preset.params.model).defaults.scale);
   if (preset.params.effort !== "medium") {
     preset.params.cfg_rescale = numberValue(fields.cfgRescale.value, 0);
     preset.params.sampler = fields.sampler.value.trim() || "k_euler_ancestral";
@@ -2282,15 +2316,11 @@ function syncPresetFromForm() {
   }
   preset.params.seed = fields.seed.value === "" ? null : numberValue(fields.seed.value, null);
   preset.params.noise_schedule = fields.noiseSchedule.value.trim() || "karras";
-  preset.params.qualityToggle = fields.qualityToggle.checked;
-  preset.params.sm = fields.sm.checked;
-  preset.params.sm_dyn = fields.smDyn.checked;
-  preset.params.dynamic_thresholding = fields.dynamicThresholding.checked;
   preset.params.qualityPreset = fields.qualityPreset.value || "standard";
   preset.params.transparentBackground = fields.transparentBackground.checked;
   preset.params.n_samples = 1;
-  if (isV5Model(preset.params.model)) { preset.params.dataset = fields.dataset.value || "anime"; preset.params.effort ||= "high"; }
-  else { delete preset.params.dataset; delete preset.params.effort; }
+  preset.params.dataset = fields.dataset.value || "anime";
+  preset.params.effort ??= "high";
 
   state.currentPreset = preset;
   updatePromptWorkflowStatus();
@@ -2334,7 +2364,7 @@ function renderCharacterPositionPad() {
   characterPositionPadController.render({
     characters,
     selectedIndex: state.selectedCharacterPositionIndex,
-    visible: profile.family === "v5" && $("characterPositionMode").value === "custom",
+    visible: $("characterPositionMode").value === "custom",
     width: state.currentPreset.params?.width,
     height: state.currentPreset.params?.height,
   });
@@ -2354,8 +2384,7 @@ function selectCharacterPosition(index) {
 
 function handleCharacterPositionCommit(event) {
   const field = event.target;
-  if (getModelProfile(state.currentPreset?.params?.model).family !== "v5"
-    || !["x", "y"].includes(field.dataset?.characterField)) return;
+  if (!["x", "y"].includes(field.dataset?.characterField)) return;
   syncPresetFromForm();
   const index = Number(field.closest(".character-card").dataset.characterIndex);
   const position = state.currentPreset.prompt_parts.characters[index].centers[0];
@@ -2385,7 +2414,7 @@ function renderImportCharacterCards(characters) {
 }
 
 function renderCharacterCard(character, index, scope) {
-  const positionStep = getModelProfile(state.currentPreset?.params?.model).family === "v5" ? "0.001" : "0.01";
+  const positionStep = "0.001";
   const centers = Array.isArray(character.centers) && character.centers.length ? character.centers : [{ x: 0.5, y: 0.5 }];
   const center = centers[0] || { x: 0.5, y: 0.5 };
   const medium = state.currentPreset.params.effort === "medium";
@@ -2538,15 +2567,13 @@ function getCharactersFromCards() {
       id: state.currentPreset.prompt_parts?.characters?.[index]?.id || `character_${index + 1}`,
       name: value("name").value.trim() || `Character ${index + 1}`,
       enabled: state.currentPreset.prompt_parts?.characters?.[index]?.enabled !== false,
-      prompt: value("prompt").value,
-      undesired: value("undesired").value,
+      prompt: readLiteral(value("prompt"), state.currentPreset.prompt_parts?.characters?.[index]?.prompt),
+      undesired: readLiteral(value("undesired"), state.currentPreset.prompt_parts?.characters?.[index]?.undesired),
       centers: [{
         x: clampUnit(value("x").value, 0.5),
         y: clampUnit(value("y").value, 0.5),
       }, ...structuredClone((state.currentPreset.prompt_parts?.characters?.[index]?.centers || []).slice(1))],
-      position_mode: getModelProfile(state.currentPreset.params?.model).family === "v5"
-        ? (state.currentPreset.prompt_parts?.characters?.[index]?.position_mode === "custom" ? "custom" : "auto")
-        : ($("characterPositionMode").value === "custom" ? "custom" : "auto"),
+      position_mode: state.currentPreset.prompt_parts?.characters?.[index]?.position_mode === "custom" ? "custom" : "auto",
     };
   });
   const existing = state.currentPreset.prompt_parts?.characters || [];
@@ -2573,33 +2600,26 @@ function addCharacterCard() {
 
 function applyModelCapabilities(profile) {
   const medium = state.currentPreset.params.effort === "medium";
-  const legacy = profile.family !== "v5";
   if (profile.id === NOVELAI_V5_CURATED_MODEL) fields.scale.max = "10";
   else fields.scale.removeAttribute("max");
-  $("effortField").hidden = profile.id !== NOVELAI_V5_FULL_MODEL; $("datasetField").hidden = legacy;
+  $("effortField").hidden = profile.id !== NOVELAI_V5_FULL_MODEL;
   $("effortNotice").hidden = !medium;
   fields.undesiredPrompt.closest("label").hidden = medium;
   for (const field of [fields.steps, fields.sampler, fields.cfgRescale, fields.ucPreset]) field.closest("label").hidden = medium;
   const modelBadge = $("headerModelLabel");
   modelBadge.textContent = `NovelAI Diffusion ${profile.label}`;
   modelBadge.dataset.model = profile.id;
-  $("qualityToggleField").hidden = profile.capabilities.qualityPreset;
   $("qualityPresetField").hidden = !profile.capabilities.qualityPreset;
   $("transparentBackgroundField").hidden = !profile.capabilities.transparency;
-  $("noiseScheduleField").hidden = profile.family === "v5";
-  $("smField").hidden = !profile.capabilities.smea;
-  $("smDynField").hidden = !profile.capabilities.smea;
-  $("dynamicThresholdField").hidden = profile.family === "v5";
-  $("characterPositionModeField").hidden = profile.family !== "v5";
+  $("noiseScheduleField").hidden = true;
   $("addCharacterButton").disabled = (state.currentPreset.prompt_parts?.characters?.length || 0) >= profile.maxCharacters;
   const overflow = Math.max(0, (state.currentPreset.prompt_parts?.characters?.length || 0) - profile.maxCharacters);
   $("characterLimitNotice").textContent = overflow ? `${overflow} additional V5 character slots are preserved but excluded from ${profile.label} generation.` : `${profile.label}: up to ${profile.maxCharacters} Character Prompt slots.`;
-  $("modelCapabilityNotice").textContent = legacy
-    ? "V4.5 presets and History are preserved. Switch to V5 Full before generating."
-    : profile.id === NOVELAI_V5_CURATED_MODEL ? "V5 Curated · Inpaint requires V4.5 and is unavailable."
+  $("modelCapabilityNotice").textContent = profile.id === NOVELAI_V5_CURATED_MODEL
+    ? "V5 Curated does not support Inpaint."
     : "V5 Full: generate one PNG at a time. Inpaint keeps the existing cost-saving strategy.";
   generationModeController.setSupportedModes(profile.modes, state.modeByModel[profile.id]);
-  $("datasetField").hidden = legacy || generationModeController.getMode() === "inpaint";
+  $("datasetField").hidden = generationModeController.getMode() === "inpaint";
 }
 
 function syncCharacterUiStateLength(characters) {
@@ -2797,7 +2817,7 @@ function updateCurrentSummary() {
   const params = preset.params?.effort === "medium" ? getEffectiveParams(preset) : preset.params || {};
   const characters = preset.prompt_parts?.characters || [];
   $("summaryName").textContent = preset.metadata?.name || "Untitled";
-  $("summaryModel").textContent = params.model || "nai-diffusion-4-5-full";
+  $("summaryModel").textContent = params.model || "";
   $("summaryBase").textContent = `${(preset.prompt_parts?.base || "").length} chars`;
   $("summaryUndesired").textContent = params.effort === "medium" ? t("Heavy UC (fixed)") : `${(preset.prompt_parts?.undesired || "").length} chars`;
   $("summaryCharacters").textContent = `${characters.filter((item) => item.enabled !== false).length} enabled`;

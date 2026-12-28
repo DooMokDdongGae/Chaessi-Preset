@@ -1,4 +1,5 @@
 import { NOVELAI_V5_GENERATE_ENDPOINT } from "../state/defaults.js";
+import { assertRawPrompt } from "../state/raw-prompt.js";
 import { curatedPrompt } from "./curated-prompt.js";
 import { isV5Model, NOVELAI_V5_CURATED_MODEL, getEffectiveParams, getPresetEffort, getV5ApiModel, isV5ApiModel, NOVELAI_V5_FULL_MODEL, NOVELAI_V5_MEDIUM_MODEL } from "../state/model-profiles.js";
 import { normalizeCenters, PRESET_SCHEMA } from "../state/preset-schema.js";
@@ -17,9 +18,14 @@ const UC_PRESETS = Object.freeze([
   { id: "none", hint: 0, prefix: "" },
 ]);
 
-export function buildV5GeneratePayload(preset, { policy = "official" } = {}) {
+export function buildV5GeneratePayload(preset, { policy = "official", raw = preset?.raw === true } = {}) {
   if (!isV5Model(preset?.params?.model)) throw new Error("V5 adapter requires a V5 model.");
+  if (raw) assertRawPrompt(preset);
   const params = getEffectiveParams(preset);
+  if (raw) {
+    params.qualityPreset = "none";
+    params.ucPreset = 4;
+  }
   if (params.model === NOVELAI_V5_CURATED_MODEL && Number(params.scale) > 10) {
     throw new Error("V5 Curated supports Guidance up to 10.");
   }
@@ -31,7 +37,7 @@ export function buildV5GeneratePayload(preset, { policy = "official" } = {}) {
   const base = String(preset.prompt_parts?.base || "");
   const qualityParts = [transparent ? "transparent background" : "", quality.suffix].filter(Boolean);
   let input = preserveInpaint ? [base, ...qualityParts].filter(Boolean).join(", ") : applyQualityToPrompt(base, qualityParts.join(", "));
-  input = curatedPrompt(preset, input);
+  if (!raw) input = curatedPrompt(preset, input);
   const ucIndex = Math.max(0, Math.min(integer(params.ucPreset, 0), UC_PRESETS.length - 1));
   const ucPreset = UC_PRESETS[ucIndex];
   const negative = applyUcPreset(preserveInpaint && !medium ? base : input, medium ? "" : String(preset.prompt_parts?.undesired || ""), ucPreset);

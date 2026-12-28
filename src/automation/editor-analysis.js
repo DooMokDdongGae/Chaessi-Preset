@@ -3,31 +3,25 @@ import { inflateRawSync } from 'node:zlib';
 import { estimateGeneration } from '../image-tools/contracts.js';
 import { getEffectiveParams, getV5ApiModel, isV5Model } from '../state/model-profiles.js';
 import { NovelAiQwenTokenizer } from '../ui/novelai-qwen-tokenizer.js';
-import { NovelAiT5Tokenizer } from '../ui/novelai-t5-tokenizer.js';
 import {
-  analyzePresetPromptTokens, NOVELAI_V45_FULL_TOKEN_PROFILE,
+  analyzePresetPromptTokens,
   NOVELAI_V5_FULL_TOKEN_PROFILE, NOVELAI_V5_CURATED_TOKEN_PROFILE,
 } from '../ui/prompt-token-counter.js';
 import { imagePlan, imageSettings } from './image.js';
 
-const profiles = [NOVELAI_V5_FULL_TOKEN_PROFILE, NOVELAI_V5_CURATED_TOKEN_PROFILE, NOVELAI_V45_FULL_TOKEN_PROFILE];
-const loaders = new Map();
+const profiles = [NOVELAI_V5_FULL_TOKEN_PROFILE, NOVELAI_V5_CURATED_TOKEN_PROFILE];
+let tokenizer;
 
-async function load(v5) {
-  if (v5) {
-    const bytes = await readFile(new URL('../../assets/tokenizers/qwen35-tokenizer.deflate', import.meta.url));
-    return new NovelAiQwenTokenizer(JSON.parse(inflateRawSync(bytes).toString('utf8')));
-  }
-  const json = await readFile(new URL('../../assets/tokenizers/google-t5-small-vocab.json', import.meta.url), 'utf8');
-  return new NovelAiT5Tokenizer(JSON.parse(json));
+async function load() {
+  const bytes = await readFile(new URL('../../assets/tokenizers/qwen35-tokenizer.deflate', import.meta.url));
+  return new NovelAiQwenTokenizer(JSON.parse(inflateRawSync(bytes).toString('utf8')));
 }
 
 export async function countTokens(preset) {
   const profile = profiles.find(item => item.model === preset.params.model);
   if (!profile) throw new Error('No tokenizer for this model.');
-  const v5 = isV5Model(profile.model);
-  if (!loaders.has(v5)) loaders.set(v5, load(v5).catch(error => { loaders.delete(v5); throw error; }));
-  return analyzePresetPromptTokens(preset, await loaders.get(v5), profile);
+  tokenizer ??= load().catch(error => { tokenizer = undefined; throw error; });
+  return analyzePresetPromptTokens(preset, await tokenizer, profile);
 }
 
 export function generationCost(ws, opusAvailable = null) {

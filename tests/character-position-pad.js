@@ -14,7 +14,7 @@ import {
 } from "../src/ui/character-position-pad.js";
 import { buildV5GeneratePayload } from "../src/adapters/novelai-v5-full.js";
 import { createDefaultPreset } from "../src/state/preset-schema.js";
-import { NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL } from "../src/state/model-profiles.js";
+import { NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL } from "../src/state/model-profiles.js";
 import { switchPresetModel, syncActiveModelState } from "../src/state/model-state.js";
 
 assert.deepEqual(normalizePointerPosition({ clientX: 50, clientY: 100 }, { left: 0, top: 0, width: 100, height: 200 }), { x: 0.5, y: 0.5 });
@@ -60,17 +60,17 @@ assert.equal(payload.parameters.use_coords, true);
 assert.deepEqual(payload.parameters.characterPrompts[0].center, originalCenters[0][0]);
 
 preset = syncActiveModelState(preset);
-const v45 = switchPresetModel(preset, NOVELAI_V45_FULL_MODEL);
-const restored = switchPresetModel(v45, NOVELAI_V5_FULL_MODEL);
-assert.deepEqual(restored.prompt_parts.characters.map((character) => character.centers), originalCenters, "V4.5/V5 round trip preserves all centers");
+const curated = switchPresetModel(preset, NOVELAI_V5_CURATED_MODEL);
+const restored = switchPresetModel(curated, NOVELAI_V5_FULL_MODEL);
+assert.deepEqual(restored.prompt_parts.characters.map((character) => character.centers), originalCenters, "Curated/Full round trip preserves all centers");
 
 const [html, appSource] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
 ]);
 assert.match(html, /id="characterPositionPadPanel" hidden/);
-assert.match(appSource, /visible: profile\.family === "v5" && \$\("characterPositionMode"\)\.value === "custom"/);
-assert.match(appSource, /positionStep = .*"v5" \? "0\.001" : "0\.01"/);
+assert.match(appSource, /visible: \$\("characterPositionMode"\)\.value === "custom"/);
+assert.match(appSource, /positionStep = "0\.001"/);
 assert.match(appSource, /characterPositionPadController\?\.setPosition\(index,[\s\S]*?notify: false/);
 assert.match(appSource, /onPositionChange: applyCharacterPositionChange/);
 assert.match(appSource, /\.\.\.structuredClone\(\(state\.currentPreset\.prompt_parts\?\.characters\?\.\[index\]\?\.centers \|\| \[\]\)\.slice\(1\)\)/);

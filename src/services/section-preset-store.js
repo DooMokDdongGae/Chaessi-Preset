@@ -155,7 +155,11 @@ function normalizeParams(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw storeError(400, "invalid_params_preset", "Params preset must contain params.");
   }
+  if (value.raw !== undefined && typeof value.raw !== "boolean") {
+    throw storeError(400, "invalid_params_preset", "Raw must be a boolean.");
+  }
   const allowed = [
+    "raw",
     "model",
     "width",
     "height",

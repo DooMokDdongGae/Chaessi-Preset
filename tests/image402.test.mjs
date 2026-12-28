@@ -23,7 +23,7 @@ async function fixture(t) {
   await mkdir(roaming,{recursive:true});
   await mkdir(local,{recursive:true});
   const env = {
-    SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,USERPROFILE:dir,APPDATA:roaming,LOCALAPPDATA:local,CHAESSI_TRANSFER_REGISTRY:path.join(dir,'reader'),
+    SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,USERPROFILE:dir,APPDATA:roaming,LOCALAPPDATA:local,
     TMP:dir,TEMP:dir,CHAESSI_PRIVATE_TEST_PROFILE:path.join(dir,'isolated'),NODE:process.execPath,
     CHAESSI_ELECTRON_TEST_DATA:path.join(dir,'isolated'),
     CHAESSI_TEST_PROVIDER_MODULE:new URL('./image402-provider.mjs',import.meta.url).href,
@@ -37,6 +37,28 @@ async function fixture(t) {
   const page = await app.firstWindow();
   await page.waitForURL(/^http:\/\/127\.0\.0\.1:/);
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible())),false);
+  // Mock the decision only inside this temporary Electron process. The app
+  // still constructs its real review and checks the IPC reply and digest.
+  await app.evaluate(({app,dialog},profile)=>{
+    if(app.getPath('userData')!==profile || process.env.CHAESSI_PRIVATE_TEST_PROFILE!==profile)
+      throw Error('Expected isolated image test profile.');
+    const reviews=[];
+    const allowed=new Set(['background_save','background_spot_save','background_rename','background_delete',
+      'reference_save','reference_rename','reference_replace','reference_delete','image_local_save',
+      'image_variant','generation_submit','image_run']);
+    dialog.showMessageBox=async options=>{
+      const name=options.message?.split(' · ').at(-1);
+      const digest=options.detail?.match(/^SHA-256  ([a-f0-9]{64})$/m)?.[1];
+      const actor=options.detail?.match(/"(assistant-[ab])"/)?.[1];
+      const valid=allowed.has(name) && digest && actor && options.type==='warning' &&
+        options.defaultId===0 && options.cancelId===0 && options.buttons?.length===2 &&
+        !reviews.some(item=>item.digest===digest);
+      const approved=Boolean(valid && !(name==='background_save' && !reviews.some(r=>r.name===name)));
+      reviews.push({name,digest,actor,approved});
+      return {response:approved?1:0};
+    };
+    globalThis.imageTestReviews=reviews;
+  },env.CHAESSI_PRIVATE_TEST_PROFILE);
   async function connect(actor) {
     const client = new Client({name:'image-tests',version:'1.0.0'});
     clients.push(client);
@@ -100,7 +122,12 @@ test('hidden Electron renderer + two SDK streams + local image, library, mask an
   await a('workspace_undo');
   assert.equal((await a('image_status')).coverage,coverage);
   await a('image_settings',{i2iStrength:.6,i2iNoise:.2,inpaintStrength:.8,generationPadding:12});
+  await assert.rejects(a('background_save',{name:'Backdrop',lock:true}),/approval_denied/);
+  assert.equal((await b('background_list')).items.length,0);
+  assert.equal((await a('image_status')).locked,false);
   const {item:bg}=await a('background_save',{name:'Backdrop',lock:true});
+  const backgroundReviews=await app.evaluate(()=>globalThis.imageTestReviews.filter(r=>r.name==='background_save'));
+  assert.deepEqual(backgroundReviews.map(r=>[r.actor,r.approved]),[['assistant-a',false],['assistant-a',true]]);
   await assert.rejects(a('image_source',{clear:true}));
   const {mask_id}=await a('background_spot_save',{name:'Spot'});
   const used=await b('background_use',{id:bg.id,mask_id,lock:true});
@@ -189,5 +216,11 @@ test('hidden Electron renderer + two SDK streams + local image, library, mask an
     assert.ok(id);
     if(tool==='bg-removal') await a('image_variant',{id,index:2});
   }
+  const reviews=await app.evaluate(()=>globalThis.imageTestReviews);
+  assert.equal(reviews.filter(r=>!r.approved).length,1);
+  assert.equal(new Set(reviews.map(r=>r.digest)).size,reviews.length);
+  assert.equal(reviews.filter(r=>r.name==='generation_submit' && r.approved).length,1);
+  assert.equal(reviews.filter(r=>r.name==='image_run' && r.approved).length,13);
+  t.diagnostic('Isolated approval dialogs: '+reviews.length+' (one rejected, remaining approved)');
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible())),false);
 });

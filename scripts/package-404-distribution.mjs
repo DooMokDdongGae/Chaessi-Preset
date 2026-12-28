@@ -1,4 +1,4 @@
-// Usage: node scripts/package-404-distribution.mjs <dist> <new-output> (--qa-unsigned | --reader-root-base64 <public-anchor>)
+// Usage: node scripts/package-404-distribution.mjs <dist> <new-output> (--qa-unsigned | --publisher-root-base64 <public-anchor>)
 // Input: electron-builder Portable EXE and win-unpacked from the same build.
 // Signed mode requires the four existing public signature files next to the EXE.
 // No signing credentials, user profile, network or npm install are needed here.
@@ -8,11 +8,12 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {stageMcp} from './package-mcp.cjs';
-import {collectDependencies} from './package-dependencies.cjs';
-import {hashFile, verifyPackage, verifyReleaseBundle} from './signed-release.mjs';
+import {inspectRuntime,checkDistribution,licenseIndex,oldEntry,forwarder,adapterGuide} from './package-release-verify.mjs';
+import {hashFile, verifyReleaseBundle} from './signed-release.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const portable = 'Chaessi-Preset-v4.0.4-x64.exe';
+const version = JSON.parse(fs.readFileSync(path.join(root,'package.json'))).version;
+const portable = 'Chaessi-Preset-v'+version+'-x64.exe';
 const companions = [portable + '.chaessi-release.json', portable + '.chaessi-release.sig',
   'chaessi-publisher-keys.json', 'chaessi-publisher-keys.sig'];
 const json = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -76,28 +77,31 @@ export async function assemble(args) {
   const [input, destination, mode, anchor] = args;
   const qa = mode === '--qa-unsigned';
   assert(input && destination && ((qa && args.length === 3) ||
-    (mode === '--reader-root-base64' && args.length === 4 && /^[a-zA-Z0-9+/]{43}=$/.test(anchor))),
-    'Specify <dist> <new-output> and either --qa-unsigned or --reader-root-base64 <public-anchor>');
+    (mode === '--publisher-root-base64' && args.length === 4 && /^[a-zA-Z0-9+/]{43}=$/.test(anchor))),
+    'Specify <dist> <new-output> and either --qa-unsigned or --publisher-root-base64 <public-anchor>');
   const dist = fs.realpathSync(input);
   const runtime = path.join(dist, 'win-unpacked');
   const app = path.join(runtime, 'resources/app');
   const output = path.resolve(destination);
   const stage = path.join(output, 'stage');
   const launcher = file(path.join(dist, portable));
-  assert.equal(json(path.join(root, 'package.json')).version, '4.0.4');
-  assert.equal(json(path.join(app, 'package.json')).version, '4.0.4');
+  assert.match(version,/^\d+\.\d+\.\d+(-[\w.]+)?$/);
+  assert.equal(json(path.join(app, 'package.json')).version, version);
   assert(!fs.existsSync(output), 'Output must be a new directory');
   assert(path.relative(runtime, output).startsWith('..' + path.sep) ||
     path.isAbsolute(path.relative(runtime, output)), 'Output inside runtime');
   const bytes = qa ? [] : companions.map(name => fs.readFileSync(file(path.join(dist,name))));
+  assert(!version.startsWith('0.0.0-next.'),'Use scripts/package-next.mjs for a review build');
   let release;
   if (!qa) {
     const checked = verifyReleaseBundle(...bytes, Buffer.from(anchor,'base64'), Date.now(), {channel:'public'});
     release = checked.release;
-    assert.equal(release.version,'4.0.4');
+    assert.equal(release.version,version);
     assert.equal(release.layout,'portable');
-    await verifyPackage(release,runtime,launcher,{channel:'public'});
+
   }
+  if(qa)assert(!companions.some(name=>fs.existsSync(path.join(dist,name))),'Refusing unsigned output from a signed or partially signed directory');
+  const inspection=await inspectRuntime(dist,{signed:release});
   fs.mkdirSync(output);
   fs.mkdirSync(stage);
   const copy = (source, name) => fs.copyFileSync(file(source),path.join(stage,name),fs.constants.COPYFILE_EXCL);
@@ -108,27 +112,24 @@ export async function assemble(args) {
   for (const name of ['LICENSE','THIRD_PARTY_NOTICES.md']) copy(path.join(app,name),name);
   const mcp = path.join(stage,'mcp');
   const server = stageMcp(mcp);
-  assert.equal(server.version,'1.1.0');
-  copy(path.join(root,'mcp/README.md'),'mcp/README.md');
-  for (const name of ['server.mjs','actor.mjs','tools.json','package.json']) {
+  assert.equal(server.version,json(path.join(root,'mcp/package.json')).version);
+  fs.writeFileSync(path.join(mcp,'README.md'),adapterGuide(inspection.info),{flag:'wx'});
+  for (const name of fs.readdirSync(mcp).filter(name=>/\.(mjs|json)$/.test(name))) {
     assert(fs.readFileSync(path.join(mcp,name)).equals(fs.readFileSync(path.join(app,'mcp',name))),
       'Staged MCP differs from the runtime: ' + name);
   }
-  const packages = collectDependencies(mcp, {lock:json(path.join(root,'package-lock.json'))});
-  const notices = [];
-  for (const [location, pkg] of packages) {
-    const licenses = fs.readdirSync(pkg.directory).filter(n => /^(licen[cs]e|notice|copying|copyright)(\.|$)/i.test(n));
-    assert(licenses.length, 'Missing dependency license for ' + pkg.name);
-    notices.push(pkg.name + '@' + pkg.version + '  ' + licenses.map(n => location + '/' + n).join(', '));
-  }
-  fs.writeFileSync(path.join(mcp,'LICENSES.txt'), notices.sort().join('\n') + '\n',{flag:'wx'});
-  const filename = qa ? 'UNSIGNED-QA-ONLY.zip' : 'Chaessi-Preset-v4.0.4-Windows-x64.zip';
+  fs.writeFileSync(path.join(mcp,'LICENSES.txt'),licenseIndex(mcp),{flag:'wx'});
+  fs.mkdirSync(path.dirname(path.join(stage,oldEntry)),{recursive:true});
+  fs.writeFileSync(path.join(stage,oldEntry),forwarder,{flag:'wx'});
+  const distribution=await checkDistribution(stage,inspection,bytes);
+  const filename = qa ? 'UNSIGNED-QA-ONLY.zip' : 'Chaessi-Preset-v'+version+'-Windows-x64.zip';
   const archive = path.join(output,filename);
   makeZip(stage,archive);
   const zip = await hashFile(archive);
   fs.writeFileSync(path.join(output,'SHA256SUMS.txt'),zip.sha256 + '  ' + filename + '\n' +
     exe.sha256 + '  ' + portable + '\n',{flag:'wx'});
-  return {filename,zip,exe,server,readerSignaturesVerified:!qa,companions:bytes.length};
+  return {filename,zip,exe,server,publisherSignaturesVerified:!qa,companions:bytes.length,
+    runtime:inspection.info,distribution};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

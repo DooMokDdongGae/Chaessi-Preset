@@ -167,13 +167,6 @@ pre {
   transition: none;
 }
 
-.header-tools .model-badge[data-model="nai-diffusion-4-5-full"] {
-  --model-badge-accent: #22d3ee;
-  --model-badge-text: #a5f3fc;
-  --model-badge-background: rgba(8, 51, 68, 0.62);
-  --model-badge-glow: rgba(34, 211, 238, 0.25);
-}
-
 .header-tools .model-badge[data-model="nai-diffusion-5-full"] {
   --model-badge-accent: #e879f9;
   --model-badge-text: #f5d0fe;
@@ -1930,34 +1923,3 @@ button[data-insert-wildcard] { font-size: 12px; padding: 4px 8px; }
 .pixel-snap-layout>section>p{font-size:.84rem;opacity:.8;line-height:1.5}.pixel-snap-layout [hidden]{display:none!important}
 @media(max-width:850px){.pixel-snap-layout{grid-template-columns:1fr}.pixel-snap-layout aside{display:grid;grid-template-columns:1fr 1fr}.pixel-snap-layout aside .tool-grid,.pixel-snap-layout aside #pixelChain{grid-column:1/-1}.pixel-viewport{height:40vh}.pixel-snap-dialog{padding:14px}.resolution-picker{max-width:190px}}
 @media(max-width:500px){.pixel-comparison{grid-template-columns:1fr}.resolution-shapes{gap:4px}.resolution-dialog{padding:12px}}
-.transfer-preview {
-  width: min(52rem, calc(100vw - 3rem));
-  max-height: calc(100vh - 3rem);
-  overflow: auto;
-  padding: 1.3rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel, #171923);
-  color: var(--text);
-}
-.transfer-preview::backdrop { background: #080a12c9; }
-.transfer-preview h3 { font-size: 1rem; margin: 1rem 0 .45rem; }
-.transfer-preview summary { cursor: pointer; }
-.transfer-preview pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  min-height: 2.5rem;
-  max-height: 15rem;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: .4rem;
-  padding: .6rem;
-  margin: .25rem 0 .6rem;
-  user-select: text;
-}
-.transfer-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
-.transfer-consent label { display: flex; align-items: center; gap: .5rem; margin: .6rem 0; }
-.transfer-consent input { width: auto; }
-.transfer-preview footer { position: sticky; bottom: -.1rem; background: var(--panel, #171923); padding: .7rem 0; }
-.transfer-preview button:disabled { cursor: not-allowed; }
-@media (max-width: 600px) { .transfer-comparison { grid-template-columns: 1fr; } }

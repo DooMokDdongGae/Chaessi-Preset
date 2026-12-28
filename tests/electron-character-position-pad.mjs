@@ -108,11 +108,11 @@ async function run() {
 
   await window.webContents.executeJavaScript(`(() => {
     const model = document.querySelector('#paramModel');
-    model.value = 'nai-diffusion-4-5-full';
+    model.value = 'nai-diffusion-5-curated';
     model.dispatchEvent(new Event('change', { bubbles: true }));
   })()`);
   ui = await readUi();
-  assert.equal(ui.panelHidden, true, "V4.5 does not expose the Position Pad");
+  assert.equal(ui.panelHidden, false, "Curated supports the Position Pad");
   await window.webContents.executeJavaScript(`(() => {
     const model = document.querySelector('#paramModel');
     model.value = 'nai-diffusion-5-full';
@@ -120,8 +120,8 @@ async function run() {
   })()`);
   ui = await readUi();
   assert.equal(ui.panelHidden, false);
-  assert.equal(ui.values[0].x, "0.321", "V4.5/V5 switch preserves center");
-  assert.equal(ui.values[0].y, "0.654", "V4.5/V5 switch preserves center");
+  assert.equal(ui.values[0].x, "0.321", "Curated/Full switch preserves center");
+  assert.equal(ui.values[0].y, "0.654", "Curated/Full switch preserves center");
 
   await window.webContents.executeJavaScript(`(() => {
     const mode = document.querySelector('#characterPositionMode');
@@ -141,7 +141,7 @@ async function run() {
   assert.equal((await readUi()).markerCount, 31);
   await window.webContents.executeJavaScript(`document.querySelector('[data-character-index="31"] [data-toggle-character]').click()`);
   assert.equal((await readUi()).markerCount, 32);
-  for (const modelId of ['nai-diffusion-4-5-full', 'nai-diffusion-5-full']) {
+  for (const modelId of ['nai-diffusion-5-curated', 'nai-diffusion-5-full']) {
     await window.webContents.executeJavaScript(`(() => {
       const model = document.querySelector('#paramModel'); model.value = '${modelId}';
       model.dispatchEvent(new Event('change', { bubbles: true }));
@@ -261,7 +261,7 @@ async function checkPointerCleanup() {
         if ('${action}' === 'cancel') pad.dispatchEvent(new PointerEvent('pointercancel',{pointerId:window.reviewPointer}));
         if ('${action}' === 'select') document.querySelector('[data-position-marker="1"]').click();
         if ('${action}' === 'mode') {const el=document.getElementById('characterPositionMode');el.value='auto';el.dispatchEvent(new Event('change'));}
-        if ('${action}' === 'model') {const el=document.getElementById('paramModel');el.value='nai-diffusion-4-5-full';el.dispatchEvent(new Event('change'));}
+        if ('${action}' === 'model') {const el=document.getElementById('paramModel');el.value='nai-diffusion-5-curated';el.dispatchEvent(new Event('change'));}
         if ('${action}' === 'delete') document.querySelector('[data-remove-character="0"]').click();
       })()`);
     }

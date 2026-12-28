@@ -1,6 +1,6 @@
-// Synthetic packaged Windows test. Always uses fresh app, session and Reader profiles.
+// Synthetic packaged Windows test. Always uses a fresh app profile and session.
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,readFile,readdir,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {once} from 'node:events';
@@ -18,7 +18,6 @@ const folder = await mkdtemp(path.join(tmpdir(),'packed402-'));
 const env = {
   SystemRoot:process.env.SystemRoot, PATH:process.env.PATH, TEMP:folder, TMP:folder,
   USERPROFILE:folder,LOCALAPPDATA:path.join(folder,'AppData','Local'),APPDATA:path.join(folder,'AppData','Roaming'),CHAESSI_PRIVATE_TEST_PROFILE:path.join(folder,'profile'),
-  CHAESSI_TRANSFER_REGISTRY:path.join(folder,'reader'),
 };
 await mkdir(env.APPDATA,{recursive:true});
 await mkdir(env.LOCALAPPDATA,{recursive:true});
@@ -52,9 +51,8 @@ try {
   page.on('pageerror',e=>console.error('page error:',e.message));
   await page.waitForFunction(()=>document.querySelector('#presetName')?.value);
   assert.equal(await visible(),0);
-  await waitFor(async()=> (await readdir(path.join(env.CHAESSI_TRANSFER_REGISTRY,'instances'))).some(n=>n.endsWith('.json')));
   const {port} = JSON.parse(await readFile(endpoint));
-  console.log('PASS hidden startup and Metadata Reader receiver');
+  console.log('PASS hidden startup');
   const initial = await page.locator('#basePrompt').inputValue();
   a = await connect('assistant-a');
   b = await connect('assistant-b');

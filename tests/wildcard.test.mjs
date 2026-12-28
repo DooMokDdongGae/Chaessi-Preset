@@ -6,7 +6,7 @@ import path from "node:path";
 import { createWildcardStore, normalizeWildcard } from "../src/services/wildcard-store.js";
 import { resolveGenerationPrompts, createPreparedPromptStore } from "../src/services/generation-prompt-resolver.js";
 import { createDefaultPreset } from "../src/state/preset-schema.js";
-import { buildModeGeneratePayload } from "../src/adapters/novelai-v45-generation-modes.js";
+import { buildModeGeneratePayload } from "../src/adapters/generation-modes.js";
 import { mergeWithBuiltIns } from "../src/services/character-preset-category-store.js";
 import { FEMALE_CLOTHING_CATEGORY, MALE_CLOTHING_CATEGORY } from "../src/state/character-preset-categories.js";
 
@@ -79,7 +79,7 @@ test("prepared prompts are immutable, single-use, bounded and expire", () => {
 });
 
 test("resolved payloads work with both model adapters and keep all character positions", () => {
-  for (const model of ["nai-diffusion-4-5-full", "nai-diffusion-5-full"]) {
+  for (const model of ["nai-diffusion-5-curated", "nai-diffusion-5-full"]) {
     const preset = createDefaultPreset({ params: { model }, prompt_parts: { base: "__tops__", characters: [{ prompt: "__tops__", centers: [{ x: .2, y: .8 }], position_mode: "custom" }] } });
     const resolved = resolveGenerationPrompts(preset, [{ key: "tops", entries: ["blue shirt"] }]);
     const payload = buildModeGeneratePayload(resolved, { mode: "text-to-image" });

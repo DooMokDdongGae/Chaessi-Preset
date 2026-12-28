@@ -9,7 +9,7 @@ import { createDefaultPreset } from "../src/state/preset-schema.js";
 import { createPresetStore } from "../src/services/preset-store.js";
 import { createCharacterPresetStore } from "../src/services/character-preset-store.js";
 import { createGenerationStore } from "../src/services/generation-store.js";
-import { buildModeGeneratePayload } from "../src/adapters/novelai-v45-generation-modes.js";
+import { buildModeGeneratePayload } from "../src/adapters/generation-modes.js";
 import { encodeRgbPng } from "../src/services/generation-image-utils.js";
 
 // Actual Electron, actual local API and stores; isolated profile and synthetic data.
@@ -36,7 +36,7 @@ const generationStore = createGenerationStore({ rootDir: folder });
 const historyFixtures = [];
 for (let i = 0; i < 6; i++) {
   const preset = structuredClone(fixture); preset.params.seed = 100 + i;
-  preset.params.model = i % 2 ? "nai-diffusion-5-full" : "nai-diffusion-4-5-full";
+  preset.params.model = i % 2 ? "nai-diffusion-5-full" : "nai-diffusion-5-curated";
   historyFixtures.push(await generationStore.saveGeneration({ preset,
     payload: buildModeGeneratePayload(preset, { mode: "text-to-image" }), imageBytes: png,
     responseInfo: { generation_id: `ui_history_${i}`, created_at: `2026-10-0${i + 1}T12:00:00Z` } }));
@@ -191,7 +191,7 @@ for (const effort of ["high", "medium"]) {
           const maskBefore = await page.locator("#inpaintMaskCanvas").evaluate(el => el.toDataURL());
           await showHistory(); await workbench();
           assert.equal(await page.locator("#inpaintMaskCanvas").evaluate(el => el.toDataURL()), maskBefore);
-          await screenshot(model.includes("diffusion-5") ? "06-v5-inpaint" : "05-v45-inpaint");
+          await screenshot("v5-inpaint-" + effort);
         }
       }
       const generatedResponse = page.waitForResponse(response => response.url().endsWith("/api/novelai/generate"), { timeout: 20_000 });
@@ -211,8 +211,8 @@ for (const effort of ["high", "medium"]) {
     }
   }
   await page.locator('[data-generation-mode="text-to-image"]').click();
-  assert.equal(await page.locator('#paramModel option[value="nai-diffusion-4-5-full"]').evaluate(option => option.disabled), true);
-  pass("V4.5 remains readable from presets and History but is excluded from new model selection");
+  assert.deepEqual(await page.locator("#paramModel option").evaluateAll(options => options.map(option => option.value)), ["nai-diffusion-5-full", "nai-diffusion-5-curated"]);
+  pass("Only V5 Full and Curated appear in the model selector");
   await showHistory();
   await page.locator("#historyModelFilter").selectOption("nai-diffusion-5-full"); await page.locator("#historyModeFilter").selectOption("inpaint");
   assert.equal(await page.locator("#historyList .history-card").count(), 2);

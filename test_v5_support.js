@@ -5,7 +5,7 @@ import { buildV5GeneratePayload, validateV5Payload } from "./src/adapters/novela
 import { parseRawJsonImport } from "./src/importers/raw-json-import.js";
 import { applyImportToPreset } from "./src/importers/import-to-preset.js";
 import { createDefaultPreset } from "./src/state/preset-schema.js";
-import { NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL } from "./src/state/model-profiles.js";
+import { NOVELAI_V5_CURATED_MODEL, NOVELAI_V5_FULL_MODEL } from "./src/state/model-profiles.js";
 import { getModelProfile } from "./src/state/model-profiles.js";
 import { switchPresetModel, syncActiveModelState } from "./src/state/model-state.js";
 import { NovelAiQwenTokenizer } from "./src/ui/novelai-qwen-tokenizer.js";
@@ -18,9 +18,8 @@ const [indexHtml, appSource, stylesheet] = await Promise.all([
   readFile(new URL("./src/app.js", import.meta.url), "utf8"),
   readFile(new URL("./styles.css", import.meta.url), "utf8"),
 ]);
-assert.match(indexHtml, /id="headerModelLabel"[^>]+data-model="nai-diffusion-4-5-full"[^>]+tabindex="0"/);
+assert.match(indexHtml, /id="headerModelLabel"[^>]+data-model="nai-diffusion-5-full"[^>]+tabindex="0"/);
 assert.match(appSource, /modelBadge\.dataset\.model = profile\.id/);
-assert.match(stylesheet, /\.model-badge\[data-model="nai-diffusion-4-5-full"\][\s\S]*?#22d3ee/);
 assert.match(stylesheet, /\.model-badge\[data-model="nai-diffusion-5-full"\][\s\S]*?#e879f9/);
 assert.match(stylesheet, /\.model-badge:focus-visible/);
 assert.match(stylesheet, /@media \(max-width: 1100px\)[\s\S]*?\.app-header\s*\{\s*display: grid/);
@@ -66,10 +65,10 @@ const negativeAnalysis = analyzePresetPromptTokens(negativePreset, tokenizer, NO
 assert.equal(negativeAnalysis.negativeContext.max, negativeAnalysis.baseUndesired.max + 32 * tokenizer.count("bad"));
 
 preset = syncActiveModelState(preset);
-const v45 = switchPresetModel(preset, NOVELAI_V45_FULL_MODEL);
-assert.equal(v45.prompt_parts.characters.length, 32);
-assert.equal(v45.params.model, NOVELAI_V45_FULL_MODEL);
-const restored = switchPresetModel(v45, NOVELAI_V5_FULL_MODEL);
+const curated = switchPresetModel(preset, NOVELAI_V5_CURATED_MODEL);
+assert.equal(curated.prompt_parts.characters.length, 32);
+assert.equal(curated.params.model, NOVELAI_V5_CURATED_MODEL);
+const restored = switchPresetModel(curated, NOVELAI_V5_FULL_MODEL);
 assert.deepEqual(restored.prompt_parts.characters, preset.prompt_parts.characters);
 assert.equal(restored.params.transparentBackground, true);
 
@@ -101,6 +100,7 @@ assert.equal(transparentImported.parsed.params.transparentBackground, true);
 assert.equal(transparentImported.parsed.params.qualityPreset, "standard");
 assert.equal(transparentImported.parsed.params.ucPreset, 4);
 assert.equal(transparentImported.parsed.raw_payload.signed_hash, undefined);
+assert.ok(!JSON.stringify(transparentImported.parsed.raw_payload).includes("secret-signature"));
 assert.equal(transparentImported.parsed.raw_payload.image_cache_secret_key, undefined);
 assert.equal(transparentImported.parsed.raw_payload.image, undefined);
 

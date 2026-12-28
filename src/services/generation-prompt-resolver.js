@@ -1,16 +1,24 @@
 import { randomInt } from "node:crypto";
 import { resolveRandomPromptText } from "./prompt-random-resolver.js";
 import { storeError } from "./file-store-utils.js";
+import { assertRawPrompt } from "../state/raw-prompt.js";
 import { getPresetEffort } from "../state/model-profiles.js";
 
 // Only generation snapshots pass through this function. The saved editing preset stays untouched.
-export function resolveGenerationPrompts(preset, wildcards, pickIndex = randomInt, { mode = "text-to-image", sequentialChoices = [] } = {}) {
+export function resolveGenerationPrompts(preset, wildcards, pickIndex = randomInt, { mode = "text-to-image", sequentialChoices = [], raw = false } = {}) {
   const resolved = structuredClone(preset);
+  delete resolved.raw;
+  if (raw) {
+    assertRawPrompt(preset);
+    resolved.raw = true;
+    Object.assign(resolved.params, { qualityPreset: "none", qualityToggle: false, ucPreset: 4 });
+  }
   const medium = getPresetEffort(preset) === "medium";
-  const byKey = new Map(wildcards.map(item => [item.key, item]));
+  const byKey = raw ? null : new Map(wildcards.map(item => [item.key, item]));
   const random = () => pickIndex(0x1000000) / 0x1000000;
   const selected = new Map();
   function resolve(text, location) {
+    if (raw) return text;
     let output = resolveRandomPromptText(text, random);
     let offsetChange = 0;
     output = output.replace(/__([^\s]+?)__/g, (match, key, offset) => {

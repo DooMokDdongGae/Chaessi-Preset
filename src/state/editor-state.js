@@ -1,4 +1,4 @@
-import { isV5Model, NOVELAI_V45_FULL_MODEL, NOVELAI_V5_FULL_MODEL } from "./model-profiles.js";
+import { isV5Model, isV5ApiModel, getModelProfile, NOVELAI_V5_FULL_MODEL } from "./model-profiles.js";
 import { switchPresetEffort } from "./effort-state.js";
 
 export function renumberCharacters(characters) {
@@ -26,6 +26,9 @@ export function sanitizeCharacters(characters) {
 }
 
 export function sanitizePresetSnapshot(preset) {
+  if (!isV5Model(preset?.params?.model)) throw new Error("Unsupported preset model.");
+  if (preset.prompt_parts?.characters?.length > getModelProfile(preset.params.model).maxCharacters)
+    throw new Error("Character count exceeds model capacity.");
   const now = new Date().toISOString();
   return {
     ...preset,
@@ -41,7 +44,7 @@ export function sanitizePresetSnapshot(preset) {
     },
     params: {
       ...(preset?.params || {}),
-      model: preset?.params?.model || NOVELAI_V45_FULL_MODEL,
+      model: preset.params.model,
     },
     sources: {
       imported_raw_payload: preset?.sources?.imported_raw_payload ?? null,
@@ -85,6 +88,8 @@ export function withHistoryParams(preset, record) {
     if (source[key] !== undefined) params[key] = source[key];
   }
   if (!Object.keys(params).length) return null;
+  if ((source.model != null && !isV5ApiModel(source.model)) ||
+      (source.logical_model != null && !isV5Model(source.logical_model))) throw new Error("Unsupported history model.");
   let next = structuredClone(preset);
   const targetEffort = source.effort || (String(source.model).includes("-medium") ? "medium" : "high");
   if (next.params.model === NOVELAI_V5_FULL_MODEL && String(source.model).startsWith(NOVELAI_V5_FULL_MODEL)) next = switchPresetEffort(next, targetEffort);
@@ -97,6 +102,6 @@ export function withHistoryParams(preset, record) {
     next.params.model = NOVELAI_V5_FULL_MODEL;
     next.params.effort = source.effort || (source.model.includes("-medium") ? "medium" : "high");
   }
-  if (!isV5Model(next.params.model)) { delete next.params.effort; delete next.params.dataset; }
+  if (!isV5Model(next.params.model)) throw new Error("Unsupported history model.");
   return next;
 }

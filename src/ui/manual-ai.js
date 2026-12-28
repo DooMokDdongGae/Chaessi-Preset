@@ -1,32 +1,36 @@
 // The two guides share the same product instructions, links and examples.
+import {labels} from './ai-connect-text.js';
 const repo = 'https://github.com/DooMokDdongGae/Chaessi-Preset';
-const ref = repo + '/blob/v4.0.4/';
+const ref = repo + '/blob/main/';
 const langs = ['ko','en','ja'];
 const localized = (ko,en,ja) => ({ko,en,ja});
 const chapter = (id,image,imageNote,ko,en,ja) => ({id,image,imageNote,ko,en,ja});
 const setup = chapter('startup','startup-v404',
-  localized('4.0.4 실행 설정의 기본값입니다.','Default settings in 4.0.4.','4.0.4 の起動設定の初期値です。'),
+  localized('트레이와 로그인 실행은 각각 선택합니다.','Tray and sign-in settings are independent.','トレイとログイン時の起動を個別に選びます。'),
   ['설치·업데이트와 트레이','Windows x64에서 앱만 쓰려면 AI 연결이나 Node.js 설치가 필요 없습니다. 실제 생성에는 NovelAI 계정과 권한이 필요합니다.',[
     '업데이트 전에는 편집을 저장하고 대기 작업이 끝났는지 확인합니다. 트레이(시계 옆 아이콘 영역)에서도 앱을 완전히 종료하고 현재 데이터 폴더(기본 %APPDATA%\\Chaessi Preset) 전체를 안전한 곳에 복사하세요.',
-    'Chaessi-Preset-v4.0.4-Windows-x64.zip을 고정된 새 폴더에 전부 풉니다. 서명 파일 4개와 mcp 폴더를 그대로 두고 Chaessi-Preset-v4.0.4-x64.exe를 실행합니다.',
+    '처음에는 배포 페이지에서 ZIP의 SHA-256을 대조합니다. ZIP 전체를 고정 폴더에 풀고 Chaessi-Preset-v5.0.0-x64.exe를 엽니다. 실행 파일 옆의 검증 파일 4개와 mcp 폴더도 함께 두세요.',
     '기존과 같은 Windows 계정에서 프리셋·히스토리·설정을 확인합니다. 자료가 보이지 않으면 저장이나 초기화를 멈추고 앱 종료 후 계정과 데이터 위치를 확인하세요. 이전 버전과 동시에 열지 마세요.',
     '상단 「앱 정보」 → 「실행 설정」에서 「창을 닫아도 트레이에 상주」와 「Windows 로그인 시 백그라운드에서 시작」을 각각 켜거나 끕니다. 기본은 둘 다 꺼짐입니다. 이동·이름 변경 전에는 자동 실행을 끄고 새 위치에서 다시 설정하세요.',
-    '앱을 다시 실행하거나 트레이 메뉴에서 「열기」를 누르면 기존 창이 나타납니다. 종료할 때는 트레이에서 「완전 종료」를 선택하세요.'
-  ],'3.9.1의 읽기 전용 MCP와 권한이 다릅니다. 이전 연결을 그대로 덮어쓰지 말고 새 도구와 승인 범위를 검토하세요.'],
+    '앱을 다시 실행하거나 트레이 메뉴에서 「열기」를 누르면 기존 창이 나타납니다. 종료할 때는 트레이에서 「완전 종료」를 선택하세요.',
+    '업데이트할 때는 이전 설치 폴더와 AI 연결 설정을 백업하세요. 새 ZIP을 따로 풀고 기존 고정 경로에 새 묶음 전체를 두세요. 파일을 섞지 말고, 문제가 생기면 앱을 완전히 종료하고 이전 묶음 전체를 원래 위치로 복원하세요.'
+  ],'앱과 MCP 모두 5.0.0입니다. 기존 연결 경로와 읽기 권한을 유지하세요. 연결을 점검할 때는 새 대화에서 도구 목록과 상태만 확인하세요.'],
   ['Install, update and use the tray','On Windows x64 you can use the app without an AI connection or Node.js. Generation requires NovelAI access.',[
     'Before updating, save edits, wait for queued work and quit the app completely, including the system tray near the clock. Back up the entire current data folder (default %APPDATA%\\Chaessi Preset) to a safe location.',
-    'Extract all of Chaessi-Preset-v4.0.4-Windows-x64.zip to a new permanent folder. Keep the four signature files and the mcp folder together with Chaessi-Preset-v4.0.4-x64.exe. Run that EXE.',
+    'For a first install, check the ZIP against the SHA-256 on the release page. Extract it in full to a permanent folder. Open Chaessi-Preset-v5.0.0-x64.exe. Keep the four verification files and the mcp folder beside it.',
     'Use the same Windows account to check presets, History and settings. If anything is missing, avoid saving or resetting. Quit and check the account and data location. Never run both versions together.',
     'In App info → Startup and background, independently toggle Keep running in the tray when the window closes and Start in the background at Windows sign-in. Both start off. Turn startup off before moving or renaming the EXE, then set it again in the new location.',
-    'Launch again or choose Open from the tray menu to show the existing window. Choose Quit there to exit completely.'
-  ],'The read-only 3.9.1 MCP had fewer permissions. Review tools and approvals before replacing an old connection.'],
+    'Launch again or choose Open from the tray menu to show the existing window. Choose Quit there to exit completely.',
+    'Before updating, back up the installation folder and AI connection settings. Extract the new ZIP separately and replace the whole set at the same path. Keep versions separate. To roll back, quit completely and put the entire previous set back in its original location.'
+  ],'Both the app and MCP are at 5.0.0. Keep the existing registration path and read permissions. Check only the tool list and status in a new conversation.'],
   ['導入・更新とトレイ','Windows x64 でアプリだけを使うなら AI 接続や Node.js は不要です。生成には NovelAI の利用権限が必要です。',[
     '更新前に作業を保存し、待機中の処理が終わってから時計付近のトレイも含めて完全に終了します。今のデータフォルダー（既定は %APPDATA%\\Chaessi Preset）全体を安全な場所にコピーします。',
-    'Chaessi-Preset-v4.0.4-Windows-x64.zip を新しい固定フォルダーにすべて展開します。署名4ファイルと mcp フォルダーをそのままにして Chaessi-Preset-v4.0.4-x64.exe を起動します。',
+    '初回は配布ページの SHA-256 と ZIP を照合します。ZIP 全体を固定フォルダーに展開し、Chaessi-Preset-v5.0.0-x64.exe を開きます。検証用ファイル4点と mcp フォルダーも同じ場所に置きます。',
     '同じ Windows アカウントでプリセット・履歴・設定を確認します。見つからなければ保存や初期化をせずに終了し、アカウントと保存場所を確認してください。旧版との同時起動は避けます。',
     '上部の「アプリ情報」→「起動とバックグラウンド」で「ウィンドウを閉じてもトレイに常駐する」と「Windows サインイン時にバックグラウンドで起動する」を個別に切り替えます。初期値は両方オフです。移動や改名前に自動起動を解除し、新しい場所で設定し直します。',
-    '再起動操作かトレイの「開く」で既存の画面を表示します。終了時はトレイから「完全に終了」を選びます。'
-  ],'3.9.1 の読み取り専用 MCP とは権限が異なります。接続設定を置き換える前にツールと承認範囲を確認してください。']);
+    '再起動操作かトレイの「開く」で既存の画面を表示します。終了時はトレイから「完全に終了」を選びます。',
+    '更新前に旧フォルダーと AI 接続設定をバックアップします。新しい ZIP を別の場所に展開し、同じ固定パスで一式を入れ替えます。版を混在させず、問題があれば完全に終了して以前の一式を元の場所に戻します。'
+  ],'アプリと MCP はともに 5.0.0 です。登録先と読み取り権限は維持します。新しい会話でツール一覧と状態だけを確認します。']);
 
 const examples = chapter('ai-examples',null,
   localized('같은 원본에서 나뉜 기존 공개 작업 예입니다. AI 실행 결과가 아닙니다.','Earlier public examples branching from one source, shown to explain possible edits.','同じ原画から分岐した従来の公開例です。AI 連携の実行結果ではありません。'),
@@ -71,20 +75,20 @@ examples.imageFile = 'workflow.webp';
 const routes = chapter('ai-connect','mcp-routes',
   localized('윗줄은 직접 연결, 아랫줄은 별도 중계기를 쓰는 예입니다.','Local connection above, remote example with a separate relay below.','上段は直接接続、下段は別の中継を使う例です。'),
   ['AI별 MCP 연결 호환성','내 PC에서 서버 프로그램을 실행할 수 있는지 먼저 확인하세요. 같은 AI도 앱과 웹에서 연결 방법이 다릅니다.',[
-    '로컬 클라이언트가 표준 입출력(STDIO)으로 프로그램을 실행할 수 있으면 AI → Chaessi Preset MCP → Chaessi Preset 순서로 연결합니다. 외부 서버 없이 「로컬 MCP 설정」을 따르세요.',
+    '로컬 클라이언트가 표준 입출력(STDIO)으로 프로그램을 실행할 수 있으면 AI → Chaessi Preset MCP → Chaessi Preset 순서로 연결합니다. 외부 서버 없이 「AI 연결과 첫 요청」을 따르세요.',
     '클라우드에서는 AI → 외부 접속 경로 → 중계기 → Chaessi Preset MCP → 앱 순서입니다. 접속 경로는 내 PC까지 길을 열고 중계기는 서비스 요청을 로컬 STDIO로 전달합니다. 공식 터널이 두 역할을 함께 할 수도 있습니다.',
     'Gemini 맞춤 앱을 지원하는 계정은 웹에서 원격 MCP 주소를 등록한 뒤 모바일에서도 사용합니다. ChatGPT 웹은 로컬 설정 파일을 읽지 않습니다. 웹·닷의 원격 도구 지원 여부와 관리자 정책을 확인하세요.'
-  ],"✅ 기존 비공개 개발 환경의 연결 실증입니다. 이번 PUBLIC 배포본의 클라이언트별 시험이나 모든 이미지 생성·편집·결제 검증을 뜻하지 않습니다. 🟢 공식 규격상 로컬 직접 연결이 가능하며 실연결은 확인하지 않았습니다. 🟡 클라우드에서 직접 호출하려면 원격 구성이 필요합니다. Muse 전용 중계기는 별도입니다. OS·계정·요금제·지역·버전·플랫폼 정책에 따라 달라집니다."],
+  ],"✅ 이전 버전에서 연결을 확인한 방식입니다. 사용 중인 기기에서도 도구 목록과 상태를 확인하세요. 생성·편집·결제까지 보장하지 않습니다. 🟢 공식 규격상 로컬 연결이 가능하지만 직접 확인하지 않았습니다. 🟡 원격 구성이 필요합니다. 뮤즈는 별도 중계기를 사용합니다. 지원 범위는 운영체제·계정·요금제·지역·버전·플랫폼 정책에 따라 다릅니다."],
   ['MCP compatibility by AI client','First check whether the client can start a program on this PC. The desktop and web versions of the same AI can differ.',[
-    'If the local client can use standard input and output (STDIO), follow “Set up local MCP”. The client talks to Chaessi Preset MCP, which talks to Chaessi Preset. No external server is needed.',
+    'If the local client can use standard input and output (STDIO), follow “Connect AI and send your first request”. The client talks to Chaessi Preset MCP, which talks to Chaessi Preset. No external server is needed.',
     'Cloud AI → network route → relay → Chaessi Preset MCP → app. The route reaches your PC. The relay forwards the service’s requests over local STDIO. An official tunnel can combine both roles.',
     'Eligible Gemini accounts can add the remote MCP URL as a custom app on the web, then use it on mobile. ChatGPT web does not read local configuration files. Check remote tool availability and administrator policies for web and dot.'
-  ],"✅ Connection tested in an earlier private development environment. This does not certify each client against the PUBLIC build or cover all generation, editing or paid operations. 🟢 Local connection supported by the published protocol, untested here. 🟡 Direct calls from the cloud require remote setup. The Muse relay is separate. Availability varies by OS, account, plan, region, version and platform policy."],
+  ],"✅ A connection worked in an earlier version. Check the tool list and status on your own device. This check does not cover generation, editing or billing. 🟢 The published protocol supports a local connection, which we have not verified. 🟡 Remote setup is required. Muse uses a separate relay. Support depends on OS, account, plan, region, version and platform policy."],
   ['AI 別の MCP 接続対応表','まず、この PC でプログラムを起動できるか確認します。同じ AI でもアプリとウェブでは異なります。',[
-    '標準入出力（STDIO）でローカルプログラムを起動できれば AI → Chaessi Preset MCP → Chaessi Preset と接続します。外部サーバーは不要です。「ローカル MCP の設定」に進みます。',
+    '標準入出力（STDIO）でローカルプログラムを起動できれば AI → Chaessi Preset MCP → Chaessi Preset と接続します。外部サーバーは不要です。「AI 接続と最初の依頼」に進みます。',
     'クラウド AI → 外部接続経路 → 中継 → Chaessi Preset MCP → アプリの順です。経路は PC までの通信を確保し、中継はサービスの要求をローカル STDIO に渡します。公式トンネルが両方を担う場合もあります。',
     '対応する Gemini アカウントではウェブでカスタムアプリのリモート MCP URL を登録し、モバイルでも使えます。ChatGPT ウェブはローカル設定を読みません。ウェブ・dot の対応状況と管理者の方針を確認してください。'
-  ],"✅ 従来の非公開開発環境で接続を確認しました。今回の PUBLIC 版での各クライアントの実機試験や、すべての生成・編集・有料処理の検証を意味しません。🟢 公式仕様上はローカルで直接接続できますが、実機では未確認です。🟡 クラウドからの直接呼び出しにはリモート構成が必要です。Muse 専用中継は別途用意してください。OS・アカウント・プラン・地域・バージョン・プラットフォームの方針によって異なります。"]);
+  ],"✅ 以前の版で接続を確認した方法です。お使いの環境でもツール一覧と状態を確認してください。生成・編集・課金までは保証しません。🟢 公式仕様ではローカル接続に対応していますが、実機では未確認です。🟡 リモート構成が必要です。ミューズは別の中継を使います。OS・アカウント・プラン・地域・版・サービスの方針によって異なります。"]);
 routes.table = {
   "ko": [
     [
@@ -95,12 +99,12 @@ routes.table = {
     [
       "ChatGPT",
       "Desktop 로컬 Work",
-      "✅ 실증 완료"
+      "✅ 이전 버전 연결 확인"
     ],
     [
       "Codex",
       "Desktop·CLI",
-      "✅ 실증 완료"
+      "✅ 이전 버전 연결 확인"
     ],
     [
       "Claude",
@@ -142,12 +146,12 @@ routes.table = {
     [
       "ChatGPT",
       "Desktop, local Work",
-      "✅ Connection tested"
+      "✅ Connected in a prior version"
     ],
     [
       "Codex",
       "Desktop and CLI",
-      "✅ Connection tested"
+      "✅ Connected in a prior version"
     ],
     [
       "Claude",
@@ -189,12 +193,12 @@ routes.table = {
     [
       "ChatGPT",
       "Desktop のローカル Work",
-      "✅ 接続実証済み"
+      "✅ 以前の版で接続確認"
     ],
     [
       "Codex",
       "Desktop・CLI",
-      "✅ 接続実証済み"
+      "✅ 以前の版で接続確認"
     ],
     [
       "Claude",
@@ -229,55 +233,55 @@ routes.table = {
   ]
 };
 
-const local = chapter('ai-local','mcp-local',
-  localized('EXE와 mcp 폴더는 나란히 둡니다.','Keep the mcp folder next to the EXE.','EXE と mcp フォルダーを並べて置きます。'),
-  ['로컬 MCP 설정','앱 4.0.4와 MCP 1.1.0은 버전이 다릅니다. 통합 ZIP에는 MCP 도구 78개가 포함됩니다. 먼저 같은 Windows 계정에서 앱을 켜 두세요.',[
-    'Node.js 공식 다운로드에서 24 LTS Windows x64 설치 프로그램을 실행합니다. 새 PowerShell에서 node --version과 (Get-Command node.exe).Source를 각각 실행해 버전과 경로를 확인합니다.',
-    'AI의 MCP 설정에서 새 로컬 STDIO 서버를 추가합니다. command에 확인한 node.exe 경로를 넣고 args에는 압축을 푼 mcp 폴더의 server.mjs 전체 경로, --actor, assistant-a를 각각 넣습니다. 공백이 있어도 경로는 한 항목입니다.',
-    '아래는 Claude Desktop 형식입니다. 두 경로를 직접 바꾸고 기존 mcpServers에 새 항목만 합치세요. Codex 등은 각 클라이언트 설정 형식을 사용합니다. 재시작 후 도구 사용 권한을 확인하세요.',
-    'AI에게 “status를 두 번 조회하고 library_list에 {"kind":"preset","limit":1}을 전달해 목록 한 건만 확인해 줘. 수정과 생성은 하지 마.”라고 요청합니다. 버전·작업자·같은 연결의 instance를 확인합니다. 빈 목록도 정상일 수 있습니다.'
-  ],'앱을 먼저 실행해야 합니다. 임시 압축 해제 경로나 EXE를 command로 쓰지 마세요. 업데이트로 위치가 바뀌면 경로를 수정하고 다시 연결하세요.'],
-  ['Set up local MCP','App 4.0.4 and MCP 1.1.0 are versioned separately. The ZIP includes 78 MCP tools. Start the app under the same Windows account first.',[
-    'Run the Windows x64 installer for Node.js 24 LTS from the official download page. In a new PowerShell window, run node --version and (Get-Command node.exe).Source separately to find the version and path.',
-    'Add a local STDIO server in your AI client’s MCP settings. Use that node.exe path for command. Enter three separate args, the absolute path to the extracted mcp folder’s server.mjs, --actor and assistant-a. A path with spaces is one argument.',
-    'The example uses Claude Desktop format. Replace both paths and merge only the new entry into mcpServers. Codex and other clients have their own settings formats. Restart the client and review tool permissions.',
-    'Ask “Call status twice and use library_list with {"kind":"preset","limit":1} to check one result. Don’t change anything or generate images.” Check versions, actor and the same instance within one connection. An empty list can be normal.'
-  ],'Keep the app running. Never use a temporary extraction path or the app EXE as command. Update the paths and reconnect if the folder moves.'],
-  ['ローカル MCP の設定','アプリ 4.0.4 と MCP 1.1.0 のバージョンは別管理です。統合 ZIP には78個の MCP ツールがあります。同じ Windows アカウントで先にアプリを起動します。',[
-    '公式配布ページから Node.js 24 LTS の Windows x64 インストーラーを実行します。新しい PowerShell で node --version と (Get-Command node.exe).Source を別々に実行し、バージョンとパスを確認します。',
-    'AI の MCP 設定にローカル STDIO サーバーを追加します。command は確認した node.exe のパス、args は展開した mcp 内の server.mjs の絶対パス、--actor、assistant-a の3項目です。空白を含むパスも1項目です。',
-    '下は Claude Desktop 形式です。両方のパスを変更し、既存の mcpServers に新しい項目だけを追加します。Codex などでは各クライアントの設定形式を使います。再起動後にツール権限を確認します。',
-    '「status を2回呼び、library_list に {"kind":"preset","limit":1} を渡して1件だけ確認して。変更や生成はしないで」と頼みます。バージョン・作業者・同じ接続内の instance を確認します。空の一覧でも正常な場合があります。'
-  ],'アプリを起動しておきます。一時展開先やアプリの EXE を command に指定しないでください。移動したらパスを更新し、再接続します。']);
-local.config = JSON.stringify({mcpServers:{'chaessi-preset':{
-  command:'C:\\Program Files\\nodejs\\node.exe',
-  args:['C:\\Apps\\Chaessi Preset\\mcp\\server.mjs','--actor','assistant-a']
-}}},null,2);
-
-
+const local = chapter('ai-local','mcp-routes',routes.imageNote,
+  ['AI 연결과 첫 요청','앱에서 「AI 연결」을 엽니다. 사용할 AI를 고른 뒤 화면 안내를 따르세요. 연결은 선택 사항이고 첫 요청은 직접 보냅니다.',[
+    '「ChatGPT 데스크톱」을 고릅니다. 대상과 기본 「읽기만 허용」을 확인한 뒤 「동의하고 연결」을 누릅니다. Codex와 설정을 공유하면 한 번만 등록하세요. 충돌이 뜨면 덮어쓰지 말고 기존 항목을 확인하세요.',
+    '안내가 나오면 상대 앱을 완전히 종료한 뒤 다시 엽니다. 「첫 요청문 복사」를 눌러 ChatGPT의 로컬 Work 세션에 붙여 넣습니다. 복사가 안 되면 아래 문장을 직접 선택하세요.',
+    '연결 설정이 끝나도 확인이 남습니다. 같은 세션에서 상태 두 번과 도구 목록만 요청하고 「다시 확인」을 누르세요. 선택한 AI의 응답을 직접 봤을 때만 「AI 응답을 확인했어요」를 누릅니다.',
+    '「뮤즈」에서는 기존 중계기를 먼저 확인합니다. 확인할 수 없어도 없는 것으로 단정하지 마세요. 「뮤즈에 부탁하기」로 점검을 요청하고 필요하면 준비한 설명을 Codex에 전달하세요.',
+    '「다른 AI」는 「연결 요청 복사」로 지원 방법을 먼저 확인하세요. 새 설치, 공개 경로, 가입이나 비용은 따로 검토하고 결정합니다.',
+    '다음에는 저장한 연결을 다시 확인하세요. 그만 쓰려면 대상을 확인한 뒤 「연결 해제」를 선택합니다. 여기서 만든 연결만 해제하고 기존 공유 설정은 유지합니다.'
+  ],'동의하고 연결하면 선택한 대상의 설정이 바뀔 수 있습니다. 기존 연결을 먼저 확인하세요. 상태 확인을 위해 이미지를 생성하거나 채팅에 계정 키를 보낼 필요는 없습니다.'],
+  ['Connect AI and send your first request','Open Connect AI in Preset, choose a client and follow the prompts. The connection is optional. You send the first request yourself.',[
+    'Select ChatGPT desktop. Confirm the target and the default Allow reading only option before selecting Agree and connect. Register only once if Codex shares its settings. Resolve conflicts without overwriting existing entries.',
+    'If prompted, fully quit and reopen the client. Choose Copy first request and paste into a local Work session in ChatGPT. If copying fails, select the sentence below.',
+    'Setup alone does not confirm a connection. In one session ask only for two status checks and the tool list, then choose Check again. Select I saw the reply only after seeing the response in the chosen AI.',
+    'For Muse, check for an existing relay first. An inconclusive check does not mean it is missing. Use Ask Muse to investigate and pass the prepared explanation to Codex if needed.',
+    'For Another AI, choose Copy connection request and check what the client supports. Review any installation, public access, subscription or cost separately.',
+    'Recheck the saved connection next time. To stop using it, confirm the target and choose Disconnect. Only the connection made here is removed. Existing shared settings stay intact.'
+  ],'Agreeing to connect can change settings for the selected client. Check for an existing connection first. Checking status requires neither image generation nor a key in chat.'],
+  ['AI 接続と最初の依頼','アプリで「AI 接続」を開き、使う AI を選んで案内に従います。接続は任意です。最初の依頼は自分で送信します。',[
+    '「ChatGPT デスクトップ」を選びます。対象と初期値の「読み取りのみ許可」を確認し「同意して接続」を選びます。Codex と設定を共有する場合は一度だけ登録します。競合時は上書きせず既存の項目を調べます。',
+    '案内があれば接続先を完全に終了し、開き直します。「最初の依頼文をコピー」で ChatGPT のローカル Work セッションに貼り付けます。コピーできない場合は下の文を選択します。',
+    '設定後も接続確認が必要です。同じセッションで状態の確認 2 回とツール一覧だけを依頼し「再確認」を押します。選んだ AI の応答を見た場合のみ「返答を確認しました」を押します。',
+    'ミューズ（Muse）では既存の中継を先に確認します。確認できなくても未導入とは限りません。「ミューズに依頼」で確認し、必要なら準備した説明を Codex に渡します。',
+    '「その他の AI」では接続依頼をコピーして対応状況を確認します。インストール、外部公開、登録、費用は個別に検討します。',
+    '次回は保存した接続を再確認します。使い終えたら対象を確認して接続を解除します。ここで作成した接続のみを解除し、既存の共有設定は維持します。'
+  ],'接続に同意すると、選択した接続先の設定が変わることがあります。先に既存の接続を確認してください。状態確認のために画像を生成したりキーをチャットに送ったりする必要はありません。']);
+local.request = Object.fromEntries(langs.map(l => [l,labels(l).first]));
 const team = chapter('ai-team','mcp-queue',
   localized('A가 작업 중일 때 직접 요청한 예입니다.','You submit a request while A is working.','A の処理中にユーザーが依頼した例です。'),
-  ['작업자와 공통 대기열','--actor는 AI 편집 공간의 이름이며 인증 수단이 아닙니다. 다른 이름이면 프롬프트·캐릭터·좌표·모델·설정·참조·이미지·마스크·되돌리기가 분리됩니다. 프리셋·분류·보관함·히스토리와 결과는 공유합니다.',[
+  ['작업자와 공통 대기열','기본 작업자 이름은 연결할 때 준비됩니다. 고급 설정의 --actor는 AI 편집 공간의 이름이며 인증 수단이 아닙니다. 다른 이름이면 프롬프트·캐릭터·좌표·모델·설정·참조·이미지·마스크·되돌리기가 분리됩니다. 프리셋·분류·보관함·히스토리와 결과는 공유합니다.',[
     'assistant-a와 assistant-b처럼 다른 이름을 씁니다. 대소문자를 구분하며 유니코드 NFC 정규화 후 1~48자(코드 포인트)입니다. 첫 글자는 문자나 십진 숫자, 이후에는 결합 표시와 - 및 _도 됩니다. 공백·점·경로 구분자·보이지 않는 기본 무시 문자는 쓸 수 없습니다.',
-    '예약어는 NFKC 정규화 후 대소문자와 무관하게 제외합니다. user, constructor, prototype, CON, PRN, AUX, NUL, COM1~9, LPT1~9를 피하세요. 같은 이름은 앱을 완전히 닫기 전까지 초안·되돌리기·작업과 요청 ID를 공유합니다. 마지막 편집이 반영됩니다.',
+    '예약어는 NFKC 정규화 후 대소문자와 무관하게 제외합니다. user, constructor, prototype, CON, PRN, AUX, NUL, COM1~9, LPT1~9를 피하세요. 같은 이름은 앱을 완전히 닫기 전까지 초안·되돌리기·작업과 요청 ID를 공유합니다. 편집 전 초안 버전을 확인하세요.',
     'A에게 빛과 카메라를 정해 배경을 만들게 하고 공유 히스토리의 결과 번호를 직접 B에게 알려 주세요. B에게 의상·표정·자세를 구성하게 한 뒤 A에게 광원·그림자·원근과 장면 연결을 검토시킵니다. 최종 선택과 수정은 직접 합니다. AI끼리 자동으로 메시지를 보내지 않습니다.',
     '한 장씩 A → B → C → A 순으로 처리합니다. 한 명만 있으면 계속 진행합니다. 직접 생성을 누르면 진행 중인 한 장이 끝난 직후 사용자 요청을 먼저 처리한 뒤 순환을 재개합니다.',
-    'AI 연결이 끊겨도 앱과 접수한 작업은 남습니다. 같은 이름으로 다시 연결해 job_status로 진행을 확인하고 필요하면 job_cancel을 요청하세요. 새 작업마다 고유한 request_id를 쓰세요. 같은 앱 실행 중 같은 작업자와 같은 ID는 기존 접수 결과를 돌려줍니다.'
-  ],'앱을 완전히 종료하면 임시 상태와 작업 ID가 사라집니다. 결과가 불분명하면 히스토리와 잔액부터 확인하고 자동 재전송하지 마세요. 공유 자료 저장이 충돌하면 다시 읽고 변경을 비교하세요.'],
-  ['Actors and the shared queue','--actor names an editing space. It does not authenticate anyone. Different names separate prompts, characters, positions, model, settings, references, images, masks and Undo. Saved presets, categories, libraries, History and results are shared.',[
+    'AI 연결이 끊겨도 앱과 접수한 작업은 남습니다. 같은 이름으로 다시 연결해 job_status로 진행을 확인하고 필요하면 job_cancel을 요청하세요. 새 작업마다 고유한 request_id를 쓰세요. 같은 작업자와 같은 요청·ID는 기존 접수 결과를 돌려줍니다.'
+  ],'완전 종료 후 임시 초안은 사라질 수 있지만 접수 기록은 남습니다. 결과가 불분명하면 같은 작업자의 요청 ID와 히스토리를 대조하세요. 인수가 바뀌면 같은 ID를 쓸 수 없습니다. 자동 재전송하지 마세요. 공유 자료가 충돌하면 다시 읽고 비교하세요.'],
+  ['Actors and the shared queue','Setup supplies an actor name. In advanced settings, --actor names an editing space. It does not authenticate anyone. Different names separate prompts, characters, positions, model, settings, references, images, masks and Undo. Saved presets, categories, libraries, History and results are shared.',[
     'Use distinct names such as assistant-a and assistant-b. Names are case-sensitive and contain 1–48 Unicode code points after NFC normalization. Start with a letter or decimal digit. Combining marks, - and _ are also allowed after that. Avoid spaces, dots, path separators and default-ignorable characters.',
-    'Reserved names are compared after NFKC normalization without regard to case. Avoid user, constructor, prototype, CON, PRN, AUX, NUL, COM1–9 and LPT1–9. Until the app quits, the same name shares a draft, Undo, jobs and request IDs. The last edit takes effect.',
+    'Reserved names are compared after NFKC normalization without regard to case. Avoid user, constructor, prototype, CON, PRN, AUX, NUL, COM1–9 and LPT1–9. Until the app quits, the same name shares a draft, Undo, jobs and request IDs. Check the current revision before editing.',
     'Ask A to plan lighting and camera and generate a background. Give B the shared History ID to add clothing, expression and pose. Ask A to check light direction, shadows, perspective and continuity. Choose and edit the final result yourself. AIs do not message each other automatically.',
     'Jobs run one image at a time, A → B → C → A. A lone actor can continue. If you press Generate, your request goes next after the current image finishes. Rotation then resumes.',
-    'Disconnecting one AI leaves the app and accepted jobs running. Reconnect with the same name, check job_status and request job_cancel if needed. Use a unique request_id per intent. Repeating the same ID and actor during one app run returns the existing receipt.'
-  ],'Quitting clears temporary state and job IDs. For an uncertain result, check History and balance before taking action. Never resend automatically. On a shared save conflict, reload and compare changes.'],
-  ['作業者と共通の生成待ち行列','--actor は編集場所の名前で、認証には使えません。名前ごとに文章・人物・位置・モデル・設定・参照・画像・マスク・元に戻す履歴が独立します。保存プリセット・分類・ライブラリ・履歴・結果は共有します。',[
+    'Disconnecting one AI leaves the app and accepted jobs running. Reconnect with the same name, check job_status and request job_cancel if needed. Use a unique request_id per intent. Repeating the same request, ID and actor returns the existing receipt.'
+  ],'Temporary drafts may be lost on exit. Receipts persist across restarts. If in doubt, check the same actor’s request ID against History. Changed arguments conflict with an existing ID. Never resend automatically. Reload and compare conflicting shared records.'],
+  ['作業者と共通の生成待ち行列','接続時に作業者名が用意されます。詳細設定の --actor は編集場所の名前で、認証には使えません。名前ごとに文章・人物・位置・モデル・設定・参照・画像・マスク・元に戻す履歴が独立します。保存プリセット・分類・ライブラリ・履歴・結果は共有します。',[
     'assistant-a と assistant-b のように別名を使います。大文字と小文字を区別し、Unicode NFC 正規化後に1～48コードポイントです。先頭は文字か十進数字、以降は結合記号、-、_ も使えます。空白、点、パス区切り、既定で無視される文字は使えません。',
-    '予約語は NFKC 正規化後に大文字小文字を区別せず判定します。user、constructor、prototype、CON、PRN、AUX、NUL、COM1～9、LPT1～9 は避けます。同名ならアプリ終了まで下書き・取り消し履歴・ジョブ・要求 ID を共有し、最後の編集を反映します。',
+    '予約語は NFKC 正規化後に大文字小文字を区別せず判定します。user、constructor、prototype、CON、PRN、AUX、NUL、COM1～9、LPT1～9 は避けます。同名ならアプリ終了まで下書き・取り消し履歴・ジョブ・要求 ID を共有し、編集前に版を確認します。',
     'A に光とカメラを決めて背景を生成してもらい、共有履歴の ID を自分で B に伝えます。B に衣装・表情・姿勢を整えてもらい、A に光源・影・遠近感・場面の連続性を確認してもらいます。最後は自分で選び、修正します。AI 間の自動連絡はありません。',
     'A → B → C → A の順に1枚ずつ処理し、1人だけなら続行します。自分で生成を押すと処理中の1枚が終わった直後に優先され、その後に交代を再開します。',
-    'AI の接続を切ってもアプリと受付済みの処理は続きます。同名で再接続し job_status で確認し、必要なら job_cancel を依頼します。新規依頼ごとに固有の request_id を使います。同じ起動中に同じ作業者と ID を使うと既存の受付結果が返ります。'
-  ],'完全終了すると一時状態とジョブ ID は消えます。結果が不明なときは履歴と残高を確認し、自動再送しないでください。共有保存が競合したら再読込して変更を比較します。']);
+    'AI の接続を切ってもアプリと受付済みの処理は続きます。同名で再接続し job_status で確認し、必要なら job_cancel を依頼します。新規依頼ごとに固有の request_id を使います。同じ依頼・作業者・ID を使うと既存の受付結果が返ります。'
+  ],'終了すると一時下書きは失われる場合がありますが、受付記録は残ります。不明なときは同じ作業者の要求 ID と履歴を照合します。引数を変えて同じ ID は使えません。自動再送せず、共有記録の競合時も再取得して比較します。']);
 
 const remote = chapter('ai-remote','mcp-routes',routes.imageNote,
 [
@@ -325,16 +329,26 @@ remote.request = localized(
 "PC にある Chaessi Preset の公式 MCP を今使っている AI に接続したい。以下の公式ガイドとツール仕様を読み、PC 環境と AI サービスの対応方式を調べて。ローカル直接接続を優先し、必要なら環境に合った安全なリモート経路と中継を構成して。既存の機能とデータを保ち、公式のツール一覧と呼び出し規格をそのまま使って。認証情報や個人資料を公開せず、登録や費用が必要なら先に教えて。設定後は状態とプリセット一覧だけ確認して。有料画像生成や既存データの変更はしないで。");
 
 for (const [i,l] of langs.entries()) {
+  setup[l][2].push([
+    '등록한 mcp/server.mjs 경로와 작업자는 그대로 두세요. AI를 다시 연결한 뒤 도구 목록 한 번과 상태 두 번을 확인합니다. 새 도구가 보이지 않으면 상대 앱을 완전히 종료하고 다시 엽니다.',
+    'Keep the registered mcp/server.mjs path and actor. Reconnect the AI, list the tools and check status twice. If tools are missing, fully quit and reopen the client.',
+    '登録済みの mcp/server.mjs の場所と作業者を維持します。AI を再接続し、ツール一覧と2回の状態確認を行います。新しいツールが見つからない場合は接続先を完全終了して再起動します。'
+  ][i]);
+  setup[l][2].push([
+    '트레이 상주와 Windows 로그인 시 시작은 별개입니다. AI에 현재 설정을 조회하게 한 뒤 원하는 변경만 앱에서 승인하세요. 다시 조회해 적용 결과를 확인하세요.',
+    'The tray and startup at Windows sign-in are separate settings. Ask the AI to read them first, approve only the change you want in the app and check the settings again.',
+    'トレイ常駐と Windows ログイン時の起動は別の設定です。AI に現在の設定を照会してもらい、希望する変更だけをアプリで承認し、もう一度照会して反映を確認します。'
+  ][i]);
   const docs = [
     [['AI 연결 안내','Connect AI','AI 接続ガイド'][i],ref+'docs/MCP.'+l+'.md'],
     [['개발자 명세','Developer reference','開発者向け仕様'][i],ref+'docs/MCP-Developer.'+l+'.md'],
     ['tools.json',ref+'mcp/tools.json']
   ];
   (setup.links ??= {})[l] = [
-    ['Windows x64 ZIP',repo+'/releases/download/v4.0.4/Chaessi-Preset-v4.0.4-Windows-x64.zip'],
+    [['공개 버전 목록','Public releases','公開版一覧'][i],repo+'/releases'],
     [['업데이트·복구','Update and recovery','更新と復旧'][i],ref+'docs/UPDATING.'+l+'.md']
   ];
-  (local.links ??= {})[l] = [['Node.js','https://nodejs.org/en/download'],docs[0]];
+  (local.links ??= {})[l] = [docs[0]];
   (remote.links ??= {})[l] = [...docs,
     ['Tailscale Serve','https://tailscale.com/docs/features/tailscale-serve'],
     ['Tailscale Funnel','https://tailscale.com/docs/features/tailscale-funnel'],

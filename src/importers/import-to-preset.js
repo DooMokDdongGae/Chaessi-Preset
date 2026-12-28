@@ -1,6 +1,6 @@
 import { createDefaultPreset } from "../state/preset-schema.js";
-import { DEFAULT_PARAMS, NOVELAI_V45_FULL_MODEL } from "../state/defaults.js";
-import { getModelProfile, isSupportedModel, isV5Model } from "../state/model-profiles.js";
+import { DEFAULT_PARAMS } from "../state/defaults.js";
+import { getModelProfile, isSupportedModel, NOVELAI_V5_CURATED_MODEL } from "../state/model-profiles.js";
 import { syncActiveModelState } from "../state/model-state.js";
 import { switchPresetEffort } from "../state/effort-state.js";
 
@@ -22,7 +22,17 @@ export function applyImportToPreset(currentPreset, parsedImport, options = {}) {
   };
   const warnings = [];
   const parsed = parsedImport.parsed;
-  let nextPreset = createDefaultPreset(currentPreset ?? {});
+  if ((currentPreset && !isSupportedModel(currentPreset.params?.model)) ||
+      ((applyOptions.applyParams || parsed.params?.model !== undefined) && !isSupportedModel(parsed.params?.model))) {
+    throw importerError(400, "unsupported_model", "Import requires a supported V5 model.");
+  }
+  if (parsed.params?.model === NOVELAI_V5_CURATED_MODEL && (parsed.params.effort ?? "high") !== "high") {
+    throw importerError(400, "unsupported_effort", "V5 Curated requires High.");
+  }
+  if (applyOptions.applyCharacters && parsed.characters?.length > getModelProfile(parsed.params?.model ?? currentPreset?.params?.model ?? DEFAULT_PARAMS.model).maxCharacters) {
+    throw importerError(400, "character_limit", "Too many character slots for the selected model.");
+  }
+  let nextPreset = currentPreset ? structuredClone(currentPreset) : createDefaultPreset();
   if (applyOptions.applyParams && nextPreset.params.model === "nai-diffusion-5-full" && parsed.params?.model === "nai-diffusion-5-full" && ["high", "medium"].includes(parsed.params.effort)) nextPreset = switchPresetEffort(nextPreset, parsed.params.effort);
 
   if (applyOptions.applyBasePrompt) {
@@ -47,17 +57,13 @@ export function applyImportToPreset(currentPreset, parsedImport, options = {}) {
       : [];
   }
   if (applyOptions.applyParams) {
-    nextPreset.params = normalizeImportedParams(nextPreset.params, parsed.params, warnings);
+    nextPreset.params = normalizeImportedParams(nextPreset.params, parsed.params);
   }
 
   nextPreset.sources = {
     ...nextPreset.sources,
     imported_raw_payload: parsed.raw_payload ?? null,
     imported_image_metadata: parsedImport.source_type ?? null,
-  };
-  nextPreset.metadata = {
-    ...nextPreset.metadata,
-    updated_at: new Date().toISOString(),
   };
 
   const syncedPreset = syncActiveModelState(nextPreset);
@@ -74,8 +80,8 @@ export function applyImportToPreset(currentPreset, parsedImport, options = {}) {
   };
 }
 
-function normalizeImportedParams(currentParams, params, warnings) {
-  const importedModel = isSupportedModel(params?.model) ? params.model : NOVELAI_V45_FULL_MODEL;
+function normalizeImportedParams(currentParams, params) {
+  const importedModel = params.model;
   const profile = getModelProfile(importedModel);
   const output = {
     ...DEFAULT_PARAMS,
@@ -83,16 +89,11 @@ function normalizeImportedParams(currentParams, params, warnings) {
     ...(currentParams ?? {}),
     model: importedModel,
   };
-  if (!params || typeof params !== "object") return output;
 
   for (const key of new Set([...Object.keys(DEFAULT_PARAMS), ...Object.keys(profile.defaults)])) {
     if (params[key] !== undefined) output[key] = params[key];
   }
-  if (params.model && !isSupportedModel(params.model)) {
-    warnings.push(`Imported model ${params.model} is unsupported; using ${NOVELAI_V45_FULL_MODEL}.`);
-  }
-  output.model = importedModel;
-  if (!isV5Model(importedModel)) { delete output.effort; delete output.dataset; }
+  if (importedModel === NOVELAI_V5_CURATED_MODEL) output.effort = "high";
   return output;
 }
 
