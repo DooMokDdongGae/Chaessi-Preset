@@ -20,7 +20,7 @@ Chaessi PresetにAIを接続すると、保存したプリセットの検索か�
 すべての機能の場所や使い方を覚える必要はありません。
 思い描いたシーンを伝えて、AIと一緒に完成させましょう。
 
-[Windows x64 ZIP をダウンロード](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [変更履歴](CHANGELOG.md)
+[Windows x64 ZIP をダウンロード](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [変更履歴](CHANGELOG.md)
 
 [AI 接続ガイド](docs/MCP.ja.md) · [開発者向け仕様](docs/MCP-Developer.ja.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [更新と復旧](docs/UPDATING.ja.md) · [オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=ja)
 
@@ -34,13 +34,13 @@ Chaessi PresetにAIを接続すると、保存したプリセットの検索か�
 
 ## 導入と手動更新
 
-ZIP の SHA-256 を配布ページの値と照合し、一致しなければ実行しないでください。 `Chaessi-Preset-v5.0.0-Windows-x64.zip` を新しいフォルダーにすべて展開し、`Chaessi-Preset-v5.0.0-x64.exe` を実行します。実行ファイル、4個の検証ファイル、`mcp` フォルダーを一緒に保管してください。通常の編集には AI も Node.js も不要です。オンライン生成にはご自身の NovelAI アカウントと利用権限が必要です。
+修正版 ZIP の SHA-256 を [SHA256SUMS-AI-Fix.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS-AI-Fix.txt) の値と照合し、一致しなければ実行しないでください。 `Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip` を新しいフォルダーにすべて展開し、`Chaessi-Preset-v5.0.0-x64.exe` を実行します。実行ファイル、4個の検証ファイル、`mcp` フォルダーを一緒に保管してください。通常の編集には AI も Node.js も不要です。オンライン生成にはご自身の NovelAI アカウントと利用権限が必要です。
 
 実行中の作業を終え、編集を保存してトレイから完全終了します。アプリのフォルダーと実際のデータフォルダーを別々にバックアップします。新しい ZIP を別の場所に展開して確認し、**既存のインストール先**で配布ファイル一式を入れ替えると、アプリと MCP が一緒に更新されます。`mcp/server.mjs` のパス、作業者、権限を維持して AI を再接続します。有効な登録はそのまま使えます。失敗時は以前の配布ファイル一式を復元してください。
 
 ## AI と制作する
 
-**AI 接続**で接続先と権限を確認してください。まず読み取り専用に設定し、最初の依頼文をコピーして AI に送ります。同じセッションで状態を2回、ツール一覧を1回確認してもらいましょう。ローカル MCP には Node.js が必要です。クラウド AI では別途中継サービスが必要な場合があります。
+**AI 接続**では既存の登録を先に確認します。今回の修正版では、初回接続時に Microsoft Store 版の ChatGPT デスクトップを検出しやすくなりました。新規登録時は権限を確認し、案内があれば再起動してから最初の依頼文をコピーして送信します。ChatGPT とミューズは登録だけでは応答待ちとなり、有効な応答を受け取ると自動で **接続済み** に変わります。ローカル MCP には Node.js が必要です。クラウド AI では別途中継サービスが必要な場合があります。
 
 > 保存した水彩画のプリセットを探して、夕暮れの通りと登場人物のプロンプトを個別に書いてください。参照画像を選び、まず見積もりを教えてください。生成は私が承認するまで待ってください。
 

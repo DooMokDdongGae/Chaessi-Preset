@@ -8,16 +8,16 @@ Extract the entire ZIP to a stable folder. Keep the executable, signature files 
 
 ### ChatGPT desktop
 
-1. Check existing registrations and access. Choose **Allow reading only** for lookup, then **Agree and connect**. Register once if ChatGPT and Codex share settings. Keep any same-name entry for a different app intact.
+1. Use an existing registration first. The fix improves detection of Microsoft Store installations of ChatGPT desktop during initial setup. For a new registration, review access, choose **Allow reading only** for lookup and select **Agree and connect**. Register once if ChatGPT and Codex share settings. Keep any same-name entry for a different app intact.
 2. If prompted, fully quit and reopen ChatGPT desktop after setup. Select **Copy first request**, paste it in local Work and send it yourself. If copying fails, select this sentence.
 
 > Connect to Chaessi Preset and check its current status.
 
-3. Setup and copying alone cannot confirm connectivity. Ask for status twice and the tool list once in the same session, then select **Check again**. Select **I saw the reply** only after seeing it in that AI. A web session cannot verify a local registration.
+3. Registration alone shows **Registered · Awaiting response**. A valid response changes this to **Connected** immediately, with no confirmation click. A web session cannot verify a local registration.
 
 ### Muse and other AI
 
-- **Muse** checks for an existing relay first. Keep existing settings if there is no immediate reply. Use **Ask Muse** to have it prepare its own connection and describe any changes needed in the app for Codex.
+- **Muse** checks for an existing relay first. Keep existing settings if there is no immediate reply. Use **Ask Muse** to have it prepare its own connection and describe any changes needed in the app for Codex. After registration, Muse waits for a response and shows **Connected** automatically when a valid response arrives.
 - Under **Another AI**, select **Copy connection request** and send it to the target AI. Preserve existing settings. Seek consent before enabling external access, registration, spending or extra permissions. Test only status and tool discovery.
 
 ### Safeguards

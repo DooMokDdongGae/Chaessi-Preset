@@ -23,7 +23,7 @@ You don't need to memorize every feature or menu.
 Describe the scene you envision and bring it to life
 together with AI.
 
-[Download the Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [Changelog](CHANGELOG.md)
+[Download the Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [Changelog](CHANGELOG.md)
 
 [Connect AI](docs/MCP.en.md) · [Developer reference](docs/MCP-Developer.en.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [Update and recovery](docs/UPDATING.en.md) · [Online help](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=en)
 
@@ -37,13 +37,13 @@ together with AI.
 
 ## Installation and manual updates
 
-Compare the ZIP’s SHA-256 with the value published on the release page. Stop if they differ. Extract all of `Chaessi-Preset-v5.0.0-Windows-x64.zip` into a new folder and run `Chaessi-Preset-v5.0.0-x64.exe`. Keep the executable, four verification files and `mcp` folder together. Local editing works without AI or Node.js. Online generation requires your own NovelAI account and access.
+Compare the fixed ZIP’s SHA-256 with its entry in [SHA256SUMS-AI-Fix.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS-AI-Fix.txt). Stop if they differ. Extract all of `Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip` into a new folder and run `Chaessi-Preset-v5.0.0-x64.exe`. Keep the executable, four verification files and `mcp` folder together. Local editing works without AI or Node.js. Online generation requires your own NovelAI account and access.
 
 Finish active jobs, save your work and fully quit from the tray. Back up the existing app folder and your actual data folder separately. Extract the new ZIP elsewhere, verify it, then replace the complete distribution in the **existing installation path**. This updates the app and MCP together. Keep the `mcp/server.mjs` path, actor and permissions unchanged and reconnect your AI. A valid registration carries over. If the update fails, restore the entire previous distribution.
 
 ## Working with AI
 
-Choose a destination in **Connect AI** and check its permissions. Start with read-only access, copy the first request and send it to your AI. Ask it to check status twice and list tools once in the same session. Local MCP requires Node.js. Cloud AI services may need a separate relay.
+**Connect AI** checks existing registrations first. This fix improves first-time detection of ChatGPT desktop installed from the Microsoft Store. For a new registration, review permissions, restart if prompted, then copy and send the first request. ChatGPT and Muse wait for a response after registration and show **Connected** automatically when a valid response arrives. Local MCP requires Node.js. Cloud AI services may need a separate relay.
 
 > Find my watercolor preset and write separate prompts for a street at dusk and a character. Pick reference images and show me the estimated cost. Wait for my approval before generating anything.
 

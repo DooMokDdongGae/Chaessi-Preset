@@ -27,7 +27,7 @@ export function installAIConnect(getLanguage,invoke=window.aiConnect) {
     try {
       const result=await invoke(action,target,option);
       if (action==='read') {
-        target=result.selected;
+        target=result.selected ?? result.known?.find(id=>id==='chatgpt' || id==='muse');
         state=result.error?result:{status:'ready'};
       } else state=result;
     } catch { state={error:'failed'}; }
@@ -75,8 +75,12 @@ export function installAIConnect(getLanguage,invoke=window.aiConnect) {
       return;
     }
     const chat=target==='chatgpt';
-    if (chat) element(dialog,'p',t.share);
+    const existing=target!=='other' && (state.status==='verified' || state.status==='registered');
+    if (chat && !existing) element(dialog,'p',t.share);
     if (state.error) {
+      if (target!=='other' && ['entry','runtime','conflict','disabled','restore'].includes(state.error)) {
+        element(dialog,'strong',t.repair,'ai-status');
+      }
       element(dialog,'p',t[state.error]||t.failed,'ai-error').role='alert';
       button(dialog,t.check,()=>run('check'));
       return;
@@ -97,14 +101,16 @@ export function installAIConnect(getLanguage,invoke=window.aiConnect) {
     if (state.shared) element(dialog,'p',t.existing);
     const status=state.status==='pending' && target==='muse'?'museWait':state.status;
     element(dialog,'strong',t[status],'ai-status').role='status';
-    if (state.status==='answer') button(dialog,t.confirm,()=>run('confirm',state.details.mcpInstance),'primary');
-    if (chat) {
-      if (state.setup) element(dialog,'strong',t.restart,'ai-restart');
-      element(dialog,'h3',t.done);
-      element(dialog,'p',t.work);
-    } else element(dialog,'p',t.ask);
-    prompt(t,chat);
-    if (status!=='verified') element(dialog,'p',t.verify);
+    if (!existing) {
+      if (target==='other' && status==='answer') button(dialog,t.confirm,()=>run('confirm',state.details.mcpInstance),'primary');
+      if (chat) {
+        if (state.setup) element(dialog,'strong',t.restart,'ai-restart');
+        element(dialog,'h3',t.done);
+        element(dialog,'p',t.work);
+      } else element(dialog,'p',t.ask);
+      prompt(t,chat);
+      if (status!=='verified') element(dialog,'p',t.verify);
+    }
     const row=element(dialog,'div',null,'ai-options');
     if (removing) {
       element(row,'p',t.sure);
@@ -116,7 +122,7 @@ export function installAIConnect(getLanguage,invoke=window.aiConnect) {
     }
     const details=element(dialog,'details');
     element(details,'summary',t.details);
-    element(details,'p',t.cached);
+    if (!existing) element(details,'p',t.cached);
     if (state.details) for (const [key,value] of Object.entries(state.details)) element(details,'div',key+' · '+value);
   }
   open.onclick=async()=>{

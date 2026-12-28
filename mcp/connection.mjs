@@ -165,30 +165,49 @@ export async function verifyManagedAccess(profile,actor,name,all) {
   const access=await accessFor(profile,actor,all,{readOnly:false,tools:null});
   if(!access.visibleTools.includes(name))deny();
 }
-function observe(actor,c,name,appInstance,appVersion,contractVersion) {
-  const now = Date.now();
-  for (const [key,s] of sessions) if (now-s.started>ttl) sessions.delete(key);
-  const id = c.instance;
-  let record = sessions.get(id);
-  if (!record || record.actor !== actor || record.client !== c.client) {
-    if (sessions.size>=128) sessions.delete(sessions.keys().next().value);
-    record = {actor,client:c.client,started:now,listed:false,count:0,appInstance,
-      mcpInstance:id,appVersion,mcpVersion:pkg.version,contractVersion};
-    sessions.set(id,record);
+// The adapter probes every 2.5 seconds after first use. A probe can keep
+// an established session live but cannot supply a list or a status reply.
+const heartbeat = 15_000;
+function observe(actor,c,name,appInstance,appVersion,contractVersion,access) {
+  const now=Date.now();
+  for(const [key,s] of sessions)if(now-s.last>heartbeat || now<s.last)sessions.delete(key);
+  const id=c.instance,scope=digest([access.visibleTools,access.readOnly,access.grants]);
+  let record=sessions.get(id);
+  if(record && (record.actor!==actor || record.client!==c.client || record.appInstance!==appInstance ||
+     record.contractVersion!==contractVersion || record.scope!==scope)){
+    sessions.delete(id);
+    record=undefined;
   }
-  if (name==='@list') record.listed = true;
-  else record.count++;
-  record.last = now;
+  if(!record){
+    if(name==='@probe')return;
+    if(sessions.size>=128)sessions.delete(sessions.keys().next().value);
+    record={actor,client:c.client,scope,appInstance,appVersion,mcpInstance:id,
+      mcpVersion:pkg.version,contractVersion,replies:[]};
+  }
+  if(name==='@list')record.listed=now;
+  if(name==='status')record.replies=[...record.replies.slice(-1),now];
+  record.last=now;
+  sessions.delete(id);
+  sessions.set(id,record);
 }
-// Evidence is advisory. Client names never grant access. Electron also requires
-// the user to confirm the answer in the target application.
+// Display only. A registered actor alone cannot identify the client.
 export function evidence(target,actor,after=0) {
-  const now = Date.now();
-  return [...sessions.values()].reverse().find(s=>s.listed && s.count>=2 &&
-    s.started>=after && now-s.started<=ttl &&
-    (actor ? s.actor===actor : target==='muse' && /muse|뮤즈|ミューズ/i.test(s.client)) &&
-    (target!=='chatgpt' || /codex|chatgpt/i.test(s.client)) &&
-    (target!=='muse' || /muse|뮤즈|ミューズ/i.test(s.client))) ?? null;
+  const now=Date.now();
+  // Only manually confirmed third-party clients need another confirmation
+  // after five minutes. A continuous authenticated heartbeat keeps Work and
+  // relay evidence valid until disconnect, restart or a permission change.
+  const since=target==='other'?Math.max(after,now-ttl):after;
+  for(const s of [...sessions.values()].reverse()){
+    if(s.last>now || now-s.last>heartbeat || !(s.listed>=since) ||
+       s.replies.length!==2 || s.replies[0]<since || (actor && actor!==s.actor))continue;
+    const muse=/^(?:myussi|muse|뮤씨|뮤즈|ミューズ)(?:relay)?(?:$|[ ._/-])/i.test(s.client);
+    if(target==='chatgpt' && (!actor || !/^(?:openai[ ._-])?(?:codex|chatgpt)(?:desktop)?(?:$|[ ._/-])/i.test(s.client)))continue;
+    if(target==='muse' && !muse)continue;
+    if(!actor && target!=='muse')continue;
+    const {appVersion,mcpVersion,appInstance,mcpInstance,contractVersion}=s;
+    return {actor:s.actor,appVersion,mcpVersion,appInstance,mcpInstance,contractVersion};
+  }
+  return null;
 }
 
 export async function dispatchConnection({execute,actor,name,args,connection:c,profile,appInstance,appVersion}) {
@@ -200,11 +219,15 @@ export async function dispatchConnection({execute,actor,name,args,connection:c,p
       typeof c.client!=='string' || c.client.length>128 || c.appInstance!==appInstance) incompatible();
   const connection=Object.freeze({actor,instance:c.instance,appInstance,transport:'stdio',
     mcpVersion:pkg.version,contractVersion:contract});
-  const access={...await accessFor(profile,actor,all,c),...connection,connection};
+  const permissions=await accessFor(profile,actor,all,c).catch(error=>{
+    if(sessions.get(c.instance)?.actor===actor)sessions.delete(c.instance);
+    throw error;
+  });
+  const access={...permissions,...connection,connection};
   const names=execute.list(access).map(t=>t.name);
   if (names.length!==access.visibleTools.length || names.some((n,i)=>n!==access.visibleTools[i])) incompatible();
   if (name==='@list' || name==='@probe') {
-    if (name==='@list') observe(actor,c,name,appInstance,appVersion,contract);
+    observe(actor,c,name,appInstance,appVersion,contract,access);
     return {names,appInstance,appVersion,contract,mcpVersion:pkg.version};
   }
   if (c.contract!==contract || c.appVersion!==appVersion) incompatible();
@@ -229,6 +252,6 @@ export async function dispatchConnection({execute,actor,name,args,connection:c,p
   };
   const result = await activeConnection.run(verifyConnection,()=>execute(actor,name,args,access));
   if (name!=='status') return result;
-  observe(actor,c,name,appInstance,appVersion,contract);
+  observe(actor,c,name,appInstance,appVersion,contract,access);
   return {...result,...session};
 }

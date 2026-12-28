@@ -26,15 +26,34 @@ async function save(profile,state) {
 }
 export function createConnections({profile,desktop,observe=proof,persist=save}) {
   let busy = false;
-  const verified = new Map();
+  const verified = new Map(), shared = new Map();
   async function handle(action,target,option) {
     const state = await readConnections(profile);
-    if (action==='read') return {selected:state.selected,known:targets.filter(t=>state.targets[t]?.active)};
+    // Observation is advisory. It never creates a registration or changes access.
+    async function live(kind,actor,after){
+      if(actor && state.blocked.includes(actor))return null;
+      let result;
+      try { result=await observe(profile,kind,actor,after); } catch { return null; }
+      if(!result?.actor || !result.mcpInstance || (actor && result.actor!==actor) ||
+         state.blocked.includes(result.actor))return null;
+      return result;
+    }
+    if (action==='read') {
+      const known=targets.filter(t=>state.targets[t]?.active);
+      if(!known.includes('chatgpt')){
+        try {
+          const current=await (await desktop()).current();
+          if(current && !state.blocked.includes(current.actor))known.push('chatgpt');
+        } catch { /* Show discovery errors only when the user selects this target. */ }
+      }
+      if(!known.includes('muse') && await live('muse',undefined,state.targets.muse?.after))known.push('muse');
+      const selected=known.includes(state.selected)?state.selected:['chatgpt','muse'].find(t=>known.includes(t));
+      return {selected,known};
+    }
     if (!targets.includes(target)) stop('invalid');
     const previous = state.targets[target];
     const chat = target==='chatgpt';
     const record = {...previous};
-    // A reconnect may narrow an existing managed grant, never drop its limits.
     const reconnectAccess = ()=>({tools:null,...record.access,readOnly:option || !!record.access?.readOnly});
     const commit = async result=>{
       if (result) record.fingerprint=result.fingerprint;
@@ -43,7 +62,9 @@ export function createConnections({profile,desktop,observe=proof,persist=save}) 
       await persist(profile,state);
     };
     if (action==='disconnect') {
-      if (!record.active || option!==true) stop('invalid');
+      if (option!==true) stop('invalid');
+      if (shared.delete(target)) return {status:'shared'};
+      if (!record.active) stop('invalid');
       record.active=false;
       record.after=Date.now();
       verified.delete(target);
@@ -54,19 +75,19 @@ export function createConnections({profile,desktop,observe=proof,persist=save}) 
     }
     if (!['check','connect','confirm'].includes(action)) stop('invalid');
     if (action==='connect' && typeof option!=='boolean') stop('invalid');
-    if (!record.active && action==='confirm') stop('invalid');
-    if (!record.active && action==='check' && target==='other') return {status:'ready'};
-    let setup = false;
-    let match;
+    if (!record.active && action==='confirm' && !shared.has(target)) stop('invalid');
+    let setup=false,match;
+    shared.delete(target);
     if (chat) {
-      const client = await desktop();
-      const existing = await client.current();
+      const client=await desktop();
+      const existing=await client.current();
       if (existing) {
-        if (record.owned && record.fingerprint!==existing.fingerprint) stop('conflict');
-        if (record.active && record.actor!==existing.actor) stop('conflict');
+        if (state.blocked.includes(existing.actor)) stop('disabled');
+        if (record.owned && !existing.readOnlySnapshot && record.fingerprint!==existing.fingerprint) stop('conflict');
+        if ((record.active || record.managed) && record.actor!==existing.actor) stop('conflict');
         record.actor=existing.actor;
-        record.active=true;
-        record.managed=!!record.owned;
+        record.managed=!!record.managed;
+        record.access={...record.access,readOnly:!!(existing.readOnly||record.access?.readOnly)};
       } else {
         if (action!=='connect') return {status:'ready'};
         if (!record.owned) record.actor = 'ai-'+randomUUID();
@@ -77,40 +98,40 @@ export function createConnections({profile,desktop,observe=proof,persist=save}) 
         await client.change('add',record,commit);
         setup=true;
       }
-    } else if (!record.active) {
-      if (target==='muse') match=await observe(profile,target,undefined,record.after);
-      if (match) {
-        record.actor=match.actor;
-        record.managed=false;
-      } else {
+    } else {
+      if(target==='muse'){
+        if(record.active)match=await live(target,record.actor,record.after);
+        if(!match)match=await live(target,undefined,record.after);
+        if(match && (!record.active || record.actor!==match.actor)){
+          // A pre-existing relay is a display-only match. Keep the original
+          // managed grant and blocked list unchanged, including on disconnect.
+          record.actor=match.actor;
+          record.managed=false;
+          delete record.access;
+        }
+      }
+      if(!match && !record.active){
         if (action!=='connect') return {status:'ready'};
         if (!record.managed) record.actor = 'ai-'+randomUUID();
         record.managed=true;
         record.access=reconnectAccess();
         record.after=Date.now();
         state.blocked=state.blocked.filter(a=>a!==record.actor);
-      }
-      record.active=true;
-    }
-    if (!chat && target==='muse' && record.managed && !match) {
-      // A relay can reconnect using its original ID after the request was copied.
-      const existing=await observe(profile,target,undefined,record.after);
-      if (existing && existing.actor!==record.actor) {
-        if (!state.blocked.includes(record.actor)) state.blocked.push(record.actor);
-        record.actor=existing.actor;
-        record.managed=false;
-        delete record.access;
-        match=existing;
+        record.active=true;
         await commit();
       }
     }
-    if (!setup) {
-      if (!record.active) stop('invalid');
-      if (!previous?.active || state.selected!==target) await commit();
-      match ||= await observe(profile,target,record.actor,record.after);
-    }
-    if (action==='confirm' && match && option===match.mcpInstance) verified.set(target,match.mcpInstance);
-    const status = match ? (verified.get(target)===match.mcpInstance?'verified':'answer') : 'pending';
+    if(state.blocked.includes(record.actor))stop('disabled');
+    if(!record.managed)shared.set(target,record.actor);
+    if(!setup && !match && target!=='muse')match=await live(target,record.actor,record.after);
+    let status=chat && !setup?'registered':'pending';
+    if(match){
+      if(target==='other'){
+        const key=JSON.stringify([match.appInstance,match.mcpInstance]);
+        if(action==='confirm' && option===match.mcpInstance)verified.set(target,key);
+        status=verified.get(target)===key?'verified':'answer';
+      } else status='verified';
+    } else verified.delete(target);
     const {appVersion,mcpVersion,appInstance,mcpInstance,contractVersion} = match||{};
     return {status,active:true,setup,shared:!record.managed,readOnly:record.access?.readOnly,
       // Only newly generated, non-secret public connection IDs can enter copied instructions.

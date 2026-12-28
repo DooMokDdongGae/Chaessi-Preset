@@ -234,28 +234,28 @@ routes.table = {
 };
 
 const local = chapter('ai-local','mcp-routes',routes.imageNote,
-  ['AI 연결과 첫 요청','앱에서 「AI 연결」을 엽니다. 사용할 AI를 고른 뒤 화면 안내를 따르세요. 연결은 선택 사항이고 첫 요청은 직접 보냅니다.',[
+  ['AI 연결과 첫 요청','앱에서 「AI 연결」을 열면 기존 연결을 먼저 확인합니다. ChatGPT와 뮤즈에서 정상 응답이 확인되면 「연결됨」이 표시됩니다. 새로 등록하거나 요청문을 다시 복사하지 않아도 됩니다.',[
     '「ChatGPT 데스크톱」을 고릅니다. 대상과 기본 「읽기만 허용」을 확인한 뒤 「동의하고 연결」을 누릅니다. Codex와 설정을 공유하면 한 번만 등록하세요. 충돌이 뜨면 덮어쓰지 말고 기존 항목을 확인하세요.',
-    '안내가 나오면 상대 앱을 완전히 종료한 뒤 다시 엽니다. 「첫 요청문 복사」를 눌러 ChatGPT의 로컬 Work 세션에 붙여 넣습니다. 복사가 안 되면 아래 문장을 직접 선택하세요.',
-    '연결 설정이 끝나도 확인이 남습니다. 같은 세션에서 상태 두 번과 도구 목록만 요청하고 「다시 확인」을 누르세요. 선택한 AI의 응답을 직접 봤을 때만 「AI 응답을 확인했어요」를 누릅니다.',
+    '처음 등록한 뒤 안내가 나오면 상대 앱을 완전히 종료하고 다시 엽니다. 「첫 요청문 복사」를 눌러 ChatGPT의 로컬 Work 세션에 붙여 넣습니다. 복사가 안 되면 아래 문장을 직접 선택하세요.',
+    '「등록됨 · 응답 대기」는 등록만 확인된 상태입니다. 같은 세션에서 상태 두 번과 도구 목록만 요청하고 「다시 확인」을 누르세요. 「복구 필요」가 뜨면 표시된 경로와 설정부터 확인합니다.',
     '「뮤즈」에서는 기존 중계기를 먼저 확인합니다. 확인할 수 없어도 없는 것으로 단정하지 마세요. 「뮤즈에 부탁하기」로 점검을 요청하고 필요하면 준비한 설명을 Codex에 전달하세요.',
-    '「다른 AI」는 「연결 요청 복사」로 지원 방법을 먼저 확인하세요. 새 설치, 공개 경로, 가입이나 비용은 따로 검토하고 결정합니다.',
+    '「다른 AI」는 「연결 요청 복사」로 지원 방법을 확인하세요. 선택한 AI에서 응답을 직접 본 뒤에만 「AI 응답을 확인했어요」를 누릅니다. 새 설치·외부 공개·비용은 별도로 검토하세요.',
     '다음에는 저장한 연결을 다시 확인하세요. 그만 쓰려면 대상을 확인한 뒤 「연결 해제」를 선택합니다. 여기서 만든 연결만 해제하고 기존 공유 설정은 유지합니다.'
   ],'동의하고 연결하면 선택한 대상의 설정이 바뀔 수 있습니다. 기존 연결을 먼저 확인하세요. 상태 확인을 위해 이미지를 생성하거나 채팅에 계정 키를 보낼 필요는 없습니다.'],
-  ['Connect AI and send your first request','Open Connect AI in Preset, choose a client and follow the prompts. The connection is optional. You send the first request yourself.',[
+  ['Connect AI and send your first request','Open Connect AI to check existing connections. ChatGPT and Muse show Connected when a response is verified. No new registration or copied request is needed in that case.',[
     'Select ChatGPT desktop. Confirm the target and the default Allow reading only option before selecting Agree and connect. Register only once if Codex shares its settings. Resolve conflicts without overwriting existing entries.',
-    'If prompted, fully quit and reopen the client. Choose Copy first request and paste into a local Work session in ChatGPT. If copying fails, select the sentence below.',
-    'Setup alone does not confirm a connection. In one session ask only for two status checks and the tool list, then choose Check again. Select I saw the reply only after seeing the response in the chosen AI.',
+    'After first registration, fully quit and reopen the client if prompted. Choose Copy first request and paste into a local Work session in ChatGPT. If copying fails, select the sentence below.',
+    'Registered · Awaiting response means only the registration has been found. Ask for two status checks and the tool list in one session, then choose Check again. For Repair required, follow the instructions to check the path and settings.',
     'For Muse, check for an existing relay first. An inconclusive check does not mean it is missing. Use Ask Muse to investigate and pass the prepared explanation to Codex if needed.',
-    'For Another AI, choose Copy connection request and check what the client supports. Review any installation, public access, subscription or cost separately.',
+    'For Another AI, choose Copy connection request to check support. Select I saw the reply only after seeing the response in that AI. Review any installation, public access or cost separately.',
     'Recheck the saved connection next time. To stop using it, confirm the target and choose Disconnect. Only the connection made here is removed. Existing shared settings stay intact.'
   ],'Agreeing to connect can change settings for the selected client. Check for an existing connection first. Checking status requires neither image generation nor a key in chat.'],
-  ['AI 接続と最初の依頼','アプリで「AI 接続」を開き、使う AI を選んで案内に従います。接続は任意です。最初の依頼は自分で送信します。',[
+  ['AI 接続と最初の依頼','「AI 接続」を開くと既存の接続を確認します。ChatGPT とミューズで応答を確認できると「接続済み」と表示されます。その場合、再登録や依頼文のコピーは不要です。',[
     '「ChatGPT デスクトップ」を選びます。対象と初期値の「読み取りのみ許可」を確認し「同意して接続」を選びます。Codex と設定を共有する場合は一度だけ登録します。競合時は上書きせず既存の項目を調べます。',
-    '案内があれば接続先を完全に終了し、開き直します。「最初の依頼文をコピー」で ChatGPT のローカル Work セッションに貼り付けます。コピーできない場合は下の文を選択します。',
-    '設定後も接続確認が必要です。同じセッションで状態の確認 2 回とツール一覧だけを依頼し「再確認」を押します。選んだ AI の応答を見た場合のみ「返答を確認しました」を押します。',
+    '初回登録後に案内があれば接続先を完全に終了し、開き直します。「最初の依頼文をコピー」で ChatGPT のローカル Work セッションに貼り付けます。コピーできない場合は下の文を選択します。',
+    '「登録済み · 応答待ち」は登録だけが確認できた状態です。同じセッションで状態確認を2回とツール一覧を依頼し、「再確認」を押します。「復旧が必要です」と表示されたらパスと設定を確認します。',
     'ミューズ（Muse）では既存の中継を先に確認します。確認できなくても未導入とは限りません。「ミューズに依頼」で確認し、必要なら準備した説明を Codex に渡します。',
-    '「その他の AI」では接続依頼をコピーして対応状況を確認します。インストール、外部公開、登録、費用は個別に検討します。',
+    '「その他の AI」は「接続依頼をコピー」で対応状況を確認します。選択した AI で応答を直接見た後だけ「返答を確認しました」を押します。導入、外部公開、費用は個別に確認します。',
     '次回は保存した接続を再確認します。使い終えたら対象を確認して接続を解除します。ここで作成した接続のみを解除し、既存の共有設定は維持します。'
   ],'接続に同意すると、選択した接続先の設定が変わることがあります。先に既存の接続を確認してください。状態確認のために画像を生成したりキーをチャットに送ったりする必要はありません。']);
 local.request = Object.fromEntries(langs.map(l => [l,labels(l).first]));

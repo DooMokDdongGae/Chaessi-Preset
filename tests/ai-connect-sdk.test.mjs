@@ -53,7 +53,7 @@ test('real app + SDK: policy, two status replies, listChanged, restart and stale
       args:[path.join(root,'mcp','server.mjs'),'--actor',actor,...flags],env:{...env,...extra}}));
     return client;
   }
-  const actor='test-raven';
+  const actor='chaessi';
   const a=await connect(actor,['--read-only']);
   const b=await connect('test-fig',[],{CHAESSI_MCP_TOOLS:'status,workspace_get'});
   assert.deepEqual((await list(a)).map(t=>t.name),catalog.filter(t=>t._meta['chaessi.dev/effect']==='read' && !/^(studio_)?review_/.test(t.name) &&
@@ -79,15 +79,33 @@ test('real app + SDK: policy, two status replies, listChanged, restart and stale
   assert.equal(second.app_instance,first.app_instance);
   assert.notEqual(second.mcp_instance,first.mcp_instance);
   const observe=createConnections({profile,desktop:async()=>({current:async()=>({actor})})});
-  assert.equal((await observe('check','chatgpt')).status,'pending');
+  assert.equal((await observe('check','chatgpt')).status,'registered');
   const mockAI=await connect(actor,[],{},'codex-simulated');
   await status(mockAI);
   await status(mockAI);
-  assert.equal((await observe('check','chatgpt')).status,'pending');
+  assert.equal((await observe('check','chatgpt')).status,'registered');
   await list(mockAI);
   const seen=await observe('check','chatgpt');
-  assert.equal(seen.status,'answer');
-  assert.equal((await observe('confirm','chatgpt',seen.details.mcpInstance)).status,'verified');
+  assert.equal(seen.status,'verified');
+  assert.equal(seen.setup,false);
+  assert.equal(seen.details.appInstance,first.app_instance);
+  assert.equal(seen.details.contractVersion,contractVersion);
+  const relay=await connect('myussi',[],{},'generic-sdk');
+  await list(relay);
+  await status(relay);
+  await status(relay);
+  assert.equal((await observe('check','muse')).status,'ready');
+  const muse=await connect('relay-user',[],{},'myussi-relay');
+  await list(muse);
+  await status(muse);
+  assert.equal((await observe('check','muse')).status,'ready');
+  const reply=await status(muse);
+  const linked=await observe('check','muse');
+  assert.equal(linked.status,'verified');
+  assert.equal(linked.shared,true);
+  assert.equal(linked.details.mcpInstance,reply.mcp_instance);
+  assert.equal((await observe('read')).selected,'chatgpt');
+  await assert.rejects(readFile(path.join(profile,'ai-connections.json')),{code:'ENOENT'});
   const endpoint=JSON.parse(await readFile(path.join(profile,'automation-public-endpoint.json')));
   const direct=async(connection,name='status')=>{
     const response=await fetch('http://127.0.0.1:'+endpoint.port+'/api/automation',{
@@ -113,11 +131,14 @@ test('real app + SDK: policy, two status replies, listChanged, restart and stale
   await stop();
   assert.ok((await a.callTool({name:'status'})).isError);
   await start();
+  assert.equal((await observe('check','chatgpt')).status,'registered');
+  assert.equal((await observe('check','muse')).status,'ready');
   const restarted=await status(a);
   assert.notEqual(restarted.app_instance,first.app_instance);
   assert.equal(restarted.mcp_instance,first.mcp_instance);
   assert.deepEqual((await list(a)).map(x=>x.name),['status']);
   await writeFile(path.join(profile,'ai-connections.json'),JSON.stringify({...policy,blocked:[actor]}));
+  assert.equal((await observe('check','chatgpt')).error,'disabled');
   assert.deepEqual(await list(a),[]);
   assert.ok((await a.callTool({name:'status'})).isError);
 });

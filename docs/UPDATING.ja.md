@@ -2,7 +2,9 @@
 
 [한국어](UPDATING.ko.md) · [English](UPDATING.en.md) · [日本語](UPDATING.ja.md)
 
-[Chaessi-Preset-v5.0.0-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [README](../README.ja.md) · [MCP](MCP.ja.md) · [開発者向け仕様](MCP-Developer.ja.md)
+**AI 接続修正版 · 5.0.0** — [Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip) · [SHA256SUMS-AI-Fix.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS-AI-Fix.txt)
+
+復旧用の元のファイル — [Chaessi-Preset-v5.0.0-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [README](../README.ja.md) · [MCP](MCP.ja.md) · [開発者向け仕様](MCP-Developer.ja.md)
 
 [アプリガイド PDF](../manuals/app-ja.pdf) · [ワイルドカードガイド PDF](../manuals/wildcard-ja.pdf) · [カメラ](CAMERA.ja.md)
 

@@ -22,7 +22,7 @@ AI가 장면을 기획하고 프롬프트를 구성한 뒤, MCP를 통해 Chaess
 모든 기능의 위치와 사용법을 외울 필요는 없습니다.
 만들고 싶은 장면을 설명하고, AI와 함께 완성해 보세요.
 
-[Windows x64 ZIP 다운로드](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [변경 내역](CHANGELOG.md)
+[Windows x64 ZIP 다운로드](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [변경 내역](CHANGELOG.md)
 
 [AI 연결 안내](docs/MCP.ko.md) · [개발자 명세](docs/MCP-Developer.ko.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [업데이트·복구](docs/UPDATING.ko.md) · [온라인 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=ko)
 
@@ -36,13 +36,13 @@ AI가 장면을 기획하고 프롬프트를 구성한 뒤, MCP를 통해 Chaess
 
 ## 설치와 수동 업데이트
 
-다운로드한 ZIP의 SHA-256을 배포 페이지에 게시된 값과 대조하세요. 일치하지 않으면 실행하지 마세요. `Chaessi-Preset-v5.0.0-Windows-x64.zip`을 새 폴더에 모두 풀고 `Chaessi-Preset-v5.0.0-x64.exe`를 실행하세요. 실행 파일과 검증 파일 4개, `mcp` 폴더를 함께 보관하세요. 일반 편집에는 AI나 Node.js가 필요 없습니다. 온라인 생성에는 본인의 NovelAI 계정과 이용 권한이 필요합니다.
+수정본 ZIP의 SHA-256을 [SHA256SUMS-AI-Fix.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS-AI-Fix.txt)에 있는 값과 대조하세요. 일치하지 않으면 실행하지 마세요. `Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip`을 새 폴더에 모두 풀고 `Chaessi-Preset-v5.0.0-x64.exe`를 실행하세요. 실행 파일과 검증 파일 4개, `mcp` 폴더를 함께 보관하세요. 일반 편집에는 AI나 Node.js가 필요 없습니다. 온라인 생성에는 본인의 NovelAI 계정과 이용 권한이 필요합니다.
 
 기존 사용자는 진행 중인 작업을 마치고 편집을 저장한 뒤 트레이에서 앱을 완전히 종료하세요. 기존 앱 폴더와 실제 데이터 폴더를 각각 백업합니다. 새 ZIP을 별도 폴더에 풀어 확인하고 **기존 설치 경로**에 새 배포 파일 전체를 한 세트로 교체하세요. 이때 앱과 MCP가 함께 갱신됩니다. 기존 `mcp/server.mjs` 경로와 작업자·권한을 유지하고 AI를 다시 연결하세요. 등록이 유효하면 재등록할 필요가 없습니다. 문제가 생기면 이전 배포 파일 전체를 복원하세요.
 
 ## AI와 작업하기
 
-**AI 연결**에서 대상을 고르고 접근 범위를 확인하세요. 처음에는 읽기만 허용한 뒤 첫 요청문을 복사해 대상 AI에 보내세요. 같은 연결에서 상태를 두 번, 도구 목록을 한 번 확인하도록 요청하고 AI의 응답을 확인하세요. 로컬 MCP에는 Node.js가 필요하며 클라우드 AI는 별도 중계기가 필요할 수 있습니다.
+**AI 연결**은 기존 등록을 먼저 확인합니다. 이번 수정본은 첫 연결 시 Microsoft Store에서 설치한 ChatGPT 데스크톱을 더 잘 감지합니다. 새로 등록할 때는 권한을 확인하고 안내가 나오면 재시작한 뒤 첫 요청문을 복사해 보내세요. ChatGPT와 뮤즈는 등록만 되어 있으면 응답을 기다리고, 유효한 응답이 오면 별도 확인 없이 바로 **연결됨**으로 바뀝니다. 로컬 MCP에는 Node.js가 필요하며 클라우드 AI는 별도 중계기가 필요할 수 있습니다.
 
 > 저장한 수채화 프리셋을 찾아 저녁 거리의 배경과 인물 프롬프트를 각각 작성해 줘. 참조 이미지를 골라 비용을 먼저 알려 줘. 생성은 내가 승인한 다음에 진행해 줘.
 

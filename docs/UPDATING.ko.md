@@ -2,7 +2,9 @@
 
 [한국어](UPDATING.ko.md) · [English](UPDATING.en.md) · [日本語](UPDATING.ja.md)
 
-[Chaessi-Preset-v5.0.0-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [README](../README.ko.md) · [MCP](MCP.ko.md) · [기술 명세](MCP-Developer.ko.md)
+**AI 연결 수정본 · 5.0.0** — [Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip) · [SHA256SUMS-AI-Fix.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS-AI-Fix.txt)
+
+복구용 원본 — [Chaessi-Preset-v5.0.0-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [README](../README.ko.md) · [MCP](MCP.ko.md) · [기술 명세](MCP-Developer.ko.md)
 
 [앱 설명서 PDF](../manuals/app-ko.pdf) · [와일드카드 설명서 PDF](../manuals/wildcard-ko.pdf) · [카메라](CAMERA.ko.md)
 
