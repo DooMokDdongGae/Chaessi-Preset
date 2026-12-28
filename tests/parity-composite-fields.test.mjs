@@ -69,7 +69,12 @@ test('Studio SDK fields: all artboard actions, canvas operations and Pixel Snap 
   await change({...canvas,tool:'eraser'},r=>assert.equal(r.selected,0));
   await checkColor([0,0,0,0]);
   await change({type:'reset'},r=>assert.equal(r.canvas_sha256,hash(data)));
-  await call.deny('edit_artboard',{revision,action:{...canvas,rgba:[1,2,3]}});
+  for (const rgba of [[1,2,3],[1,2,3,4,5],[-1,2,3,4],[1,256,3,4],[1,2,3.5,4],[1,2,3,'4']]) {
+    await call.deny('edit_artboard',{revision,action:{...canvas,rgba}},/invalid_arguments/);
+  }
+  const boundary=[0,255,0,255];
+  await change({...canvas,space:'source',points:[{x:64,y:64}],rgba:boundary},r=>assert.ok(r.open));
+  await checkColor(boundary);
   await call.deny('edit_artboard',{revision,action:{type:'transform',transform:{...transform,scale:0}}});
   await change({type:'cancel'},r=>assert.ok(!r.open&&!r.can_undo&&!r.can_redo));
   assert.equal(f.decisions.length,start);

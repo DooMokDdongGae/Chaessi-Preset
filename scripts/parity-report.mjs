@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
 import { baseline } from './next-contract-baseline.mjs';
+import { canonicalInput } from '../tests/sdk-input.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const folder=resolve(root,'../parity');
@@ -145,10 +146,18 @@ export function compareCatalog(inputs,retained,tools){
   return targets;
 }
 
-export function compareDiscovery(catalog,actual){
+export function compareDiscovery(catalog,actual,{sdk=false}={}){
   const a=index(catalog),b=index(actual);
   exact([...a.keys()].sort(),[...b.keys()].sort(),'SDK discovery names');
-  for(const [name,definition] of a)exact(definition,b.get(name),'SDK '+name);
+  for(const [name,definition] of a){
+    let tool=b.get(name);
+    // Only --sdk can supply the equivalent single-items representation.
+    // Original SDK captures and on-disk artifacts still compare verbatim.
+    if(sdk && name==='edit_artboard' && !equal(definition.inputSchema,tool.inputSchema)){
+      tool={...tool,inputSchema:canonicalInput(tool)};
+    }
+    exact(definition,tool,'SDK '+name);
+  }
 }
 
 export function collectEvidence(files,inputs){
@@ -241,7 +250,7 @@ async function run(args){
   if(mode!=='--registry')compareDiscovery(registry,await json(join(root,'mcp/tools.json')));
   if(sdk){
     const live=await json(resolve(sdk));
-    compareDiscovery(registry,live.tools??live);
+    compareDiscovery(registry,live.tools??live,{sdk:true});
   }
   Object.assign(summary,{retained:retained.length,total:registry.length,artifact:mode!=='--registry',catalogDigest:digest(registry),sdk:!!sdk});
   if(report){

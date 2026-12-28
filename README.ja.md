@@ -20,7 +20,7 @@ Chaessi PresetにAIを接続すると、保存したプリセットの検索か�
 すべての機能の場所や使い方を覚える必要はありません。
 思い描いたシーンを伝えて、AIと一緒に完成させましょう。
 
-[Windows x64 ZIP をダウンロード](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [変更履歴](CHANGELOG.md)
+[Windows x64 ZIP をダウンロード](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [変更履歴](CHANGELOG.md)
 
 [AI 接続ガイド](docs/MCP.ja.md) · [開発者向け仕様](docs/MCP-Developer.ja.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [更新と復旧](docs/UPDATING.ja.md) · [オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=ja)
 
@@ -31,16 +31,17 @@ Chaessi PresetにAIを接続すると、保存したプリセットの検索か�
 - **原文とプリセット** — 原文モードでは空白と重みを保ち、ランダムグループやワイルドカードを展開せず、品質・除外プロンプトも自動追加しません。通常の読み込みでは現在のモデル・シード・解像度・生成設定を維持します。プロンプトとキャラクターカードだけの保存や、保存済みの設定を含めた明示的な復元もできます。
 - **編集と履歴** — キャラクターを読み込むと名前と正・負のプロンプトが一緒に変わります。追記では名前と座標を保ちます。編集の競合を確認し、一括編集を一度に取り消せます。履歴に残っている原画像・リクエスト用画像・マスク・参照・派生画像を個別に確認して書き出せます。過去に保存されなかったファイルは復元できません。
 - **AI 接続と MCP** — アプリで ChatGPT デスクトップ、ミューズ、またはほかの AI を選びます。Chaessi Preset MCP 5.0.0 は全権限で **213個のツール**を提供します。検索・編集・画像・履歴の操作を復元し、38の操作で確認と実行を別々の呼び出しに分けました。確認だけでは実行されません。使えるツールは接続権限によって変わります。
+- **Codex** — ブラシ色（RGBA）の入力形式の記述を見直し、`edit_artboard` がツール一覧から抜ける問題を修正しました。色を指定する場合は従来どおり 0～255 の整数4個を使います。確認と実行の手順は変わりません。更新後は Codex で新しいセッションを開き、ツール一覧を更新してください。
 
 ## 導入と手動更新
 
-修正版 ZIP の SHA-256 を [SHA256SUMS-AI-Fix.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS-AI-Fix.txt) の値と照合し、一致しなければ実行しないでください。 `Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip` を新しいフォルダーにすべて展開し、`Chaessi-Preset-v5.0.0-x64.exe` を実行します。実行ファイル、4個の検証ファイル、`mcp` フォルダーを一緒に保管してください。通常の編集には AI も Node.js も不要です。オンライン生成にはご自身の NovelAI アカウントと利用権限が必要です。
+ZIP の SHA-256 を [SHA256SUMS.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS.txt) の値と照合し、一致しなければ実行しないでください。 `Chaessi-Preset-v5.0.0-Windows-x64.zip` を新しいフォルダーにすべて展開し、`Chaessi-Preset-v5.0.0-x64.exe` を実行します。実行ファイル、4個の検証ファイル、`mcp` フォルダーを一緒に保管してください。通常の編集には AI も Node.js も不要です。オンライン生成にはご自身の NovelAI アカウントと利用権限が必要です。
 
 実行中の作業を終え、編集を保存してトレイから完全終了します。アプリのフォルダーと実際のデータフォルダーを別々にバックアップします。新しい ZIP を別の場所に展開して確認し、**既存のインストール先**で配布ファイル一式を入れ替えると、アプリと MCP が一緒に更新されます。`mcp/server.mjs` のパス、作業者、権限を維持して AI を再接続します。有効な登録はそのまま使えます。失敗時は以前の配布ファイル一式を復元してください。
 
 ## AI と制作する
 
-**AI 接続**では既存の登録を先に確認します。今回の修正版では、初回接続時に Microsoft Store 版の ChatGPT デスクトップを検出しやすくなりました。新規登録時は権限を確認し、案内があれば再起動してから最初の依頼文をコピーして送信します。ChatGPT とミューズは登録だけでは応答待ちとなり、有効な応答を受け取ると自動で **接続済み** に変わります。ローカル MCP には Node.js が必要です。クラウド AI では別途中継サービスが必要な場合があります。
+**AI 接続**では既存の登録を先に確認します。初回接続時に Microsoft Store 版の ChatGPT デスクトップを検出しやすくなりました。新規登録時は権限を確認し、案内があれば再起動してから最初の依頼文をコピーして送信します。ChatGPT とミューズは登録だけでは応答待ちとなり、有効な応答を受け取ると自動で **接続済み** に変わります。ローカル MCP には Node.js が必要です。クラウド AI では別途中継サービスが必要な場合があります。
 
 > 保存した水彩画のプリセットを探して、夕暮れの通りと登場人物のプロンプトを個別に書いてください。参照画像を選び、まず見積もりを教えてください。生成は私が承認するまで待ってください。
 

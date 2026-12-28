@@ -1,4 +1,5 @@
 import path from 'node:path';
+import {isDeepStrictEqual} from 'node:util';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {Server} from '@modelcontextprotocol/sdk/server/index.js';
@@ -98,8 +99,24 @@ server.setRequestHandler(ReadResourceRequestSchema,async({params})=>{
     return {contents:[{uri:capabilitiesURI,mimeType:'application/json',text:JSON.stringify(value)}]};
   } catch(error) { throw Error(error.type?error.message:offline); }
 });
+// Some clients only accept a single schema in array.items. Project the
+// fixed, homogeneous RGBA tuple for discovery only. The catalog used for
+// validation, permissions and the connection digest must remain unchanged.
+function listedTool(tool) {
+  if (tool.name!=='edit_artboard') return tool;
+  const listed=structuredClone(tool);
+  const stroke=listed.inputSchema.properties?.action?.oneOf?.find(s=>s.properties?.type?.const==='stroke');
+  const rgba=stroke?.properties?.rgba;
+  if (rgba?.type==='array' && rgba.minItems===4 && rgba.maxItems===4 &&
+      rgba.additionalItems===false && Array.isArray(rgba.items) && rgba.items.length===4 &&
+      rgba.items.every(item=>isDeepStrictEqual(item,rgba.items[0]))) {
+    rgba.items=rgba.items[0];
+    delete rgba.additionalItems;
+  }
+  return listed;
+}
 server.setRequestHandler(ListToolsRequestSchema,async () => {
-  try { return {tools:(await probe(true)).current}; }
+  try { return {tools:(await probe(true)).current.map(listedTool)}; }
   catch (e) {
     if (e.type==='disconnected' || e.code==='ENOENT' || e.cause?.code==='ECONNREFUSED') return {tools:[]};
     throw Error(e.type ? e.message : offline);

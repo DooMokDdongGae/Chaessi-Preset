@@ -14,6 +14,11 @@ import {createConnections} from '../electron/ai-connect.mjs';
 import {testConnection} from './ai-connect-fixture.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
+function rejectTupleItems(schema,path) {
+  if (!schema || typeof schema!=='object') return;
+  assert.ok(!Array.isArray(schema.items),path+'.items must be a single schema for tool discovery');
+  for (const [key,value] of Object.entries(schema)) rejectTupleItems(value,path+'.'+key);
+}
 async function list(client) {
   const tools=[];
   let cursor;
@@ -84,7 +89,14 @@ test('real app + SDK: policy, two status replies, listChanged, restart and stale
   await status(mockAI);
   await status(mockAI);
   assert.equal((await observe('check','chatgpt')).status,'registered');
-  await list(mockAI);
+  const listed=await list(mockAI);
+  assert.deepEqual(listed.map(t=>t.name),catalog.map(t=>t.name));
+  for(const tool of listed) {
+    rejectTupleItems(tool.inputSchema,tool.name+'.inputSchema');
+    rejectTupleItems(tool.outputSchema,tool.name+'.outputSchema');
+  }
+  assert.ok(listed.some(t=>t.name==='edit_artboard'));
+  t.diagnostic('Discovery: '+listed.length+' tools, no tuple items in listed schemas');
   const seen=await observe('check','chatgpt');
   assert.equal(seen.status,'verified');
   assert.equal(seen.setup,false);

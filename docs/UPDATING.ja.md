@@ -2,9 +2,11 @@
 
 [한국어](UPDATING.ko.md) · [English](UPDATING.en.md) · [日本語](UPDATING.ja.md)
 
-**AI 接続修正版 · 5.0.0** — [Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-AI-Fix-Windows-x64.zip) · [SHA256SUMS-AI-Fix.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS-AI-Fix.txt)
+[Chaessi-Preset-v5.0.0-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [SHA256SUMS.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS.txt)
 
-復旧用の元のファイル — [Chaessi-Preset-v5.0.0-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [README](../README.ja.md) · [MCP](MCP.ja.md) · [開発者向け仕様](MCP-Developer.ja.md)
+[README](../README.ja.md) · [MCP](MCP.ja.md) · [開発者向け仕様](MCP-Developer.ja.md)
+
+**Codex** — ブラシ色（RGBA）の入力形式の記述を見直し、`edit_artboard` がツール一覧から抜ける問題を修正しました。色を指定する場合は従来どおり 0～255 の整数4個を使います。確認と実行の手順は変わりません。更新後は Codex で新しいセッションを開き、ツール一覧を更新してください。
 
 [アプリガイド PDF](../manuals/app-ja.pdf) · [ワイルドカードガイド PDF](../manuals/wildcard-ja.pdf) · [カメラ](CAMERA.ja.md)
 

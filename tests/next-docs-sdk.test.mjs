@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {canonicalInput} from './sdk-input.mjs';
 import assert from 'node:assert/strict';
 import { fork, execFile } from 'node:child_process';
 import { once } from 'node:events';
@@ -50,7 +51,10 @@ test('published read example uses real STDIO, an isolated app and filtered disco
     const expected=JSON.parse(JSON.stringify(catalog));
     assert.deepEqual(actual.map(t=>t.name).sort(),expected.map(t=>t.name).sort());
     const byName=new Map(actual.map(t=>[t.name,t]));
-    for (const tool of expected) assert.deepEqual(byName.get(tool.name),tool,tool.name);
+    for (const tool of expected) {
+      const wire=byName.get(tool.name);
+      assert.deepEqual({...wire,inputSchema:canonicalInput(wire)},tool,tool.name);
+    }
     for (let attempt=0;attempt<2;attempt++){
       const status=await full.callTool({name:'status',arguments:{}});
       assert.ok(!status.isError);

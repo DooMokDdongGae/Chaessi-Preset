@@ -3,6 +3,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 // The fixture owns a fresh app server, real offscreen renderer and synthetic
 // provider. Never attach an installed adapter, production profile or account.
 import test from 'node:test';
+import {canonicalInput} from './sdk-input.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {isDeepStrictEqual} from 'node:util';
@@ -174,7 +175,7 @@ test('Studio | all 119 SDK names, invalid inputs, isolated reviews, denial, appr
       const tool=a.tools.get(row.wire);
       if(!tool){fail(row,'not listed');continue;}
       row.listed=true;
-      row.schema=isDeepStrictEqual(tool.inputSchema,inputs[row.name]);
+      row.schema=isDeepStrictEqual(canonicalInput(tool),inputs[row.name]);
       if(!row.schema) fail(row,'SDK schema differs from approved legacy input');
       if(/^(review_|execute_)/.test(row.name)&&restricted.tools.has(row.wire)) fail(row,'visible to ungranted reader');
       try {

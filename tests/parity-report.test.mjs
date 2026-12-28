@@ -94,6 +94,39 @@ test('same-size discovery drift, duplicate names, phase confusion and missing ap
   }
 });
 
+test('only --sdk accepts the exact RGBA projection alongside the original tuple',()=>{
+  const board={name:'edit_artboard',inputSchema:inputs.edit_artboard,annotations:{readOnlyHint:false}};
+  const other={name:'list_presets',inputSchema:inputs.list_presets};
+  const original=[board,other];
+  const rgba=t=>t.inputSchema.properties.action.oneOf.find(s=>s.properties.type.const==='stroke').properties.rgba;
+  const listed=structuredClone(original);
+  rgba(listed[0]).items=rgba(listed[0]).items[0];
+  delete rgba(listed[0]).additionalItems;
+  const sdk=tools=>compareDiscovery(original,tools,{sdk:true});
+  sdk(original);
+  sdk(listed);
+  assert.throws(()=>compareDiscovery(original,listed),/edit_artboard.*rgba/);
+  assert.ok(!Array.isArray(rgba(listed[0]).items));
+  assert.ok(Array.isArray(rgba(board).items));
+  for(const change of [
+    x=>rgba(x[0]).items.maximum=256,
+    x=>rgba(x[0]).minItems=3,
+    x=>rgba(x[0]).maxItems=5,
+    x=>rgba(x[0]).additionalItems=false,
+    x=>x[0].inputSchema.required=[],
+    x=>x[0].annotations.readOnlyHint=true,
+    x=>x[1].inputSchema.properties.query.default='changed',
+    x=>x.pop(), x=>x.push(x[0])
+  ]){
+    const bad=structuredClone(listed);
+    change(bad);
+    assert.throws(()=>sdk(bad));
+  }
+  const mixed=structuredClone(original);
+  rgba(mixed[0]).items[3].maximum=254;
+  assert.throws(()=>sdk(mixed));
+});
+
 test('report evidence is per call and option, rejects duplicates and preserves an existing report',async()=>{
   const name='review_add_category';
   const row={name,id:5,options:{name:'input assertion'},evidence:'example.test.mjs',limits:'mock only'};
