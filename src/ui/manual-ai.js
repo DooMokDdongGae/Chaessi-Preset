@@ -134,7 +134,7 @@ routes.table = {
     [
       "Muse",
       "클라우드",
-      "🟡 전용 중계기 사용"
+      "🟡 전용 중계기 생성 또는 재사용"
     ]
   ],
   "en": [
@@ -181,7 +181,7 @@ routes.table = {
     [
       "Muse",
       "Cloud",
-      "🟡 Dedicated relay"
+      "🟡 Create or reuse a dedicated relay"
     ]
   ],
   "ja": [
@@ -228,7 +228,7 @@ routes.table = {
     [
       "Muse",
       "クラウド",
-      "🟡 専用中継を使用"
+      "🟡 専用の中継を作成または再利用"
     ]
   ]
 };
@@ -238,24 +238,27 @@ const local = chapter('ai-local','mcp-routes',routes.imageNote,
     '「ChatGPT 데스크톱」을 고릅니다. 대상과 기본 「읽기만 허용」을 확인한 뒤 「동의하고 연결」을 누릅니다. Codex와 설정을 공유하면 한 번만 등록하세요. 충돌이 뜨면 덮어쓰지 말고 기존 항목을 확인하세요.',
     '처음 등록한 뒤 안내가 나오면 상대 앱을 완전히 종료하고 다시 엽니다. 「첫 요청문 복사」를 눌러 ChatGPT의 로컬 Work 세션에 붙여 넣습니다. 복사가 안 되면 아래 문장을 직접 선택하세요.',
     '「등록됨 · 응답 대기」는 등록만 확인된 상태입니다. 같은 세션에서 상태 두 번과 도구 목록만 요청하고 「다시 확인」을 누르세요. 「복구 필요」가 뜨면 표시된 경로와 설정부터 확인합니다.',
-    '「뮤즈」에서는 기존 중계기를 먼저 확인합니다. 확인할 수 없어도 없는 것으로 단정하지 마세요. 「뮤즈에 부탁하기」로 점검을 요청하고 필요하면 준비한 설명을 Codex에 전달하세요.',
-    '「다른 AI」는 「연결 요청 복사」로 지원 방법을 확인하세요. 선택한 AI에서 응답을 직접 본 뒤에만 「AI 응답을 확인했어요」를 누릅니다. 새 설치·외부 공개·비용은 별도로 검토하세요.',
+    '뮤즈를 처음 쓴다면 「뮤즈」를 선택하고 권한을 확인한 뒤 「동의하고 연결」을 누르세요. 「뮤즈에 부탁하기」로 복사한 요청문을 뮤즈에 붙여 넣으세요. 뮤즈에게 이 MCP를 살펴보고 중계기가 없으면 먼저 만들어 연결하고, 있으면 재사용해 달라고 하세요.',
+    '「다른 AI」에서는 「연결 요청 복사」를 눌러 사용 중인 AI에 붙여 넣으세요. “Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요.” 지원하는 방식으로 직접 연결하고, 필요할 때만 중계기를 쓰도록 요청하세요.',
+    '기존 설정은 보존하고 설치·외부 공개·추가 권한·비용은 먼저 동의를 받도록 하세요. 연결 확인은 같은 세션에서 도구 목록 한 번과 status 두 번만 요청하세요. 「다른 AI」에서 응답을 직접 본 뒤 「AI 응답을 확인했어요」를 누릅니다.',
     '다음에는 저장한 연결을 다시 확인하세요. 그만 쓰려면 대상을 확인한 뒤 「연결 해제」를 선택합니다. 여기서 만든 연결만 해제하고 기존 공유 설정은 유지합니다.'
   ],'동의하고 연결하면 선택한 대상의 설정이 바뀔 수 있습니다. 기존 연결을 먼저 확인하세요. 상태 확인을 위해 이미지를 생성하거나 채팅에 계정 키를 보낼 필요는 없습니다.'],
   ['Connect AI and send your first request','Open Connect AI to check existing connections. ChatGPT and Muse show Connected when a response is verified. No new registration or copied request is needed in that case.',[
     'Select ChatGPT desktop. Confirm the target and the default Allow reading only option before selecting Agree and connect. Register only once if Codex shares its settings. Resolve conflicts without overwriting existing entries.',
     'After first registration, fully quit and reopen the client if prompted. Choose Copy first request and paste into a local Work session in ChatGPT. If copying fails, select the sentence below.',
     'Registered · Awaiting response means only the registration has been found. Ask for two status checks and the tool list in one session, then choose Check again. For Repair required, follow the instructions to check the path and settings.',
-    'For Muse, check for an existing relay first. An inconclusive check does not mean it is missing. Use Ask Muse to investigate and pass the prepared explanation to Codex if needed.',
-    'For Another AI, choose Copy connection request to check support. Select I saw the reply only after seeing the response in that AI. Review any installation, public access or cost separately.',
+    'New to Muse? Select Muse, check permissions and choose Agree and connect. Choose Ask Muse and paste the copied request into Muse. Ask it to inspect this MCP, reuse an existing relay or, if none exists, create one before connecting.',
+    'For Another AI, choose Copy connection request and paste it into the AI you use. “Please review Chaessi Preset MCP and connect it using a method that works in my environment.” Ask it to connect directly if supported and use a relay only if needed.',
+    'Keep current settings. Require consent before installation, public access, extra permissions or charges. In one session request only the tool list once and status twice. For Another AI, select I saw the reply only after seeing its response.',
     'Recheck the saved connection next time. To stop using it, confirm the target and choose Disconnect. Only the connection made here is removed. Existing shared settings stay intact.'
   ],'Agreeing to connect can change settings for the selected client. Check for an existing connection first. Checking status requires neither image generation nor a key in chat.'],
   ['AI 接続と最初の依頼','「AI 接続」を開くと既存の接続を確認します。ChatGPT とミューズで応答を確認できると「接続済み」と表示されます。その場合、再登録や依頼文のコピーは不要です。',[
     '「ChatGPT デスクトップ」を選びます。対象と初期値の「読み取りのみ許可」を確認し「同意して接続」を選びます。Codex と設定を共有する場合は一度だけ登録します。競合時は上書きせず既存の項目を調べます。',
     '初回登録後に案内があれば接続先を完全に終了し、開き直します。「最初の依頼文をコピー」で ChatGPT のローカル Work セッションに貼り付けます。コピーできない場合は下の文を選択します。',
     '「登録済み · 応答待ち」は登録だけが確認できた状態です。同じセッションで状態確認を2回とツール一覧を依頼し、「再確認」を押します。「復旧が必要です」と表示されたらパスと設定を確認します。',
-    'ミューズ（Muse）では既存の中継を先に確認します。確認できなくても未導入とは限りません。「ミューズに依頼」で確認し、必要なら準備した説明を Codex に渡します。',
-    '「その他の AI」は「接続依頼をコピー」で対応状況を確認します。選択した AI で応答を直接見た後だけ「返答を確認しました」を押します。導入、外部公開、費用は個別に確認します。',
+    'ミューズ（Muse）を初めて使う場合は「ミューズ」を選び、権限を確認して「同意して接続」を押します。「ミューズに依頼」でコピーした文をミューズに貼り付けます。MCP を調べ、中継がなければ先に作って接続し、あれば再利用するよう頼みます。',
+    '「その他の AI」では「接続依頼をコピー」を押し、使っている AI に貼り付けます。「Chaessi Preset MCP を調べて、私の環境に合う方法で接続してください。」対応していれば直接接続し、必要な場合だけ中継を使うよう依頼します。',
+    '既存の設定を保ち、インストール・外部公開・権限追加・費用には事前の同意を求めます。接続確認は同じセッションでツール一覧を1回、status を2回だけ依頼します。「その他の AI」では応答を見てから「返答を確認しました」を押します。',
     '次回は保存した接続を再確認します。使い終えたら対象を確認して接続を解除します。ここで作成した接続のみを解除し、既存の共有設定は維持します。'
   ],'接続に同意すると、選択した接続先の設定が変わることがあります。先に既存の接続を確認してください。状態確認のために画像を生成したりキーをチャットに送ったりする必要はありません。']);
 local.request = Object.fromEntries(langs.map(l => [l,labels(l).first]));
@@ -292,7 +295,7 @@ const remote = chapter('ai-remote','mcp-routes',routes.imageNote,
     "OpenAI Secure MCP Tunnel은 지원 제품과 연결한 조직·워크스페이스 권한, 인증, 외부로 나가는 HTTPS 443이 필요합니다. tunnel-client가 이 Windows 환경에서 Node.js STDIO를 직접 실행할 수 있으면 별도 변환기가 필요 없습니다. 공개 플러그인 배포용이 아닙니다. 기본 한도는 요청·응답 각각 전체 10 MiB, 대기 포함 120초입니다.",
     "Gemini 웹·모바일은 현재 미국 내 만 18세 이상 개인 Google 계정, 영어, History 켜짐 조건입니다. 웹의 Connected Apps에서 표준 MCP URL로 추가한 후 모바일에서도 사용합니다.",
     "Tailscale Serve는 사설망 내부용입니다. 설치만으로 외부 AI가 접속할 수 없습니다. Funnel은 인터넷에 공개합니다. 전 요금제 베타이며 MagicDNS·HTTPS 인증서·정책 허가가 필요합니다. TLS 포트는 443·8443·10000이며 대역폭 제한이 있습니다. 자체 인증을 둔 MCP 게이트웨이가 필요합니다. 다른 터널도 STDIO 지원과 접근 제어를 확인하세요.",
-    "Muse에는 별도 전용 중계기가 필요합니다. OS, 앱과 Node.js 위치, AI 규격·주소, 인증, 터널, 이미지·텍스트 크기와 시간 제한을 확인하세요. 무료 범위·통신량·AI와 중계 비용은 서비스마다 다릅니다.",
+    "뮤즈에는 전용 중계기가 필요합니다. 「뮤즈에 부탁하기」로 뮤즈에 이 MCP를 살펴보고 중계기가 없으면 먼저 만들고, 있다면 재사용해 달라고 요청하세요. 다른 AI는 지원하는 방식을 확인해 직접 연결을 우선하고 필요할 때만 중계기를 씁니다. 운영체제, 앱과 Node.js 위치, 인증, 통신 규격과 주소, 이미지·문구 크기, 시간·전송량 제한과 비용을 확인하세요.",
     "연결을 끊으려면 AI 설정에서 이 서버만 비활성화하거나 제거하고 재시작하세요. 원격 앱 권한을 취소하고 중계기·터널과 공개 경로를 끈 뒤 키를 폐기하고 외부 접근이 차단됐는지 확인합니다."
   ],
   "보호할 정보 — 인증되지 않은 접근을 차단하고 필요한 도구만 허용하세요. PC나 앱을 그대로 공개하지 마세요. 주소와 인증정보를 보호하고 NovelAI 토큰은 앱에만 보관하세요. 로컬 연결도 AI에 전송된 프롬프트와 이미지가 외부에서 처리될 수 있습니다. 운영체제 임의 명령 권한은 필요 없습니다. 앱은 외부 서버를 운영하거나 안전성을 보증하지 않습니다."
@@ -305,7 +308,7 @@ const remote = chapter('ai-remote','mcp-routes',routes.imageNote,
     "OpenAI Secure MCP Tunnel requires a supported product, linked organization/workspace permissions, authentication and outbound HTTPS on 443. If tunnel-client can launch Node.js over STDIO in this Windows environment, it can handle both roles. It supports private connections only. Default limits include 10 MiB per complete request or response and 120 seconds including queue time.",
     "Gemini web and mobile currently require a personal Google Account in the US, age 18+, English and History on. Add a standard MCP URL in Connected Apps on the web, then use it on mobile too.",
     "Tailscale Serve stays within a private network. Installing it alone gives cloud AI no access. Funnel exposes a public internet route. This beta is available on all plans and needs MagicDNS, HTTPS certificates and policy permission. It limits bandwidth and uses TLS on ports 443, 8443 or 10000. Put an authenticated MCP gateway behind it. Check access controls and STDIO bridging for other tunnels too.",
-    "Muse requires a separate purpose-built relay. Check OS, app and Node.js paths, protocol, endpoint, authentication, network, image/text limits and timeouts. Free allowances, bandwidth, AI and relay fees vary by provider.",
+    "Muse needs a dedicated relay. Choose Ask Muse and ask it to inspect this MCP and create a relay before connecting if one is missing, or reuse the one you have. Other AI clients should check their supported methods and connect directly when possible, using a relay only when necessary. Check the OS, app and Node.js locations, authentication, protocol, endpoint, image and text limits, timeouts, bandwidth and fees.",
     "To disconnect, disable or remove just this server and restart your AI client. Revoke remote app permissions, stop the relay, tunnel and public route, revoke credentials and confirm that outside access is blocked."
   ],
   "Protect your data. Block unauthenticated access. Expose only essential tools. Keep the PC and app off the public internet. Protect addresses and credentials and keep NovelAI tokens in the app. Even locally connected AI may process images and prompts in the cloud. Arbitrary OS command access is unnecessary. The app does not operate or guarantee the safety of external servers."
@@ -318,15 +321,15 @@ const remote = chapter('ai-remote','mcp-routes',routes.imageNote,
     "OpenAI Secure MCP Tunnel は対応製品、関連付けた組織・ワークスペースの権限、認証、外向き HTTPS 443 が必要です。Windows 環境で tunnel-client が Node.js を STDIO で直接起動できれば別の変換処理は不要です。非公開接続専用です。既定の上限は要求・応答各全体 10 MiB、待機込み120秒です。",
     "Gemini ウェブ・モバイル は現在、米国内の18歳以上、個人の Google アカウント、英語、履歴オンが条件です。ウェブの Connected Apps で標準 MCP URL を追加してからモバイルでも利用できます。",
     "Tailscale Serve はプライベートネットワーク内専用です。インストールだけでは外部 AI から届きません。Funnel はインターネットに公開します。全プラン対象のベータ版で、MagicDNS・HTTPS 証明書・ポリシーの許可が必要です。TLS ポートは 443・8443・10000、帯域制限があります。認証付きの MCP ゲートウェイが必要です。他のトンネルでも STDIO 対応とアクセス制御を確認してください。",
-    "Muse では専用中継を別途用意します。OS、アプリと Node.js の場所、通信規格・URL・認証・経路・画像とテキストの容量・時間制限を確認します。無料枠・転送量・AI や中継の料金はサービスによって異なります。",
+    "ミューズには専用の中継が必要です。「ミューズに依頼」で、MCP を調べて中継がなければ先に作成し、あれば再利用して接続するよう頼みます。他の AI には対応方式を調べ、可能なら直接接続し、必要な場合だけ中継を使うよう依頼します。OS、アプリと Node.js の場所、認証、通信規格・URL、画像・文章の容量、時間・転送量の制限と料金を確認します。",
     "切断するには AI 側でこのサーバーだけを無効化または削除し、再起動します。リモートアプリの権限を解除し、中継・トンネル・公開経路を止め、認証情報を失効させ外部から接続できないことを確認します。"
   ],
   "情報の保護 — 未認証のアクセスを遮断し、必要なツールだけを許可します。PC やアプリを直接公開せず、接続先と認証情報を管理し、NovelAI トークンはアプリ内だけに保存します。ローカル接続でも画像やプロンプトがクラウドで処理される場合があります。OS の任意コマンド実行権限は不要です。アプリは外部サーバーを運営せず、安全性も保証しません。"
 ]);
 remote.request = localized(
-"내 PC에 설치된 Chaessi Preset의 공식 MCP를 지금 쓰는 AI에서 연결하고 싶어. 아래 공식 안내와 명세를 읽고 내 PC 환경과 AI 서비스의 지원 방식을 확인해 줘. 가능하면 로컬로 직접 연결하고, 필요하면 내 환경에 맞는 안전한 원격 경로와 중계기를 구성해 줘. 기존 기능과 데이터를 보존하고 공식 도구 목록과 호출 규격을 그대로 사용해 줘. 인증정보와 개인 자료를 노출하지 말고 가입·비용이 필요하면 먼저 알려줘. 설치 후 상태와 프리셋 목록만 확인해 줘. 유료 이미지 생성이나 기존 데이터 변경은 하지 마.",
-"Connect the official Chaessi Preset MCP on my PC to the AI I use. Read the linked guide and tool specification and check my computer and the service’s supported connections. Prefer local access. If remote access is necessary, configure a secure route and relay suited to my setup. Preserve existing features and data and use the official tool list and call formats unchanged. Protect credentials and private material. Tell me before any signup or expense. Verify only status and the preset list after setup. Do not generate paid images or modify existing data.",
-"PC にある Chaessi Preset の公式 MCP を今使っている AI に接続したい。以下の公式ガイドとツール仕様を読み、PC 環境と AI サービスの対応方式を調べて。ローカル直接接続を優先し、必要なら環境に合った安全なリモート経路と中継を構成して。既存の機能とデータを保ち、公式のツール一覧と呼び出し規格をそのまま使って。認証情報や個人資料を公開せず、登録や費用が必要なら先に教えて。設定後は状態とプリセット一覧だけ確認して。有料画像生成や既存データの変更はしないで。");
+"Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요. 아래 안내와 도구 명세를 읽고 사용 가능한 연결 방식을 확인해 주세요. 뮤즈라면 기존 중계기를 재사용하고, 없으면 먼저 만들어 연결해 주세요. 다른 AI라면 가능할 때 직접 연결하고 필요할 때만 중계기를 사용해 주세요. 기존 설정과 자료를 보존하고 인증정보는 공개하지 마세요. 설치·가입·외부 공개·추가 권한·비용이 필요하면 먼저 설명하고 제 동의를 기다려 주세요. 연결 확인은 같은 세션에서 도구 목록(tools/list) 한 번과 status 두 번만 수행해 주세요. 프리셋 조회, 이미지 생성, 자료 변경은 하지 마세요. 연결 결과와 제가 할 일만 알려 주세요.",
+"Please review Chaessi Preset MCP and connect it using a method that works in my environment. Read the guide and tool specifications below and check which connections you support. If you are Muse, reuse my existing relay or create one first if I have none. For any other AI, connect directly when supported and use a relay only if necessary. Preserve my settings and data. Keep credentials private. Explain any installation, signup, public access, extra permissions or costs and wait for my consent before proceeding. To verify the connection, request only the tool list (tools/list) once and status twice in the same session. Do not read presets, generate images or change my data. Tell me whether it worked and what I need to do next.",
+"Chaessi Preset MCP を調べて、私の環境に合う方法で接続してください。下記のガイドとツール仕様を読み、対応する接続方法を確認してください。ミューズなら既存の中継を再利用し、なければ先に作って接続してください。他の AI なら可能な限り直接接続し、必要な場合だけ中継を使ってください。既存の設定とデータを保ち、認証情報を公開しないでください。インストール、登録、外部公開、権限追加、費用が必要な場合は先に説明し、私の同意を待ってください。接続確認は同じセッションでツール一覧（tools/list）を1回、status を2回だけ実行してください。プリセットの照会、画像生成、データ変更はしないでください。接続結果と私が行うことだけを教えてください。");
 
 for (const [i,l] of langs.entries()) {
   setup[l][2].push([

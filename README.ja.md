@@ -24,6 +24,12 @@ Chaessi PresetにAIを接続すると、保存したプリセットの検索か�
 
 [AI 接続ガイド](docs/MCP.ja.md) · [開発者向け仕様](docs/MCP-Developer.ja.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [更新と復旧](docs/UPDATING.ja.md) · [オンラインヘルプ](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=ja)
 
+初めて接続するときは、お使いの AI に次のように依頼してください。
+
+> Chaessi Preset の MCP サーバーを確認し、私の環境に合った方法で接続してください。既存の設定と権限は維持してください。インストール、利用登録、外部からの接続許可や一般公開、権限の追加、費用の発生については、事前に理由を説明し、私の同意を得てください。
+
+**ミューズに依頼**で、中継プログラムがなければ作成して接続し、あれば再利用するよう頼みます。**その他の AI** では **接続依頼をコピー** を選び、その AI に送ります。可能なら直接接続し、必要な場合だけ中継を使ってもらいます。
+
 ## 5.0.0 の主な変更点
 
 - **NovelAI V5 専用** — 新規作業は V5 Full High で始まります。Full Medium と Curated High も選べます。Curated の結果をインペイントする場合は原画像に指定し、自分で Full に切り替えてください。V4.5 のサポートとメタデータリーダーとの接続・プロンプト転送は終了しました。既存ファイルは削除しません。PNG メタデータの読み取りと JSON の取り込みは引き続き利用できます。

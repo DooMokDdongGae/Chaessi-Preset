@@ -26,6 +26,12 @@ AI가 장면을 기획하고 프롬프트를 구성한 뒤, MCP를 통해 Chaess
 
 [AI 연결 안내](docs/MCP.ko.md) · [개발자 명세](docs/MCP-Developer.ko.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [업데이트·복구](docs/UPDATING.ko.md) · [온라인 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=ko)
 
+처음 연결할 때는 사용 중인 AI에게 이렇게 요청하세요.
+
+> Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요. 기존 설정과 권한은 유지해 주세요. 설치, 가입, 외부 접속 허용이나 공개, 추가 권한 또는 비용이 필요하면 먼저 이유를 설명하고 제 동의를 받아 주세요.
+
+**뮤즈에 부탁하기**를 눌러 뮤즈에게 요청하세요. 중계기가 없으면 먼저 만들어 연결하고, 있으면 재사용해 달라고 하세요. **다른 AI**는 **연결 요청 복사**를 눌러 해당 AI에게 보내세요. 가능하면 직접 연결하고 필요할 때만 중계기를 쓰도록 요청하세요.
+
 ## 5.0.0 주요 변경 사항
 
 - **NovelAI V5 전용** — 새 작업은 V5 Full High로 시작합니다. Full Medium과 Curated High도 선택할 수 있습니다. Curated 결과를 인페인트할 때는 원본을 지정하고 직접 Full로 전환하세요. V4.5 지원과 메타 리더 연결·문구 전송은 종료됐습니다. 기존 파일은 삭제하지 않으며 PNG 메타데이터 읽기와 JSON 가져오기는 계속 지원합니다.

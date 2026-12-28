@@ -13,7 +13,16 @@
 
 3. 등록만 되어 있으면 **등록됨 · 응답 대기**로 표시됩니다. 유효한 응답이 오면 별도 확인 없이 바로 **연결됨**으로 바뀝니다. 웹 세션에서는 로컬 등록을 확인할 수 없습니다.
 
-- **뮤즈**에서는 기존 중계기를 먼저 확인합니다. 응답이 늦어도 기존 설정을 지우지 마세요. **뮤즈에 부탁하기**로 요청을 전달합니다. 필요한 연결을 뮤즈에서 준비하고 앱 쪽 수정이 필요하면 Codex에 전달할 요청을 작성하도록 합니다. 등록만 되어 있으면 응답을 기다리고, 유효한 응답이 오면 별도 확인 없이 바로 **연결됨**으로 바뀝니다.
+### 뮤즈와 다른 AI
+
+**AI 연결**에서 사용 중인 AI를 고르고, 복사한 요청문을 그 AI의 대화창에 붙여넣어 보내세요.
+
+> Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요. 기존 설정과 권한은 유지해 주세요. 설치, 가입, 외부 접속 허용이나 공개, 추가 권한 또는 비용이 필요하면 먼저 이유를 설명하고 제 동의를 받아 주세요.
+
+- **뮤즈** → **뮤즈에 부탁하기**를 누르세요. 중계기가 없다면 뮤즈에게 먼저 만들어 연결해 달라고 하세요. 이미 있다면 기존 중계기를 재사용해 달라고 하세요.
+- **다른 AI** → **연결 요청 복사**를 누르세요. 해당 AI에게 지원하는 연결 방식을 확인한 뒤 가능하면 직접 연결하고, 필요한 경우에만 중계기를 사용해 달라고 하세요.
+
+뮤즈는 등록만 되어 있으면 응답을 기다리고, 유효한 응답이 오면 별도 확인 없이 바로 **연결됨**으로 바뀝니다. 연결 확인은 상태와 도구 목록 조회만으로 충분합니다. 이미지를 생성하거나 저장한 자료를 변경할 필요는 없습니다.
 
 ## English
 
@@ -28,7 +37,16 @@ Choose one target in **Connect AI**. You can edit without AI. Check the path and
 
 3. Registration alone shows **Registered · Awaiting response**. A valid response changes this to **Connected** immediately, with no confirmation click. A web session cannot verify a local registration.
 
-- **Muse** checks for an existing relay first. Keep existing settings if there is no immediate reply. Use **Ask Muse** to have it prepare its own connection and describe any changes needed in the app for Codex. After registration, Muse waits for a response and shows **Connected** automatically when a valid response arrives.
+### Muse and other AI
+
+In **Connect AI**, choose the AI you use. Paste the copied request into that AI’s chat and send it.
+
+> Please review the Chaessi Preset MCP server and connect it for my setup. Keep my existing settings and permissions. Explain why and get my approval before installing anything, signing up, enabling external or public access, adding permissions or incurring costs.
+
+- **Muse** → **Ask Muse**. If you don’t have a relay yet, ask Muse to create one first and use it to connect. If you already have a relay, ask Muse to reuse it.
+- **Another AI** → **Copy connection request**. Ask your AI to check which methods it supports, connect directly if possible and use a relay only if needed.
+
+After registration, Muse waits for a response and shows **Connected** automatically when a valid response arrives. To verify the connection, check only the status and tool list. There’s no need to generate images or change saved data.
 
 ## 日本語
 
@@ -43,6 +61,15 @@ Choose one target in **Connect AI**. You can edit without AI. Check the path and
 
 3. 登録だけでは **登録済み · 応答待ち** と表示されます。有効な応答を受け取るとすぐに **接続済み** に変わり、確認ボタンを押す必要はありません。ウェブではローカル登録を確認できません。
 
-- **ミューズ** では既存の中継を先に確認します。応答が遅くても既存設定は残します。**ミューズに依頼** で依頼文を渡し、自分の環境で接続を準備してもらいます。アプリ側の変更が必要なら Codex に渡す依頼文を作成してもらいます。 登録だけでは応答待ちとなり、有効な応答を受け取ると手動確認なしですぐに **接続済み** に変わります。
+### Muse と他の AI
+
+**AI 接続**でお使いの AI を選び、コピーした依頼文をその AI のチャットに貼り付けて送信してください。
+
+> Chaessi Preset の MCP サーバーを確認し、私の環境に合った方法で接続してください。既存の設定と権限は維持してください。インストール、利用登録、外部からの接続許可や一般公開、権限の追加、費用の発生については、事前に理由を説明し、私の同意を得てください。
+
+- **ミューズ** → **ミューズに依頼** を選びます。中継プログラムがなければ、まずミューズに作成と接続を依頼します。すでにあれば、そのまま使ってもらいます。
+- **その他の AI** → **接続依頼をコピー** を選びます。お使いの AI に利用できる方法を調べてもらい、可能なら直接接続し、必要な場合だけ中継を使うよう依頼します。
+
+ミューズは登録だけでは応答待ちとなり、有効な応答を受け取ると手動確認なしですぐに **接続済み** に変わります。 接続の確認は状態とツール一覧の照会だけで十分です。画像の生成や保存データの変更は不要です。
 
 [JSON Schema](tools.json)

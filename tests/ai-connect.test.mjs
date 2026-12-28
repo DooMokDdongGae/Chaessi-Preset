@@ -403,16 +403,39 @@ test('localized first line and public-only external requests with independent op
     ids.add(result.publicId);
     for(const locale of ['ko','en','ja']){
       const text=requestText(locale,target,{...result,actor:'secretName'},'5.6.7');
-      assert.ok(text.includes('v5.6.7/docs/MCP.'+locale+'.md') && text.includes('mcp/tools.json'));
+      const base='https://github.com/DooMokDdongGae/Chaessi-Preset/blob/';
+      assert.deepEqual(text.split('\n').slice(-3),[
+        base+'main/docs/MCP.'+locale+'.md',
+        base+'v5.6.7/docs/MCP-Developer.'+locale+'.md',
+        base+'v5.6.7/mcp/tools.json',
+      ]);
+      assert.doesNotMatch(text,/Codex|코덱스|コーデックス|myussi|chaessi-private/i);
       assert.doesNotMatch(text,/secretName|[A-Z]:\\|Bearer|token/i);
       const t=labels(locale);
       assert.ok(Object.values(t).every(Boolean));
+      assert.equal(requestText(locale,'chatgpt',result),t.first);
+      if(locale==='ko')assert.equal(t.intro,'Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요.');
+      assert.deepEqual(text.split('\n').slice(0,4),[
+        t.intro,target==='muse'?t.museText:t.otherText,t.consent,t.checkOnly,
+      ]);
+      assert.match(t.checkOnly,/status/);
+      assert.match(t.consent,/동의|approval|同意/);
+      assert.match(t.consent,/설치|installing|インストール/);
+      assert.match(t.consent,/공개|public access|一般公開/);
+      assert.match(t.consent,/비용|costs|費用/);
+      assert.match(t.consent,/권한|permissions|権限/);
+      assert.match(t.museText,/먼저 만들어|create one first|まず作成/);
+      assert.match(t.museText,/그대로 사용|Reuse|そのまま/);
+      assert.match(t.otherText,/직접 연결|directly|直接接続/);
+      assert.match(t.otherText,/때만|Only set up|場合に限り/);
+      if(target==='other')assert.doesNotMatch(text,/뮤즈|Muse|ミューズ/);
       assert.doesNotMatch(t.review,/시험판|test build|テスト版/);
       assert.doesNotMatch(t.done,/✅|완료|complete|完了/);
       const shared=requestText(locale,target,{...result,shared:true},'invalid-version');
       assert.equal(shared,requestText(locale,target,{shared:true}));
       assert.doesNotMatch(shared,/4\.0\.4|invalid-version|--actor|--read-only/);
-      assert.ok(shared.includes('/blob/v5.0.0/docs/MCP.'+locale+'.md'));
+      assert.ok(shared.includes('/blob/main/docs/MCP.'+locale+'.md'));
+      assert.ok(shared.includes('/blob/v5.0.0/mcp/tools.json'));
       assert.ok(text.includes('--actor '+result.publicId+' --read-only'));
     }
   }

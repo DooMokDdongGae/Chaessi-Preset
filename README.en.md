@@ -27,6 +27,12 @@ together with AI.
 
 [Connect AI](docs/MCP.en.md) · [Developer reference](docs/MCP-Developer.en.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [Update and recovery](docs/UPDATING.en.md) · [Online help](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=en)
 
+For a first connection, send this request to the AI you use.
+
+> Please review the Chaessi Preset MCP server and connect it for my setup. Keep my existing settings and permissions. Explain why and get my approval before installing anything, signing up, enabling external or public access, adding permissions or incurring costs.
+
+Select **Ask Muse** to have Muse create a relay and connect, or reuse an existing relay. For **Another AI**, select **Copy connection request** and send it to that AI. Ask it to connect directly if supported and use a relay only if needed.
+
 ## What’s new in 5.0.0
 
 - **NovelAI V5 only** — New work starts in V5 Full High. Full Medium and Curated High are also available. To inpaint a Curated result, set it as the source and switch to Full yourself. V4.5 support and the Metadata Reader connection and prompt transfer have ended. Existing files stay intact. PNG metadata reading and JSON import remain available.

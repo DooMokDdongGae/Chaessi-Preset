@@ -17,8 +17,14 @@ Extract the entire ZIP to a stable folder. Keep the executable, signature files 
 
 ### Muse and other AI
 
-- **Muse** checks for an existing relay first. Keep existing settings if there is no immediate reply. Use **Ask Muse** to have it prepare its own connection and describe any changes needed in the app for Codex. After registration, Muse waits for a response and shows **Connected** automatically when a valid response arrives.
-- Under **Another AI**, select **Copy connection request** and send it to the target AI. Preserve existing settings. Seek consent before enabling external access, registration, spending or extra permissions. Test only status and tool discovery.
+In **Connect AI**, choose the AI you use. Paste the copied request into that AI’s chat and send it.
+
+> Please review the Chaessi Preset MCP server and connect it for my setup. Keep my existing settings and permissions. Explain why and get my approval before installing anything, signing up, enabling external or public access, adding permissions or incurring costs.
+
+- **Muse** → **Ask Muse**. If you don’t have a relay yet, ask Muse to create one first and use it to connect. If you already have a relay, ask Muse to reuse it.
+- **Another AI** → **Copy connection request**. Ask your AI to check which methods it supports, connect directly if possible and use a relay only if needed.
+
+After registration, Muse waits for a response and shows **Connected** automatically when a valid response arrives. To verify the connection, check only the status and tool list. There’s no need to generate images or change saved data.
 
 ### Safeguards
 
@@ -58,7 +64,7 @@ A route reaches the PC. A relay bridges the service protocol to local STDIO. Som
 - [OpenAI Secure MCP Tunnel](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) requires a supported product, linked organization/workspace permissions, authentication and outbound HTTPS on 443. If `tunnel-client` can launch Node.js over STDIO in this Windows environment, it can handle both roles. It supports private connections only. Default limits include 10 MiB per complete request or response and 120 seconds including queue time.
 - [Gemini web and mobile](https://support.google.com/gemini/answer/17209137?hl=en) currently require a personal Google Account in the US, age 18+, English and History on. Add a standard MCP URL in Connected Apps on the web, then use it on mobile too.
 - [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) stays within a private network. Installing it alone gives cloud AI no access. [Funnel](https://tailscale.com/docs/features/tailscale-funnel) exposes a public internet route. This beta is available on all plans and needs MagicDNS, HTTPS certificates and policy permission. It limits bandwidth and uses TLS on ports 443, 8443 or 10000. Put an authenticated MCP gateway behind it. Check access controls and STDIO bridging for other tunnels too.
-- Muse requires a separate purpose-built relay. Check OS, app and Node.js paths, protocol, endpoint, authentication, network, image/text limits and timeouts. Free allowances, bandwidth, AI and relay fees vary by provider.
+- If you don’t have a Muse relay, ask Muse to create one. Reuse an existing relay when available. Check the OS, app and Node.js paths, protocol, endpoint, authentication, network, image/text limits and timeouts. Free allowances, bandwidth, AI and relay fees vary by provider.
 
 **Protect your data.** Block unauthenticated access. Expose only essential tools. Keep the PC and app off the public internet. Protect addresses and credentials and keep NovelAI tokens in the app. Even locally connected AI may process images and prompts in the cloud. Arbitrary OS command access is unnecessary. The app does not operate or guarantee the safety of external servers.
 

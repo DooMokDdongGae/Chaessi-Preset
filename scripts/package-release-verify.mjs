@@ -20,13 +20,27 @@ export const forwarder="import '../../../mcp/server.mjs';\n";
 // The source guide links to repository-relative files outside a Portable ZIP.
 // Include only the public, version-pinned entry instructions in the archive.
 export function adapterGuide({app,mcp}){
-  const docs='https://github.com/DooMokDdongGae/Chaessi-Preset/blob/v'+app+'/docs/MCP.';
+  const docs='https://github.com/DooMokDdongGae/Chaessi-Preset/blob/main/docs/MCP.';
   return [
     '# Chaessi Preset '+app+' · MCP '+mcp,
     '',
     '앱에서 **AI 연결**을 열어 등록하세요. 기존 등록은 그대로 두고 업데이트할 때 앱과 이 폴더를 함께 교체하세요.',
+    '',
+    "> Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요. 기존 설정과 권한은 유지해 주세요. 설치, 가입, 외부 접속 허용이나 공개, 추가 권한 또는 비용이 필요하면 먼저 이유를 설명하고 제 동의를 받아 주세요.",
+    '',
+    "**뮤즈에 부탁하기**를 눌러 뮤즈에게 요청하세요. 중계기가 없으면 먼저 만들어 연결하고, 있으면 재사용해 달라고 하세요. **다른 AI**는 **연결 요청 복사**를 눌러 해당 AI에게 보내세요. 가능하면 직접 연결하고 필요할 때만 중계기를 쓰도록 요청하세요.",
+    '',
     'Use **Connect AI** in the app. Keep your existing registration and update this folder together with the app.',
+    '',
+    "> Please review the Chaessi Preset MCP server and connect it for my setup. Keep my existing settings and permissions. Explain why and get my approval before installing anything, signing up, enabling external or public access, adding permissions or incurring costs.",
+    '',
+    "Select **Ask Muse** to have Muse create a relay and connect, or reuse an existing relay. For **Another AI**, select **Copy connection request** and send it to that AI. Ask it to connect directly if supported and use a relay only if needed.",
+    '',
     'アプリで **AI 接続** を開きます。登録はそのままにし、更新時はアプリとこのフォルダーを一緒に交換してください。',
+    '',
+    "> Chaessi Preset の MCP サーバーを確認し、私の環境に合った方法で接続してください。既存の設定と権限は維持してください。インストール、利用登録、外部からの接続許可や一般公開、権限の追加、費用の発生については、事前に理由を説明し、私の同意を得てください。",
+    '',
+    "**ミューズに依頼**で、中継プログラムがなければ作成して接続し、あれば再利用するよう頼みます。**その他の AI** では **接続依頼をコピー** を選び、その AI に送ります。可能なら直接接続し、必要な場合だけ中継を使ってもらいます。",
     '',
     'Node.js · STDIO · mcp/server.mjs --actor <ID>',
     '',

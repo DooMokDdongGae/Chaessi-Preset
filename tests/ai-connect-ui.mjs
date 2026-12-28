@@ -39,6 +39,9 @@ try {
   const choose=target=>dialog.locator('[data-target="'+target+'"]').click();
   const click=text=>dialog.getByRole('button',{name:text,exact:true}).click();
   const locale=lang=>page.evaluate(async locale=>(await import('/src/ui/i18n.js')).setLanguage(locale),lang);
+  const capture=async id=>{
+    if(process.env.CHAESSI_CONNECT_UI_CAPTURE)await dialog.screenshot({path:path.join(process.env.CHAESSI_CONNECT_UI_CAPTURE,id+'.png')});
+  };
   const ko=labels('ko');
   await locale('ko');
   await page.locator('#openAIConnect').click();
@@ -47,17 +50,35 @@ try {
   await choose('chatgpt');
   await dialog.getByText(ko.review).waitFor();
   assert.equal(await dialog.locator('#copyAIRequest').count(),0);
-  for(const target of ['muse','other']){
-    await choose(target);
-    await click(ko.connect);
-    await dialog.locator('#copyAIRequest').click();
-    const text=await page.evaluate(()=>window.copied);
-    assert.ok(text.includes('docs/MCP.ko.md') && text.includes('mcp/tools.json'));
-    assert.ok(!text.includes(dir));
-    await click(ko.remove);
-    await click(ko.remove);
-    await dialog.getByText(ko.removed).waitFor();
+  for(const lang of ['ko','en','ja']){
+    await locale(lang);
+    const t=labels(lang);
+    for(const target of ['muse','other']){
+      const muse=target==='muse';
+      const guide=muse?t.museGuide:t.otherGuide;
+      await choose(target);
+      await dialog.getByText(guide,{exact:true}).waitFor();
+      assert.equal(await dialog.locator('#copyAIRequest').count(),0);
+      assert.equal(await dialog.getByRole('checkbox').isChecked(),true);
+      await capture(lang+'-'+target+'-start');
+      await click(t.connect);
+      await dialog.getByText(muse?t.askMuseCopy:t.ask,{exact:true}).waitFor();
+      assert.ok(await dialog.getByText(guide,{exact:true}).isVisible());
+      assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+      const expected=await dialog.locator('textarea').inputValue();
+      assert.ok(expected.startsWith(t.intro+'\n'+(muse?t.museText:t.otherText)));
+      await capture(lang+'-'+target+'-copy');
+      await click(muse?t.askMuse:t.request);
+      const text=await page.evaluate(()=>window.copied);
+      assert.equal(text,expected);
+      assert.ok(text.includes('/main/docs/MCP.'+lang+'.md') && text.includes('/v5.0.0/mcp/tools.json'));
+      assert.ok(text.includes('--read-only') && !text.includes(dir));
+      await click(t.remove);
+      await click(t.remove);
+      await dialog.getByText(t.removed).waitFor();
+    }
   }
+  await locale('ko');
   console.log('PASS isolated live IPC, operational guard, Muse / other copy and disconnect');
   // Synthetic successful registration replies exercise the real UI without a client.
   await app.evaluate(({BrowserWindow})=>{
@@ -113,15 +134,12 @@ try {
     assert.equal(await dialog.locator('strong.ai-status').textContent(),label);
     assert.equal(await dialog.locator('textarea,#copyAIRequest,.ai-restart').count(),0);
     const contents=await dialog.textContent();
-    for(const hidden of ['work','restart','confirm','answer','verify','cached','done','ask','copy','askMuse']){
+    for(const hidden of ['work','restart','confirm','answer','verify','cached','done','ask','copy','askMuse','museGuide','otherGuide','askMuseCopy']){
       assert.ok(!contents.includes(t[hidden]),hidden+' should be hidden');
     }
     assert.equal(await dialog.locator('[data-target]').count(),3);
     assert.ok(await dialog.getByRole('button',{name:t.remove,exact:true}).isVisible());
     assert.ok(await dialog.getByRole('button',{name:t.check,exact:true}).isVisible());
-  };
-  const capture=async id=>{
-    if(process.env.CHAESSI_CONNECT_UI_CAPTURE)await dialog.screenshot({path:path.join(process.env.CHAESSI_CONNECT_UI_CAPTURE,id+'.png')});
   };
   // Feed the actual backend's read/check results to the window. Only the local
   // registration and response evidence are fixtures. Checking must not persist.

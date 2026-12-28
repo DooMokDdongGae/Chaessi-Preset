@@ -87,8 +87,7 @@ export function installAIConnect(getLanguage,invoke=window.aiConnect) {
     }
     if (!state.active) {
       if (state.status!=='ready') element(dialog,'p',t[state.status]);
-      else if (target==='muse') element(dialog,'p',t.museWait);
-      else if (target==='other') element(dialog,'p',t.ask);
+      else if (!chat) element(dialog,'p',target==='muse'?t.museGuide:t.otherGuide);
       const label=element(dialog,'label');
       const box=element(label,'input');
       box.type='checkbox';
@@ -107,7 +106,10 @@ export function installAIConnect(getLanguage,invoke=window.aiConnect) {
         if (state.setup) element(dialog,'strong',t.restart,'ai-restart');
         element(dialog,'h3',t.done);
         element(dialog,'p',t.work);
-      } else element(dialog,'p',t.ask);
+      } else {
+        if (state.status==='pending') element(dialog,'p',target==='muse'?t.museGuide:t.otherGuide);
+        element(dialog,'p',target==='muse'?t.askMuseCopy:t.ask);
+      }
       prompt(t,chat);
       if (status!=='verified') element(dialog,'p',t.verify);
     }
