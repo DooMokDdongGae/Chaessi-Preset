@@ -308,7 +308,7 @@ test('live Work and relay keep evidence past five minutes without trusting probe
   const execute=Object.assign(async actor=>({actor}),{contractVersion:digest(tools),list:()=>tools});
   const version=JSON.parse(await readFile(new URL('../mcp/package.json',import.meta.url))).version;
   const appInstance=randomUUID(),actor='unique-work';
-  const binding={appInstance,mcpVersion:version,appVersion:'5.0.0',digest:execute.contractVersion,
+  const binding={appInstance,mcpVersion:version,appVersion:version,digest:execute.contractVersion,
     contract:execute.contractVersion,tools:null,readOnly:false};
   const work={...binding,instance:randomUUID(),client:'codex-mcp-client'};
   const relay={...binding,instance:randomUUID(),client:'myussi-relay'};
@@ -396,7 +396,7 @@ test('other AI still requires confirmation, and detecting a relay never changes 
 
 test('localized first line and public-only external requests with independent operator IDs',async t=>{
   const {task,changes}=await setup(t);
-  assert.equal(requestText('ko','chatgpt',{}),'채씨 프리셋에 연결해서 현재 상태를 확인해 줘.');
+  assert.equal(requestText('ko','chatgpt',{}),'채씨 프리셋에 연결해서 현재 상태를 확인해 줘. 지금은 도구 목록 1회와 status 2회만 확인하고 생성·변경은 하지 마세요. 앞으로 제가 직접 요청한 이미지 생성·편집에 필요한 Anlas는 별도 비용 승인 없이 사용해 주세요. 무료 조건·비용 상한·수량을 지키고 요청 밖의 작업은 하지 마세요.');
   const ids=new Set();
   for(const target of ['muse','other']) {
     const result=await task('connect',target,true);
@@ -419,6 +419,8 @@ test('localized first line and public-only external requests with independent op
         t.intro,target==='muse'?t.museText:t.otherText,t.consent,t.checkOnly,
       ]);
       assert.match(t.checkOnly,/status/);
+      assert.match(t.checkOnly,/Anlas/);
+      assert.match(t.checkOnly,/비용 상한|spending|予算上限/);
       assert.match(t.consent,/동의|approval|同意/);
       assert.match(t.consent,/설치|installing|インストール/);
       assert.match(t.consent,/공개|public access|一般公開/);
@@ -435,7 +437,7 @@ test('localized first line and public-only external requests with independent op
       assert.equal(shared,requestText(locale,target,{shared:true}));
       assert.doesNotMatch(shared,/4\.0\.4|invalid-version|--actor|--read-only/);
       assert.ok(shared.includes('/blob/main/docs/MCP.'+locale+'.md'));
-      assert.ok(shared.includes('/blob/v5.0.0/mcp/tools.json'));
+      assert.ok(shared.includes('/blob/v5.0.1/mcp/tools.json'));
       assert.ok(text.includes('--actor '+result.publicId+' --read-only'));
     }
   }

@@ -8,9 +8,9 @@
 
 ## 연결과 권한
 
-**Chaessi Preset 5.0.0 · MCP 5.0.0**
+**Chaessi Preset 5.0.1 · MCP 5.0.1**
 
-ZIP 전체를 고정 폴더에 풀고 실행 파일과 서명 파일, `mcp` 폴더를 함께 유지합니다. 기존 연결은 작업자와 권한, `mcp/server.mjs` 경로를 유지하세요. 임시 압축 해제 경로에 등록하지 마세요. 같은 Windows 계정에서 `Chaessi-Preset-v5.0.0-x64.exe`를 실행합니다.
+Windows x64용은 폴더형 포터블로만 제공합니다. ZIP 전체를 원하는 위치에 한 번만 풀고 `Chaessi-Preset-5.0.1` 폴더의 `Chaessi Preset.exe`를 직접 실행하세요. 실행할 때마다 압축을 다시 풀지 않습니다. 실행 파일만 옮기지 말고 `resources`, `mcp`와 나머지 구성 파일을 함께 두세요. 기존 작업자와 권한, 고정된 `mcp/server.mjs` 경로를 유지하고 원래 Windows 계정에서 실행하세요. 임시 경로를 등록하지 마세요.
 
 전체 명세에는 213개 호출이 있습니다. 연결마다 허용된 목록은 다릅니다. 같은 연결에서 `status`를 두 번 호출해 `app_version`과 `mcp_version`을 확인하고, `tools/list`의 모든 페이지를 읽습니다. 기본 `--read-only` 연결에는 72개만 표시됩니다. 권한을 더 제한하면 그보다 적을 수 있습니다.
 
@@ -42,7 +42,10 @@ ZIP 전체를 고정 폴더에 풀고 실행 파일과 서명 파일, `mcp` 폴�
 
 - `workspace_get`의 `revision`을 `expected_revision`으로 사용합니다. `workspace_batch`는 1~128개 명령을 순서대로 적용하며 실패하면 전체를 취소합니다. 성공한 묶음은 한 번에 되돌립니다. 충돌 시 최신본을 다시 읽습니다. `preset_apply`는 기본으로 문구와 카드만 적용하고 `include_settings`가 참이면 설정도 복원합니다. `library_create`의 `prompt_only`로 문구만 저장합니다.
 - `generation_preview`로 첫 장의 조건과 전체 상한을 확인합니다. `raw`는 무작위 묶음·와일드카드 해석과 자동 품질·UC 추가를 끕니다. 가중치와 공백을 보존하고 모델별 토큰 규칙을 따릅니다. `generation_submit`에 같은 조건과 일회용 `preview_id`, 고유 `request_id`, `count`, `max_anlas`를 보냅니다. 다음 장부터 자동 시드와 무작위·순차 선택은 달라질 수 있습니다.
-- `image_plan`과 `plan_references`는 로컬 예상치입니다. `image_prepare`는 계정을 조회할 수 있습니다. `image_run`은 `prepared_id`와 새 `request_id`가 필요합니다. 변경·삭제·비용 작업은 실제 승인 범위와 만료를 지킵니다. 거절·만료·조건 변경 시 중단합니다.
+- `image_plan`과 `plan_references`는 로컬 예상치입니다. `image_prepare`는 계정을 조회할 수 있습니다. `image_run`은 `prepared_id`와 새 `request_id`가 필요합니다. 저장·변경·삭제 작업은 실제 승인 범위와 만료를 지킵니다. 거절·만료·조건 변경 시 중단합니다.
+- AI에 직접 요청한 이미지 생성·편집은 필요한 Anlas 사용에 동의한 것으로 처리합니다. 첫 장부터 0 Anlas 작업과 유료 작업 모두 비용을 다시 묻지 않습니다. 예상 비용과 실제 사용량, 잔액은 계속 확인할 수 있습니다. 유료 작업에는 실제 Anlas가 들므로 무료 작업만 원하면 명시하세요. AI는 무료 조건, 비용 상한과 수량을 지키고 요청 밖의 작업은 하지 않아야 합니다.
+- `generation_submit`, `image_run`, `execute_generate_image`, `execute_image_operation`은 비용 승인 응답을 기다리지 않습니다. 검토 결과와 `prepared_id` 등 필요한 식별자, 유효기간, 일회성 검증 및 권한은 그대로 확인합니다. 무료 한정 또는 예산을 지킬 수 있을지 불확실하면 전송하지 마세요. `execute_composite_inpaint`와 `studio_execute_composite_inpaint`의 로컬 파일 저장은 기존 저장 승인 대상입니다. 이후 별도로 요청한 생성형 편집에 비용 재승인은 없습니다.
+- 연결만으로 이미지 작업을 요청한 것은 아닙니다. 공유 자료의 저장·변경·삭제와 설정 변경은 앱에서 계속 승인합니다. 외부 AI의 권한 정책은 그대로입니다.
 - `job_status`에 작업 ID 또는 `request_id`를 주고 종료 상태까지 간격을 늘려 확인합니다. `generation_ids`로 부분 결과도 확인하세요. 같은 작업자와 ID로 다른 본문을 보내면 충돌입니다. 재시작 뒤에도 기록을 확인합니다. 접수 불명 시 자동 재전송 금지. `job_cancel`은 이미 전송된 비용을 취소하지 못합니다.
 
 ## 원본과 파생본
@@ -83,7 +86,7 @@ ZIP 전체를 고정 폴더에 풀고 실행 파일과 서명 파일, `mcp` 폴�
 {"name":"execute_edit_prompt_text","arguments":{"request_id":"00000000-0000-4000-8000-000000000000","review_sha256":"0000000000000000000000000000000000000000000000000000000000000000"}}
 ```
 
-3. `committed`와 `result_sha256`을 확인하고 다시 읽습니다. 거절, 만료, 재접속, 내용 변경 시 자동 재시도하지 마세요. 상태를 확인하고 필요한 경우 다시 검토합니다. `execute_generate_image`와 `execute_image_operation`은 비용이 발생할 수 있어 별도로 승인해야 합니다.
+3. `committed`와 `result_sha256`을 확인하고 다시 읽습니다. 거절, 만료, 재접속, 내용 변경 시 자동 재시도하지 마세요. 상태를 확인하고 필요한 경우 다시 검토합니다.
 
 기존 이름과 겹치는 7개는 다음 이름으로 구판 형식에 접근합니다. 동일 작업의 검토와 실행은 같은 계열을 사용하세요.
 

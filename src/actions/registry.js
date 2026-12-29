@@ -112,7 +112,8 @@ export function makeRegistry(actions){
     if(definition.serial!==undefined&&typeof definition.serial!=='boolean')fail('invalid scheduling policy');
     if(!validText(description)||!validText(version)||!validText(conditions)||!Array.isArray(models)||!models.length||!models.every(validText))fail('description, version, models or conditions');
     if(!effects.includes(effect)||!['actor','shared'].includes(scope)||typeof undo!=='boolean'||!['none','required'].includes(approval))fail('permission policy missing');
-    if((effect==='paid'||(scope==='shared'&&['delete','write'].includes(effect)))&&approval!=='required')fail('approval required');
+    if(effect==='paid'&&approval!=='none')fail('Image costs are covered by the requested scope');
+    if(scope==='shared'&&['delete','write'].includes(effect)&&approval!=='required')fail('approval required');
     const studio=source==='studio/bridge.action.js';
     if(studio&&(!definition.legacy||!Array.isArray(definition.requires)||!definition.phase))fail('missing studio policy');
     if(effect==='paid'&&!['generation_submit','image_run'].includes(name)&&
@@ -124,7 +125,7 @@ export function makeRegistry(actions){
     const annotations={readOnlyHint,destructiveHint:['delete','paid'].includes(effect)||definition.destructive===true,
       idempotentHint:readOnlyHint,openWorldHint:external};
     const policy={id:name,version,scope,models:[...models],conditions,approval,undo,external,
-      cost:effect==='paid'?'possible':'none',source:source??'inline',errors:['invalid_arguments','permission_denied','unsupported_model','approval_required','invalid_result','operation_failed']};
+      cost:effect==='paid'?'possible':'none',source:source??'inline',errors:['invalid_arguments','permission_denied','unsupported_model',...(effect==='paid'?['cost_limit']:['approval_required']),'invalid_result','operation_failed']};
     if(studio){
       Object.assign(policy,{legacy:definition.legacy,phase:definition.phase,requires:[...definition.requires]});
       policy.errors.push('invalid_request','already_consumed','review_changed','expired','too_many_reviews');

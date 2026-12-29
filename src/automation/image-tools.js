@@ -55,14 +55,14 @@ export const imageTools = {
     tool:choice('canvas','pixel-snap'),prompt_source:choice('original','current'),
   },['tool']],
   director_tokens:['Count a Director prompt with the app CLIP tokenizer.','read',{prompt:str},['prompt']],
-  image_prepare:['Review a fixed image operation and estimate Anlas. May check account, never generates. Use composition_edit first for composition. '+source,'prepare',{
+  image_prepare:['Review a fixed image operation and estimate Anlas. Use prepared_id once within the requested limits. May check account, never generates. Use composition_edit first for composition. '+source,'prepare',{
     ...input,tool:choice('enhance','max-enhance','upscale','outpaint','focused-inpaint','composition',...DIRECTOR_TOOLS),
     prompt_source:choice('current','original'),settings:record({
       ...settings,magnitude:{...index,maximum:4},strength:num,noise:num,factor:num,prompt:str,emotion:choice(...EMOTIONS),defry:int,
       extension:record({top:index,left:index,right:index,bottom:index}),selection:record(rect,Object.keys(rect)),context:index,
     }),
   },['tool']],
-  image_run:['Execute the reviewed image operation once with local consent. May consume Anlas. Check job_status after uncertain delivery. Request IDs persist across restarts per actor.','paid',{prepared_id:id,request_id:str,max_anlas:{type:'integer',minimum:0,description:'Maximum estimated Anlas.'}},['prepared_id','request_id']],
+  image_run:['Run the prepared image operation once. A direct image request covers necessary Anlas within its limits. Do not ask again about cost. Check job_status after uncertain delivery. Request IDs persist across restarts per actor.','paid',{prepared_id:id,request_id:str,max_anlas:{type:'integer',minimum:0,description:'Maximum estimated Anlas.'}},['prepared_id','request_id']],
   image_variant:['Save an existing alternate result to a new History item at zero cost.','write',{id,index},['id','index']],
   composition_edit:['Start with image input, current source, draft or restore_id. Continue by omitting inputs. Transform in frame pixels and radians, paint in frame pixels, set source/frame character bindings.','write',{
     ...input,restore_id:id,draft:{type:'object'},use_current_preset:bool,transform:record({x:num,y:num,angle:num,scale:num}),

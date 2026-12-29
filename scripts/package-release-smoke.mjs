@@ -9,6 +9,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {chromium} from 'playwright';
+import {canonicalInput} from '../tests/sdk-input.mjs';
 import {freePort} from './portable-test-utils.mjs';
 import {listAllTools} from './package-review-tools.mjs';
 import {oldEntry,verifyExtraction} from './package-release-verify.mjs';
@@ -45,7 +46,7 @@ async function waitUntil(flag,seconds){
   const deadline=Date.now()+seconds*1000;
   while(!flag()){
     if(spawnError)throw spawnError;
-    assert(Date.now()<deadline,'Timed out waiting for isolated Portable');
+    assert(Date.now()<deadline,'Timed out waiting for isolated folder app');
     await delay(250);
   }
 }
@@ -59,11 +60,17 @@ async function checkAdapter(entry,actor,readOnly,instance) {
     assert.equal(client.getServerVersion().version,info.mcp);
     const tools=await listAllTools(client);
     const names=tools.map(t=>t.name);
+    assert.equal(names.length,readOnly?72:213);
     if(readOnly){
       assert(names.includes('status')&&names.length<expected.length);
       assert(!names.includes('generation_submit')&&!names.includes('review_add_category')&&!names.includes('execute_add_category'));
       assert(names.every(name=>expected.find(t=>t.name===name)?._meta?.['chaessi.dev/effect']==='read'));
     }else assert.deepEqual(names,expected.map(t=>t.name));
+    for(const tool of tools){
+      const reference=expected.find(t=>t.name===tool.name);
+      assert.deepEqual(canonicalInput(tool),reference.inputSchema,tool.name+' input schema');
+      assert.deepEqual(tool.outputSchema,reference.outputSchema,tool.name+' output schema');
+    }
     async function status(){
       const r=await client.callTool({name:'status',arguments:{}});
       assert(!r.isError,'Isolated status failed');
@@ -80,12 +87,12 @@ async function checkAdapter(entry,actor,readOnly,instance) {
     assert.equal(first,await status());
     assert(!sessions.has(first),'MCP process identity was reused');
     sessions.add(first);
-    console.log(JSON.stringify({entry,actor,readOnly,tools:names.length,statusTwice:true}));
+    console.log(JSON.stringify({entry,actor,readOnly,tools:names.length,schemas:true,statusTwice:true}));
   }finally{await client.close()}
 }
 try{
   await waitUntil(()=>{
-    assert.equal(child.exitCode,null,'Portable exited before the isolated server was ready');
+    assert.equal(child.exitCode,null,'Folder app exited before the isolated server was ready');
     return fs.existsSync(endpointFile);
   },300);
   const endpoint=JSON.parse(fs.readFileSync(endpointFile,'utf8'));

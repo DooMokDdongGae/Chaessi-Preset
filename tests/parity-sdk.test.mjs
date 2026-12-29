@@ -33,6 +33,8 @@ test('Studio | frozen Appendix A and independent legacy input fingerprint',()=>{
   assert.equal(hash(canonical(inputs)),signature);
 });
 
+const providerCall=(id,args)=>id===63 || (id===64 && !['canvas','pixel-snap'].includes(args.tool));
+
 function paths(obj,root='',out=new Set()) {
   if(Array.isArray(obj)) for(const item of obj) paths(item,root+'[]',out);
   else if(obj && typeof obj==='object') for(const [key,value] of Object.entries(obj)) {
@@ -50,7 +52,7 @@ function report(t,rows) {
   const all=[...rows.values()];
   const count=key=>all.filter(r=>r[key]).length;
   t.diagnostic('Studio SDK '+JSON.stringify(Object.fromEntries(
-    ['listed','schema','invalid','success','noEffects','foreign','tamper','denied','approval','replay'].map(k=>[k,count(k)]))));
+    ['listed','schema','invalid','success','noEffects','foreign','tamper','denied','approval','noCostDialog','replay'].map(k=>[k,count(k)]))));
   for(const r of all) if(process.env.PARITY_SDK_REPORT==='1'||r.errors.length)
     t.diagnostic('SDK-ROW '+JSON.stringify(r));
 }
@@ -99,7 +101,7 @@ test('Studio | all 119 SDK names, invalid inputs, isolated reviews, denial, appr
     const counts=counters();
     const response=await a(row.wire,args);
     assert.equal(response.executable,true);
-    assert.equal(response.local_approval_required,true);
+    assert.equal(response.local_approval_required,!providerCall(row.id,args));
     assert.ok(response.review!=null && response.request_id && response.expires>Date.now());
     assert.match(response.review_sha256,sha);
     assert.deepEqual(counters(),counts,'review called provider or requested consent');
@@ -116,7 +118,8 @@ test('Studio | all 119 SDK names, invalid inputs, isolated reviews, denial, appr
     if(!pre.listed||!run.listed) return;
     let target=pre;
     try {
-      const deniedArgs=args.job_id?{...args,job_id:args.job_id+'-deny'}:args;
+      const external=providerCall(id,args);
+      const deniedArgs=!external&&args.job_id?{...args,job_id:args.job_id+'-deny'}:args;
       const token=await review(pre,deniedArgs);
       target=run;
       const n=f.decisions.length,sends=f.sends().length;
@@ -129,28 +132,31 @@ test('Studio | all 119 SDK names, invalid inputs, isolated reviews, denial, appr
       assert.equal(f.decisions.length,n,'altered review reached approval');
       run.tamper=true;
       // An unrelated or tampered request must not consume the valid review.
-      const rejected=token;
-      await a.deny(run.wire,rejected,/approval_denied|approval_required|declined|cancelled/);
-      assert.deepEqual(f.decisions.slice(n),[false],'expected one denied local decision');
-      assert.equal(f.sends().length,sends,'denied request dispatched');
-      await a.deny(run.wire,rejected,/already_consumed/);
-      assert.equal(f.decisions.length,n+1,'rejected review was reusable');
-      run.denied=true;
-      f.setApproval(true);
-      const accepted=await review(pre,args);
-      assert.notEqual(accepted.request_id,rejected.request_id);
+      let accepted=token;
+      if(!external){
+        const rejected=token;
+        await a.deny(run.wire,rejected,/approval_denied|approval_required|declined|cancelled/);
+        assert.deepEqual(f.decisions.slice(n),[false],'expected one denied local decision');
+        assert.equal(f.sends().length,sends,'denied request dispatched');
+        await a.deny(run.wire,rejected,/already_consumed/);
+        assert.equal(f.decisions.length,n+1,'rejected review was reusable');
+        run.denied=true;
+        f.setApproval(true);
+        accepted=await review(pre,args);
+        assert.notEqual(accepted.request_id,rejected.request_id);
+      }
       const reply=await invoke(run,accepted);
       assert.equal(reply.committed,true);
       assert.equal(reply.request_id,accepted.request_id);
       assert.equal(reply.review_sha256,accepted.review_sha256);
       assert.match(reply.result_sha256,sha);
-      assert.deepEqual(f.decisions.slice(n),[false,true],'expected exactly one approval');
-      const external=id===63 || (id===64 && args.tool!=='canvas');
+      assert.deepEqual(f.decisions.slice(n),external?[]:[false,true],'unexpected local approval count');
       assert.equal(f.sends().length-sends,external?1:0,'unexpected provider dispatch count');
       if(id===63 && args.references) assert.deepEqual(f.sends().at(-1).payload.parameters.director_reference_strength_values,
         args.references.map(ref=>ref.strength));
       if(args.mask && external) assert.match(f.sends().at(-1).parts.mask,sha);
-      run.approval=true;
+      if(external) run.noCostDialog=true;
+      else run.approval=true;
       run.success=true;
       const before=counters();
       f.setApproval(false);
@@ -191,7 +197,8 @@ test('Studio | all 119 SDK names, invalid inputs, isolated reviews, denial, appr
   } finally {
     for(const row of rows.values()) {
       if(!row.success && !row.errors.length) fail(row,'no successful call');
-      if(row.name.startsWith('execute_') && !(row.tamper&&row.foreign&&row.denied&&row.approval&&row.replay))
+      if(row.name.startsWith('execute_') && !(row.tamper&&row.foreign&&row.replay&&
+        (row.id===63||row.denied&&row.approval)&&(![63,64].includes(row.id)||row.noCostDialog)))
         fail(row,'incomplete execution checks');
     }
     const fields=Object.keys(inputs).flatMap(name=>Object.keys(inputs[name].properties)
@@ -231,7 +238,7 @@ test('Studio | stale review, queued stop and no second delivery',{timeout:120000
     revision:draft.result.revision,mode:'text-to-image'});
   const pending=a('execute_generate_image',{request_id:reviewed.request_id,
     review_sha256:reviewed.review_sha256}).catch(error=>({error}));
-  // Wait for admission to the app queue, not merely for the consent IPC.
+  // Wait for admission to the app queue before cancelling.
   for(let i=0;i<120;i++) {
     const {jobs}=await a('job_status');
     if(jobs.some(j=>j.request_id===job_id && j.status==='queued')) break;
@@ -249,5 +256,5 @@ test('Studio | stale review, queued stop and no second delivery',{timeout:120000
   assert.equal(result.phase,'stopped');
   assert.deepEqual((await status()).completed,[]);
   assert.equal(f.sends().length,1);
-  assert.deepEqual(f.decisions,[true,true]);
+  assert.deepEqual(f.decisions,[]);
 });

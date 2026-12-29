@@ -46,29 +46,29 @@ export function extendGuide(row, add, text) {
 const approval = {
   id:'ai-approval', image:'tool-cost',
   imageNote:{
-    ko:'이미지 도구의 비용 표시 예입니다. AI 요청은 별도 승인 창에서 확인합니다.',
-    en:'Cost example from Image tools. Review AI requests in the separate approval window.',
-    ja:'画像ツールの費用表示例です。AI の依頼は別の承認画面で確認します。'
+    ko:'이미지 도구의 예상 비용입니다. 실제 사용량은 다를 수 있습니다.',
+    en:'Image tools show an estimate. Actual usage may vary.',
+    ja:'画像ツールの見積もりです。実際の消費量は異なる場合があります。'
   },
   ko:['AI 요청 검토와 승인','AI 연결은 모든 작업을 허용하지 않습니다. 읽기 전용 연결에서는 조회 가능한 항목만 살펴보세요.',[
     '먼저 「목록과 변경안만 보여 줘」라고 부탁하세요. 작업자별 임시 초안과 공유 저장본을 구분합니다. 읽은 자료도 AI로 전달될 수 있습니다.',
-    '5.0.0에는 검토와 실행을 나눈 작업이 38개 있습니다. 예를 들어 review_save_draft로 저장할 이름과 분류를 먼저 확인하고, 원하는 경우에만 같은 연결에서 execute_save_draft로 저장을 요청하세요. 실행 권한이 없으면 검토만 가능합니다.',
-    '공유 자료 저장·수정·삭제나 과금 요청을 받으면 앱에서 작업자, 대상, 바뀔 내용과 버전을 확인하고 원하지 않으면 거절하세요. 채팅의 동의 문구만으로 승인되지 않습니다.',
-    '생성 전 문구·시드·이미지·마스크와 예상 비용을 검토하고 장수와 최대 Anlas를 제한합니다. 승인 후 내용이 달라지거나 시간이 지나면 다시 검토하세요. 승인을 재사용하지 않습니다.',
+    '5.0.1에는 검토와 실행을 나눈 작업이 38개 있습니다. 예를 들어 review_save_draft로 저장할 이름과 분류를 먼저 확인하고, 원하는 경우에만 같은 연결에서 execute_save_draft로 저장을 요청하세요. 실행 권한이 없으면 검토만 가능합니다.',
+    '공유 자료의 저장·수정·삭제 및 설정 변경은 계속 앱에서 승인합니다. 작업자와 대상, 변경 내용을 확인하세요. 외부 AI의 권한 절차도 유지됩니다.',
+    'AI에 직접 요청한 이미지 생성·편집은 첫 장부터 별도 비용 승인 없이 필요한 Anlas를 사용합니다. 예상액과 잔액을 확인하세요. 무료 한정·비용 상한·수량은 요청에 명시하세요. AI는 이 조건을 지키고 요청 밖의 작업을 해서는 안 됩니다.',
     '응답이 끊기면 새 요청을 보내지 마세요. 같은 작업자로 작업 상태(job_status)와 히스토리, 필요시 잔액을 확인하세요. 취소해도 이미 보낸 작업은 과금될 수 있습니다.'
   ],'계정 조회는 외부 통신입니다. 로컬 계획의 추정치와 실제 사용량은 다를 수 있습니다. 토큰을 채팅에 붙여 넣지 마세요.'],
   en:['Review and approve AI requests','Connecting an AI grants limited access. With a read-only connection, inspect only the available records.',[
     'Ask for a list and proposed changes first. Distinguish the actor’s temporary draft from shared saved records. Even a read may send content to the AI.',
-    'Version 5.0.0 separates review from execution for 38 operations. For example, check the proposed name and category with review_save_draft. Only if you want to save, request execute_save_draft on the same connection. Review permission alone cannot apply changes.',
-    'For shared saves, changes, deletions or paid work, check the actor, target, changes and revision in the app. Decline unwanted requests. Saying yes in chat alone cannot approve them.',
-    'Before generating, review prompts, seed, images, masks and estimated cost. Limit the count and maximum Anlas. Review again if details change or the request expires. Approval is single-use.',
+    'Version 5.0.1 separates review from execution for 38 operations. For example, check the proposed name and category with review_save_draft. Only if you want to save, request execute_save_draft on the same connection. Review permission alone cannot apply changes.',
+    'Shared saves, edits, deletions and settings changes still need approval in the app. Check the actor, target and changes. Your AI service keeps its own permission checks.',
+    'By requesting image generation or editing you authorize the Anlas needed, with no extra cost prompt even for the first image. Check estimates and balance. Specify free-only work, budgets or counts. The AI must respect these limits and do only what you request.',
     'If the reply is lost, pause. As the same actor check job_status, History and, if needed, the balance before any new request. Cancellation may still leave a charge for work already submitted.'
   ],'Account checks go online. Local estimates can differ from final charges. Keep tokens out of chat.'],
   ja:['AI の依頼を確認して承認する','AI 接続で許可される範囲は限られます。読み取り専用では閲覧できる項目だけを確認してください。',[
     'まず「一覧と変更案だけを見せて」と頼みます。作業者ごとの一時下書きと共有の保存項目を区別します。閲覧でも内容が AI に渡る場合があります。',
-    '5.0.0 では38種類の操作で確認と実行が分かれています。例えば review_save_draft で名前と分類を確かめ、保存したい場合だけ同じ接続で execute_save_draft を依頼します。確認権限だけでは変更できません。',
-    '共有項目の保存・変更・削除や有料処理では、アプリで作業者、対象、変更内容、版を確認し、不要なら拒否します。チャットで同意しただけでは承認されません。',
-    '生成前に文章・シード・画像・マスク・見積もりを確認し、枚数と Anlas の上限を決めます。内容変更や期限切れの場合は再確認します。承認は一度限りです。',
+    '5.0.1 では38種類の操作で確認と実行が分かれています。例えば review_save_draft で名前と分類を確かめ、保存したい場合だけ同じ接続で execute_save_draft を依頼します。確認権限だけでは変更できません。',
+    '共有データの保存・変更・削除や設定変更には引き続きアプリでの承認が必要です。作業者、対象、内容を確認します。外部 AI の権限確認も変わりません。',
+    'AI に直接依頼した画像生成・編集には、1枚目から費用の再確認なしで必要な Anlas が使われます。見積もりと残高を確認し、無料限定・上限額・枚数を明示してください。AI は条件を守り、依頼の範囲内でのみ作業します。',
     '応答が途切れたら再送せず、同じ作業者で進行状況（job_status）と履歴、必要なら残高を確認します。取り消しても送信済みの処理に料金が発生する場合があります。'
   ],'アカウント照会には外部通信を使います。ローカルの見積もりと実際の費用は異なる場合があります。トークンはチャットに貼らないでください。']
 };

@@ -116,7 +116,8 @@ export function verifyPhase(t,name){
       ['committed','request_id','review_sha256','result','result_sha256'];
     for(const k of keys)if(!Object.hasOwn(t.outputSchema?.properties??{},k))
       fail('Missing '+name+' output '+k);
-    if(execute && meta.approval!=='required')fail('Missing approval '+name);
+    const provider=['execute_generate_image','execute_image_operation'].includes(name);
+    if(execute && ((effect(t)==='paid')!==provider || meta.approval!==(provider?'none':'required')))fail('Invalid approval '+name);
   }else if(!['read','session'].includes(meta.phase))fail('Invalid phase '+name);
 }
 
@@ -131,9 +132,12 @@ export function compareCatalog(inputs,retained,tools){
     fail('Registration drift. Missing ('+missing.length+'): '+missing.join(', ')+'. Unexpected ('+extra.length+'): '+extra.join(', '));
   for(const t of before.values()){
     const actual=now.get(t.name);
-    exact(t.inputSchema,actual.inputSchema,t.name+' retained input');
+    const input=structuredClone(t.inputSchema);
+    if(t.name==='generation_submit')input.properties.max_anlas.description='Maximum total estimated Anlas for the entire batch. For free only, preview with opus_available=true, require cost.anlas=0 and set max_anlas=0. The app verifies allowance before each free-only send.';
+    exact(input,actual.inputSchema,t.name+' retained input');
     exact(t.outputSchema,actual.outputSchema,t.name+' retained output');
-    if(effect(t)!==effect(actual)||action(t).approval!==action(actual)?.approval)
+    const approval=['generation_submit','image_run'].includes(t.name)?'none':action(t).approval;
+    if(effect(t)!==effect(actual)||approval!==action(actual)?.approval)
       fail('Retained policy drift '+t.name);
   }
   for(const [name,target] of targets){

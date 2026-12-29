@@ -56,7 +56,8 @@ export async function captureUI(base=root){
     }else if(/^src\/(?:ui\/|app\.js$|api\/|actions\/ui\.js$)/.test(id)||/\b(?:document|window)\.|\baddEventListener\s*\(/.test(s)){
       // Unknown listeners, option controls, direct IPC/storage/service calls and changes to a
       // previously reviewed handler body all require human review, not just an equal count.
-      if(wiring.test(s)||/\b(?:document|window)\./.test(s))ui[id]=digest(s);
+      // Keep the previously audited approval guide pinned even when translated copy loses a wiring keyword.
+      if(id==='src/ui/manual-next.js'||wiring.test(s)||/\b(?:document|window)\./.test(s))ui[id]=digest(s);
       for(const [,name,field] of s.matchAll(symbol)){
         const rows=names.get(name)||[];
         rows.push({file:id,field});names.set(name,rows);
@@ -124,15 +125,15 @@ export function verifyOrigins(tools,inputs){
        (inputs&&(!Object.hasOwn(inputs,legacy)||fingerprint(inputs[legacy])!==origin.inputs[legacy])))fail('original input changed');
     if(!Array.isArray(a.requires)||a.requires.some(n=>!Object.hasOwn(origin.modern,n)||
        (phase==='review'&&effect(byName.get(n))!=='read')))fail('unsafe dependency');
-    if(a.approval!==(phase==='execute'?'required':'none'))fail('approval changed');
+    const provider={63:'generation_submit',64:'image_run'}[op.id];
+    if(a.approval!==(phase==='execute'&&!provider?'required':'none'))fail('approval changed');
     if(phase==='review'){
       if(effect(tool)!=='read'||a.external||!required(out,['review','executable'])||
-         out.properties?.local_approval_required?.const!==true||out.if?.properties?.executable?.const!==true||
+         !isDeepStrictEqual(out.properties?.local_approval_required,op.id===64?{type:'boolean'}:{const:!provider})||out.if?.properties?.executable?.const!==true||
          !required(out.then,['request_id','review_sha256','expires','local_approval_required'])||
          !['request_id','review_sha256','expires','local_approval_required'].every(k=>out.else?.not?.anyOf?.some(x=>required(x,[k]))))
         fail('unsafe review');
     }else if(phase==='execute'){
-      const provider={63:'generation_submit',64:'image_run'}[op.id];
       if(provider?(effect(tool)!=='paid'||!a.requires.includes(provider)||!a.external||a.cost!=='possible'):
         !['write','delete'].includes(effect(tool)))fail('execution effect changed');
       if(!required(out,['committed','request_id','review_sha256','result','result_sha256'])||
@@ -201,7 +202,8 @@ export function auditContracts(tools,expected,inputs){
   for(const t of tools){
     const a=policy(t);
     if(!a||a.id!==t.name||!t.inputSchema||!t.outputSchema||!t.annotations)throw Error('Missing policy or schema '+t.name);
-    if(effect(t)==='paid'&&(!a.external||a.cost!=='possible'||a.approval!=='required'))throw Error('Unsafe billing '+t.name);
+    const billed=['generation_submit','image_run','execute_generate_image','execute_image_operation'].includes(t.name);
+    if((effect(t)==='paid')!==billed||billed&&(!a.external||a.cost!=='possible'||a.approval!=='none'))throw Error('Unsafe billing '+t.name);
   }
   for(const op of baseline.operations){
     if(op.comparison==='G')continue;

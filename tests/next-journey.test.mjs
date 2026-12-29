@@ -175,15 +175,18 @@ test('NEXT | restricted listing, edit integrity, rejection and stale preview',{t
   const undone=await a('workspace_undo',{expected_revision:changed.revision});
   assert.deepEqual(undone.preset,before.preset);
   assert.equal((await b('workspace_get')).preset.prompt_parts.base,figure);
+  // Exceed the free step ceiling even with a verified mock Opus account.
+  await a('workspace_edit',{params:{steps:31}});
   const p=await a('generation_preview',{raw:true});
+  assert.ok(p.cost.anlas>0);
   const submit={request_id:'denied',preview_id:p.preview_id,raw:true};
   assert.ok(p.max_anlas>0);
   await a.deny('generation_submit',{...submit,max_anlas:0},/cost_limit/);
   await b.deny('generation_submit',submit,/preview_expired/);
   f.setApproval(false);
-  await a.deny('generation_submit',submit,/approval_denied/);
+  const decisions=f.decisions.length;
   await a.deny('library_create',{kind:'preset',name:'denied'},/approval_denied/);
-  assert.deepEqual(f.decisions.slice(-2),[false,false]);
+  assert.deepEqual(f.decisions.slice(decisions),[false]);
   assert.equal((await a('library_list',{kind:'preset'})).total,0);
   f.setApproval(true);
   const stale=await a('generation_preview');
@@ -191,6 +194,9 @@ test('NEXT | restricted listing, edit integrity, rejection and stale preview',{t
   await a.deny('generation_submit',{preview_id:stale.preview_id,request_id:'changed'},/preview_changed/);
   assert.equal((await a('job_status')).jobs.length,0);
   assert.equal(f.sends().length,0);
+  f.setApproval(false);
+  await generate(f,a,'direct-no-dialog',{raw:true});
+  assert.deepEqual(f.decisions.slice(decisions),[false]);
 });
 
 test('NEXT | raw, random choice, generation mask, multipart and saved roles',{timeout:90000},async t=>{
@@ -384,5 +390,5 @@ test('NEXT | interrupted mock delivery remains unknown after restart, no resend'
   assert.equal((await next('generation_submit',args)).id,receipt.id);
   assert.equal((await next('library_list',{kind:'history'})).total,0);
   assert.equal(f.sends().length,1);
-  assert.deepEqual(f.decisions,[true]);
+  assert.deepEqual(f.decisions,[]);
 });

@@ -44,10 +44,8 @@ export function createApprovals({api,generationStore,decide=desktopDecision,now=
   async function confirm({actor,name,effect,request_id,count=1,max_anlas=0,estimated_anlas=0,
     expires_at=Infinity,details={},binding,localImage=false}) {
     const id = randomUUID();
-    // Both paths use the image_run permission. A local canvas save cannot send
-    // externally, so describe it as a write in the user decision.
-    const local=localImage && name==='image_run' && effect==='paid' && max_anlas===0;
-    const review = {id,actor,name:local?'image_local_save':name,effect:local?'write':effect,
+    if (!['write','delete'].includes(effect)) throw fail('approval_policy_missing');
+    const review = {id,actor,name,effect,
       request_id:request_id ?? id,count,max_anlas,estimated_anlas,
       expires_at:Math.min(expires_at,now()+5*60_000),details};
     if (review.expires_at <= now()) throw fail('approval_expired');
@@ -55,13 +53,16 @@ export function createApprovals({api,generationStore,decide=desktopDecision,now=
     const accepted = await decide(structuredClone({...review,digest:hash}));
     if (review.expires_at <= now()) throw fail('approval_expired');
     if (accepted !== true) throw fail('approval_denied');
-    try { await verifyAccess(actor,name,effect); }
+    try {
+      // The existing Studio local-save path is bound to image_run access.
+      if (localImage) await verifyAccess(actor,'image_run','paid');
+      else await verifyAccess(actor,name,effect);
+    }
     catch(error) {
       // Preserve the existing in-flight denial contract after a managed disconnect.
       if(error?.type==='disconnected') throw storeError(403,'permission_denied','Connection revoked during approval.');
       throw error;
     }
-    if (effect==='paid') await approvalScope.getStore()?.studioVerify?.();
     if (review.expires_at <= now()) throw fail('approval_expired');
     if (digest([review,binding]) !== hash) throw fail('review_changed');
     return {...review,digest:hash};

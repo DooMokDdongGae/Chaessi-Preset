@@ -37,7 +37,7 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
     plan.sourceOrigin=sourceOrigin;
     // An internal frozen plan must never displace the user's normal prepared items.
     // Only the billing service receives this handle. HTTP bodies cannot set freeze.
-    if(freeze) return {plan:publicToolPlan(plan),payload:plan.payload,assets:plan.assets,run:claim(plan)};
+    if(freeze) return {plan:publicToolPlan(plan),payload:plan.payload,assets:plan.assets,run:claim(plan,actor)};
     if(body.local_only===true) return {ok:true,local_only:true,plan:publicToolPlan(plan)};
     // Bounded memory and expiration; abandoned estimates can never execute later.
     for(const [id,item] of prepared)if(item.expires<Date.now())prepared.delete(id);
@@ -53,20 +53,20 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
     const item=prepared.get(id);
     if(!item||item.actor!==actor||item.expires<Date.now())throw storeError(410,'tool_plan_expired','Review the image operation again before executing.');
     prepared.delete(id);
-    return claim(item.plan);
+    return claim(item.plan,actor);
   }
-  function claim(plan) {
+  function claim(plan,actor) {
     let used=false;
     const run=signal=>{
       if(used)throw storeError(410,'tool_plan_expired','This image operation was already submitted.');
       used=true;
-      return execute(plan,signal);
+      return execute(plan,signal,actor);
     };
     run.local = ['canvas','pixel-snap'].includes(plan.tool);
     return run;
   }
   async function run(id){return reserve(id)();}
-  async function execute(plan,signal){
+  async function execute(plan,signal,actor){
     signal?.throwIfAborted();
     const local=['canvas','pixel-snap'].includes(plan.tool);
     if(!local && busy)throw storeError(409,'image_tool_busy','An image operation is already running.');
@@ -77,10 +77,16 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
       else {
         const token=getToken(),before=await account(token,signal),started=Date.now();
         signal?.throwIfAborted();
+        // The account can change after a free plan was queued. Use the same
+        // token and last balance snapshot that will be used for this send.
+        if(actor!=='user' && plan.cost.anlas===0 && before?.opus!==true)
+          throw Object.assign(storeError(409,'cost_limit','The free allowance could not be verified.'),{beforeDispatch:true});
         const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),180_000);
         let response,bytes;
         try{response=await fetchImpl(plan.endpoint,{method:'POST',headers:{Authorization:`Bearer ${token}`,Origin:'https://novelai.net',Referer:'https://novelai.net/','x-correlation-id':randomUUID().slice(0,6),'x-initiated-at':new Date().toISOString()},body:createNovelAiMultipartBody(plan.payload,plan.assets),redirect:"error",signal:signal?AbortSignal.any([controller.signal,signal]):controller.signal});bytes=await readToolResponse(response);}
-        catch{throw storeError(502,'tool_result_unknown','The image operation response was interrupted. It may have been charged. No automatic retry was made.');}
+        catch(error){
+          if(error?.beforeDispatch===true)throw error;
+          throw storeError(502,'tool_result_unknown','The image operation response was interrupted. It may have been charged. No automatic retry was made.');}
         finally{clearTimeout(timeout);}
         const after=await account(token,signal);actual=before&&after?before.anlas-after.anlas:null;
         responseInfo={elapsed_ms:Date.now()-started,http_status:response.status,response_container:plan.endpoint.endsWith('generate-image-stream')?'msgpack':'zip'};
@@ -124,5 +130,5 @@ export function createImageToolService({rootDir,generationStore,wildcardStore,ge
     if(op?.tool!=='composition'||!op.composition_preset)throw storeError(400,'not_composition','This History item has no editable composition session.');
     return {ok:true,session:{schema:'chaessi.composition-draft.v1',source_png:(await readFile(storedPath(record.source_assets.source_image_filename))).toString('base64'),manual_mask_png:(await readFile(storedPath(record.source_assets.manual_mask_image_filename))).toString('base64'),recipe:op.settings.composition,preset:op.composition_preset,settings:op.settings,parent_id:id}};
   }
-  return {prepare,run,reserve,selectVariant,restoreComposition,isBusy:()=>busy,async pricingEligibility(){try{const state=await account(getToken());return state?.opus??null;}catch{return null;}}};
+  return {prepare,run,reserve,selectVariant,restoreComposition,isBusy:()=>busy,async pricingEligibility(token,signal){try{const state=await account(token??getToken(),signal);return state?.opus??null;}catch{return null;}}};
 }

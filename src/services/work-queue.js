@@ -89,10 +89,9 @@ export function createWorkQueue({rootDir} = {}) {
     if (prior) return prior;
     const id = randomUUID();
     const receipt = { id, actor, request_id: requestId, status: "queued", count, completed: 0, generation_ids: [] };
-    if (policy.approved) Object.assign(receipt, {
-      max_anlas:policy.approved.max_anlas, estimated_anlas:policy.approved.estimated_anlas,
-      approval_id:policy.approved.id, review_hash:policy.approved.digest,
-      expires_at:policy.approved.expires_at, automatic_retry:false, actual_anlas:null,
+    if (policy.estimate) Object.assign(receipt, {
+      max_anlas:policy.estimate.max_anlas, estimated_anlas:policy.estimate.estimated_anlas,
+      review_hash:policy.estimate.review_hash, automatic_retry:false, actual_anlas:null,
     });
     const job = { receipt, work, notify, fingerprint };
     persist(job,true);
@@ -154,7 +153,7 @@ export function createWorkQueue({rootDir} = {}) {
         enqueue(job);
       }
     } catch (error) {
-      if (r.approval_id) r.delivery_unknown = error?.beforeDispatch !== true;
+      if (r.review_hash) r.delivery_unknown = error?.beforeDispatch !== true;
       if (signal.aborted) finish(job, "cancelled", cancelled());
       else finish(job, "failed", error);
     } finally {

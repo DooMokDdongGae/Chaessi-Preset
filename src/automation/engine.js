@@ -11,8 +11,8 @@ const key = {type:'string',minLength:1};
 const controls = {
   status:['Check connection, running app version and operator. No account call.','read',{}],
   account_usage:['Query NovelAI Anlas balance and subscription usage. No purchase.','online',{}],
-  generation_submit:['Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. Local consent required. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.','paid',
-    {request_id:key,preview_id:key,raw:{type:'boolean'},max_anlas:{type:'integer',minimum:0,description:'Maximum total estimated Anlas for the entire batch.'},count:{type:'integer',minimum:1},keep_camera_conflicts:{type:'boolean',description:'Keep conflicting manual terms after reviewing generation_preview.'}},['request_id']],
+  generation_submit:['Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. A direct image request covers necessary Anlas within the requested limits. Do not ask again about cost. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.','paid',
+    {request_id:key,preview_id:key,raw:{type:'boolean'},max_anlas:{type:'integer',minimum:0,description:'Maximum total estimated Anlas for the entire batch. For free only, preview with opus_available=true, require cost.anlas=0 and set max_anlas=0. The app verifies allowance before each free-only send.'},count:{type:'integer',minimum:1},keep_camera_conflicts:{type:'boolean',description:'Keep conflicting manual terms after reviewing generation_preview.'}},['request_id']],
   job_status:['Look up a receipt by job id or request_id. Omit both to list this operator’s jobs. Retrieve results separately with history_images.','read',{id:key,request_id:key}],
   job_cancel:['Stop this operator’s queued or running request. Already sent work may still incur charges.','delete',{id:key},['id']],
 };
@@ -74,7 +74,7 @@ export function createEngine(context) {
         const {reviewHistoryExport}=await import('./library.js');
         data=entry.prepare(await reviewHistoryExport(data,ctx));
       }
-      if(!ui&&!policy.legacy&&!parent?.approved&&policy.approval==='required'&&effect!=='paid'){
+      if(!ui&&!policy.legacy&&!parent?.approved&&policy.approval==='required'){
         if(typeof context.approve!=='function')throw storeError(403,'approval_required','Approval is unavailable.');
         const decision=await context.approve({actor,name,args:data,ws,effect});
         if(decision?.approved!==true)throw storeError(403,'approval_denied','Approval denied.');

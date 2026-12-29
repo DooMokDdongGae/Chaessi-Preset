@@ -35,6 +35,10 @@ test('equal counts cannot hide option loss, a changed transition, an unbound rec
     ['review_delete_history',t=>{delete t.outputSchema.else;},/unsafe review/],
     ['execute_delete_history',t=>{policy(t).approval='none';},/approval changed/],
     ['execute_delete_history',t=>{t.outputSchema.required.pop();},/missing receipt/],
+    ['review_generate_image',t=>{t.outputSchema.properties.local_approval_required.const=true;},/unsafe review/],
+    ['review_image_operation',t=>{t.outputSchema.properties.local_approval_required={const:false};},/unsafe review/],
+    ['execute_generate_image',t=>{policy(t).approval='required';},/approval changed/],
+    ['execute_image_operation',t=>{policy(t).approval='required';},/approval changed/],
     ['execute_image_operation',t=>{policy(t).requires=[];},/effect changed/],
     ['execute_generate_image',t=>{t._meta['chaessi.dev/effect']='write';},/effect changed/]
   ])assert.throws(()=>verifyOrigins(alter(name,mutation)),expected,name);

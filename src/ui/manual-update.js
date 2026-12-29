@@ -54,9 +54,9 @@ export function updateManual(chapters) {
       'Missing tools? Open Preset under the same account, then recheck the client in Connect AI. Quit and reopen that client, start a new chat and ask only for status. Avoid duplicate registrations.',
       'ツールが表示されない場合は同じアカウントでアプリを開き、AI 接続で対象を再確認します。接続先を完全に終了して開き直し、新しい会話で状態だけを尋ねます。重複登録を避けてください。');
     add('questions',
-      'AI에 무엇을 허용하나요? 프리셋·히스토리 읽기, 이미지·문구 전송, 저장·수정·삭제 권한을 따로 검토하세요. 생성·편집에는 Anlas가 들 수 있습니다. 예상액은 보장되지 않으며 취소해도 이미 보낸 작업은 과금될 수 있습니다. 계정 조회도 외부 통신입니다.',
-      'What should I allow? Review preset and History access, image and prompt transfers, writes, edits and deletion separately. Generation and edits may cost Anlas. Estimates can change, and cancellation may not prevent charges for submitted work. Account checks contact an external service.',
-      'AI に何を許可しますか？ プリセット・履歴の読み取り、画像・文章の送信、保存・変更・削除の権限を個別に確認します。生成や編集には Anlas を使う場合があります。見積もりは目安で、送信後の取り消しでも課金されることがあります。アカウント照会も外部通信です。');
+      'AI에 무엇을 허용하나요? 프리셋·히스토리 읽기, 이미지·문구 전송, 저장·수정·삭제 권한을 따로 검토하세요. 직접 요청한 이미지 생성·편집에는 비용 재확인 없이 Anlas가 들 수 있습니다. 예상액은 보장되지 않으며 취소해도 이미 보낸 작업은 과금될 수 있습니다. 계정 조회도 외부 통신입니다.',
+      'What should I allow? Review preset and History access, image and prompt transfers, writes, edits and deletion separately. Image work you request can use Anlas without a separate cost prompt. Estimates can change, and cancellation may not prevent charges for submitted work. Account checks contact an external service.',
+      'AI に何を許可しますか？ プリセット・履歴の読み取り、画像・文章の送信、保存・変更・削除の権限を個別に確認します。直接依頼した画像生成・編集では、費用の再確認なしで Anlas を使う場合があります。見積もりは目安で、送信後の取り消しでも課金されることがあります。アカウント照会も外部通信です。');
     add('questions',
       '중계기에서 큰 이미지가 끊기나요? 개발자 명세와 tools.json을 확인하고 tools/list로 현재 입력 규격을 읽어 tools/call로 호출하세요. history_chunk로 원본을 나눠 읽고 순서대로 합칩니다. 축소하거나 메타데이터를 지우지 마세요. 생성 엔진을 다시 만들 필요는 없습니다.',
       'Large image interrupted at the relay? Check the developer reference and tools.json. Discover current schemas with tools/list and invoke tools with tools/call. Read original data in ranges with history_chunk and assemble in order. Keep dimensions and metadata intact. The app already provides the generation engine.',

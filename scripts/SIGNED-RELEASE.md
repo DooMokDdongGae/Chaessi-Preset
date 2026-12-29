@@ -6,7 +6,7 @@ The issuer is `chaessi-studio` and the product is `chaessi-preset`. New manifest
 
 ## Full-package binding
 
-`createRelease()` inventories a completed runtime, including native modules, receiver, resources and app content, and separately hashes the Portable launcher. Paths reject traversal, ADS, case collisions, Windows device names and reparse entries. `verifyPackage()` rechecks the exact tree and launcher; authoring uses the original artifact name. A renamed Portable keeps its signed JSON bytes and uses companion files beside the actual selected name.
+`createRelease()` inventories a completed runtime, including native modules, receiver, resources and app content, and separately hashes the launcher. The Windows folder ZIP uses `layout: unpacked` with the same `Chaessi Preset.exe` as receiver and launcher. The root MCP entry and both license notices are included before signing. Paths reject traversal, ADS, case collisions, Windows device names and reparse entries. `verifyPackage()` rechecks the exact tree and launcher; authoring uses the original artifact name. For the folder build, pass the absolute path to win-unpacked as the runtime and its executable as the launcher. Keep both names unchanged inside the extracted folder.
 
 After signing, no executable or runtime byte may change. File modifications require a fresh manifest and signature.
 
@@ -35,6 +35,6 @@ The current policy is annual custody/recovery review, at most365 days for releas
 
 `sign-preset-release.mjs` accepts existing encrypted Ed25519 PKCS8 outside source and deployment paths. A dedicated inherited fd3 pipe provides its passphrase; argv/environment passphrases are refused. `sign-keyset --metadata INPUT.json --key-file ENCRYPTED-KEY --passphrase-fd 3 --output NEW-DIRECTORY --channel public` signs a strict key set. `sign-release --metadata INPUT.json --key-file ENCRYPTED-KEY --passphrase-fd 3 --runtime RUNTIME --launcher EXE --keyset KEYS.json --keyset-signature KEYS.sig --root-public ROOT.bin --channel public` constructs hashes itself and writes the four external sidecars. Release inputs contain only releaseId/version/sequence/issuedAt/expiresAt/keyId/minKeysetSequence/receiver/layout.
 
-The user Portable ZIP contains the EXE and four companion files at one root. Users extract the ZIP and run the EXE; they do not handle an unpacked runtime. Publisher private keys, credential stores and personal data are excluded from the bundle. Public keys/metadata/signatures are public; private keys never belong in source, artifacts or general logs.
+The Windows ZIP contains a single versioned folder with the executable, four companion files, MCP entry and full runtime. Extract it once and keep the folder contents together. Run `Chaessi Preset.exe` directly. Publisher private keys, credential stores and personal data are excluded from the bundle. Public keys/metadata/signatures are public; private keys never belong in source, artifacts or general logs.
 
 Synthetic regressions are `tests/signed-release.test.mjs`, `tests/signed-release-cli.test.mjs` and `tests/public-release.test.mjs`. They use disposable generated test keys and do not replace the actual packaged application acceptance checks.

@@ -1,4 +1,4 @@
-# Chaessi Preset v5.0.0 · Chaessi Preset MCP v5.0.0
+# Chaessi Preset v5.0.1 · Chaessi Preset MCP v5.0.1
 
 [한국어](README.ko.md) · [English](README.en.md) · [日本語](README.ja.md)
 
@@ -23,28 +23,33 @@ You don't need to memorize every feature or menu.
 Describe the scene you envision and bring it to life
 together with AI.
 
-[Download the Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/Chaessi-Preset-v5.0.0-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.0) · [Changelog](CHANGELOG.md)
+[Download the Windows x64 ZIP](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.1/Chaessi-Preset-v5.0.1-Folder-Windows-x64.zip) · [Release / SHA-256](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/tag/v5.0.1) · [Changelog](CHANGELOG.md)
 
-[Connect AI](docs/MCP.en.md) · [Developer reference](docs/MCP-Developer.en.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [Update and recovery](docs/UPDATING.en.md) · [Online help](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=en)
+[Connect AI](docs/MCP.en.md) · [Developer reference](docs/MCP-Developer.en.md) · [MCP Catalog](docs/MCP-Catalog.md) · [tools.json](mcp/tools.json) · [Update and recovery](docs/UPDATING.en.md) · [Online help](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.1/?lang=en)
 
 For a first connection, send this request to the AI you use.
 
-> Please review the Chaessi Preset MCP server and connect it for my setup. Keep my existing settings and permissions. Explain why and get my approval before installing anything, signing up, enabling external or public access, adding permissions or incurring costs.
+> Please review the Chaessi Preset MCP server and connect it for my setup. Keep my existing settings and permissions. Explain why and get my approval before installing anything, signing up, enabling external or public access, adding permissions or incurring connection service costs. For image generation or editing I explicitly request later, use the necessary Anlas without asking again about cost. Respect any free-only, spending and quantity limits. Do only what I request.
 
 Select **Ask Muse** to have Muse create a relay and connect, or reuse an existing relay. For **Another AI**, select **Copy connection request** and send it to that AI. Ask it to connect directly if supported and use a relay only if needed.
 
-## What’s new in 5.0.0
+## 5.0.1 update
+
+- **AI image costs** — When you ask an AI to generate or edit images, your request authorizes the Anlas needed for that work. There is no extra cost prompt, even for the first image, whether the cost is zero or higher. Estimates, actual usage and your balance remain available. Paid operations spend real Anlas. Specify free-only work if needed. The AI must respect your spending and quantity limits and do only what you request.
+- **Portable folder** — The Windows x64 release comes only as a portable folder. Extract the entire ZIP once, then run `Chaessi Preset.exe` directly in `Chaessi-Preset-5.0.1`. Launching the app does not extract it again. Keep the executable together with `resources`, `mcp` and all other files.
+
+## Key features
 
 - **NovelAI V5 only** — New work starts in V5 Full High. Full Medium and Curated High are also available. To inpaint a Curated result, set it as the source and switch to Full yourself. V4.5 support and the Metadata Reader connection and prompt transfer have ended. Existing files stay intact. PNG metadata reading and JSON import remain available.
 - **Independent compositing** — Load a background and foreground separately. Move, scale, rotate or flip the foreground, then refine the mask and edges. Composite locally for 0 Anlas, save to History and reopen the composition for editing. Generative inpainting and background removal are separate operations that may incur charges.
 - **Literal prompts and presets** — Literal mode preserves spacing and weights, skips random group and Wildcard expansion and adds no automatic quality or negative prompts. Loading a preset normally keeps the current model, seed, resolution and generation settings. Save only prompts and character cards, or explicitly restore saved settings when loading.
 - **Editing and History** — Loading a character replaces the name and both positive and negative prompts. Appending keeps the name and position. Check for edit conflicts and undo a batch in one step. Inspect and export saved originals, request images, masks, references and variants from History. Earlier records cannot recover files that were never saved.
-- **AI connections and MCP** — Choose ChatGPT desktop, Muse or another AI in the app. Chaessi Preset MCP 5.0.0 exposes **213 tools** with full access. Search, editing, image and history tools have been restored. For 38 operations, review and execution are separate calls. Reviewing alone makes no changes. The available list depends on connection permissions.
+- **AI connections and MCP** — Choose ChatGPT desktop, Muse or another AI in the app. Chaessi Preset MCP 5.0.1 exposes **213 tools** with full access. Search, editing, image and history tools have been restored. For 38 operations, review and execution are separate calls. Reviewing alone makes no changes. The available list depends on connection permissions.
 - **Codex** — We updated how the brush color (RGBA) input is described so `edit_artboard` appears in the tool list. If supplied, the color still takes four integers from 0 to 255. Review and execution steps are unchanged. After updating, open a new Codex session and refresh the tool list.
 
 ## Installation and manual updates
 
-Compare the ZIP’s SHA-256 with its entry in [SHA256SUMS.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.0/SHA256SUMS.txt). Stop if they differ. Extract all of `Chaessi-Preset-v5.0.0-Windows-x64.zip` into a new folder and run `Chaessi-Preset-v5.0.0-x64.exe`. Keep the executable, four verification files and `mcp` folder together. Local editing works without AI or Node.js. Online generation requires your own NovelAI account and access.
+Compare the ZIP’s SHA-256 with its entry in [SHA256SUMS.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.1/SHA256SUMS.txt). Stop if they differ. Extract all of `Chaessi-Preset-v5.0.1-Folder-Windows-x64.zip` into a new folder and run `Chaessi Preset.exe`. Keep the executable, verification files, resources and `mcp` folder together. Local editing works without AI or Node.js. Online generation requires your own NovelAI account and access.
 
 Finish active jobs, save your work and fully quit from the tray. Back up the existing app folder and your actual data folder separately. Extract the new ZIP elsewhere, verify it, then replace the complete distribution in the **existing installation path**. This updates the app and MCP together. Keep the `mcp/server.mjs` path, actor and permissions unchanged and reconnect your AI. A valid registration carries over. If the update fails, restore the entire previous distribution.
 
@@ -52,9 +57,9 @@ Finish active jobs, save your work and fully quit from the tray. Back up the exi
 
 **Connect AI** checks existing registrations first. First-time setup now detects Microsoft Store installations of ChatGPT desktop more reliably. For a new registration, review permissions, restart if prompted, then copy and send the first request. ChatGPT and Muse wait for a response after registration and show **Connected** automatically when a valid response arrives. Local MCP requires Node.js. Cloud AI services may need a separate relay.
 
-> Find my watercolor preset and write separate prompts for a street at dusk and a character. Pick reference images and show me the estimated cost. Wait for my approval before generating anything.
+> Find my watercolor preset and write separate prompts for a street at dusk and a character. Pick references and generate one image of each only if no additional Anlas are needed. Stop if the cost is uncertain.
 
-Once you have a background and a character, ask the AI to composite them, inpaint just the uneven edges and compare the result with the original. Actors have separate editing spaces and share saved items and the queue. Check the target and any Anlas limit before approving saves, deletions or paid work. If delivery is uncertain, do not resubmit, even after a restart. Check job status and History first.
+Once you have a background and a character, ask the AI to composite them, inpaint just the uneven edges and compare the result with the original. Actors have separate editing spaces and share saved items and the queue. Check the target before approving saves or deletions in the app. Specify your budget and image count in the request. If delivery is uncertain, do not resubmit, even after a restart. Check job status and History first.
 
 ## Continue editing
 

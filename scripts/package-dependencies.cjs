@@ -192,6 +192,10 @@ async function afterPack(context) {
   preserveCollectedDependencies(context.appOutDir);
   copyDependencies(context.packager.projectDir, appRoot);
   const result = checkPackage(appRoot);
+  if (!JSON.parse(fs.readFileSync(path.join(appRoot, "package.json"))).version.startsWith("0.0.0-next.")) {
+    const { completeFolder } = await import("./package-folder.mjs");
+    completeFolder(context.appOutDir);
+  }
   console.log(`Packaged dependencies verified: ${result.packageCount} packages, sharp ${result.probe.sharp}`);
 }
 

@@ -1,4 +1,4 @@
-# Chaessi Preset 5.0.0 · MCP 5.0.0
+# Chaessi Preset 5.0.1 · MCP 5.0.1
 
 [한국어](MCP-Developer.ko.md) · [English](MCP-Developer.en.md) · [日本語](MCP-Developer.ja.md) · [JSON Schema](../mcp/tools.json)
 
@@ -8,13 +8,13 @@ Generated from the shared registry. * marks required fields and = marks defaults
 
 共通の登録情報から生成します。* は必須、= は既定値です。接続ごとの権限は tools/list で確認します。
 
-도구 · Tools · ツール 213 · SHA-256 · `8b1be3c3007f473925632fc6b21d2c869a36ab4dd08d1ccd52fab47eb9808502`
+도구 · Tools · ツール 213 · SHA-256 · `4a1d54c1f324a3681a87edffd97507c88c9081a45cb96962856bcd670edc1a77`
 
 | UI / MCP | 효과 · Effect · 効果 | 입력 · Input · 入力 | 출력 · Output · 出力 | 범위 · 승인 · 비용 / Scope · Approval · Cost / 範囲 · 承認 · 費用 |
 |---|---|---|---|---|
 | `status` | `read` | — | `connected*`, `actor*`, `app_version*` | `actor` · `none` · `none` |
 | `account_usage` | `online` | — | `ok`, `images` | `actor` · `none` · `none` |
-| `generation_submit` | `paid` | `request_id*`, `preview_id`, `raw`, `max_anlas`, `count`, `keep_camera_conflicts` | `id*`, `status*` | `actor` · `required` · `possible` |
+| `generation_submit` | `paid` | `request_id*`, `preview_id`, `raw`, `max_anlas`, `count`, `keep_camera_conflicts` | `id*`, `status*` | `actor` · `none` · `possible` |
 | `job_status` | `read` | `id`, `request_id` | `jobs`, `id`, `status` | `actor` · `none` · `none` |
 | `job_cancel` | `delete` | `id*` | `id*`, `status*` | `actor` · `none` · `none` |
 | `library_list` | `read` | `kind*`, `query`, `filter`, `categories`, `language`, `expected_snapshot`, `sort`, `offset`, `limit` | `items*`, `total*` | `shared` · `none` · `none` |
@@ -72,7 +72,7 @@ Generated from the shared registry. * marks required fields and = marks defaults
 | `image_local_save` | `write` | `tool*`, `prompt_source` | `ok`, `images` | `shared` · `required` · `none` |
 | `director_tokens` | `read` | `prompt*` | `tokens*`, `limit*` | `actor` · `none` · `none` |
 | `image_prepare` | `prepare` | `data`, `fileName`, `history_id`, `asset`, `index`, `file_id`, `entry`, `from`, `reference_id`, `tool*`, `prompt_source`, `settings` | `prepared_id*`, `plan*`, `images` | `actor` · `none` · `none` |
-| `image_run` | `paid` | `prepared_id*`, `request_id*`, `max_anlas` | `id*`, `status*` | `actor` · `required` · `possible` |
+| `image_run` | `paid` | `prepared_id*`, `request_id*`, `max_anlas` | `id*`, `status*` | `actor` · `none` · `possible` |
 | `image_variant` | `write` | `id*`, `index*` | `ok`, `images` | `shared` · `required` · `none` |
 | `composition_edit` | `write` | `data`, `fileName`, `history_id`, `asset`, `index`, `file_id`, `entry`, `from`, `reference_id`, `restore_id`, `draft`, `use_current_preset`, `transform`, `bindings`, `edges`, `settings`, `strokes`, `clear_mask` | `recipe*`, `settings*`, `coverage*` | `actor` · `none` · `none` |
 | `composition_export` | `read` | — | `draft*` | `actor` · `none` · `none` |
@@ -121,9 +121,9 @@ Generated from the shared registry. * marks required fields and = marks defaults
 | `view_workspace` | `read` | `asset*` | `result*`, `snapshot_sha256*`, `images` | `actor` · `none` · `none` |
 | `view_result` | `read` | `id*` | `result*`, `snapshot_sha256*`, `images` | `shared` · `none` · `none` |
 | `review_generate_image` | `read` | `revision*`, `job_id*`, `model*`, `mode*`, `source`, `confirm_full_edit`, `mask`, `padding=16`, `strength`, `image_strength`, `noise`, `references=[]`, `camera`, `accept_camera_conflicts`, `repeat=1` | `review*`, `executable*`, `request_id`, `review_sha256`, `expires`, `local_approval_required`, `images` | `shared` · `none` · `none` |
-| `execute_generate_image` | `paid` | `request_id*`, `review_sha256*` | `committed*`, `request_id*`, `review_sha256*`, `result*`, `result_sha256*`, `images` | `shared` · `required` · `possible` |
+| `execute_generate_image` | `paid` | `request_id*`, `review_sha256*` | `committed*`, `request_id*`, `review_sha256*`, `result*`, `result_sha256*`, `images` | `shared` · `none` · `possible` |
 | `review_image_operation` | `read` | `revision*`, `job_id*`, `source*`, `tool*`, `settings={}`, `edited`, `mask`, `confirm_full_edit` | `review*`, `executable*`, `request_id`, `review_sha256`, `expires`, `local_approval_required`, `images` | `shared` · `none` · `none` |
-| `execute_image_operation` | `paid` | `request_id*`, `review_sha256*` | `committed*`, `request_id*`, `review_sha256*`, `result*`, `result_sha256*`, `images` | `shared` · `required` · `possible` |
+| `execute_image_operation` | `paid` | `request_id*`, `review_sha256*` | `committed*`, `request_id*`, `review_sha256*`, `result*`, `result_sha256*`, `images` | `shared` · `none` · `possible` |
 | `studio_job_status` | `read` | `job_id*` | `result*`, `snapshot_sha256*`, `images` | `actor` · `none` · `none` |
 | `stop_job` | `delete` | `job_id*` | `result*`, `snapshot_sha256*`, `images` | `actor` · `none` · `none` |
 | `list_categories` | `read` | `locale="ko"` | `result*`, `snapshot_sha256*`, `images` | `shared` · `none` · `none` |
@@ -376,12 +376,12 @@ Query NovelAI Anlas balance and subscription usage. No purchase.
 
 ### `generation_submit`
 
-Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. Local consent required. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.
+Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. A direct image request covers necessary Anlas within the requested limits. Do not ask again about cost. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.
 
 ```json
 {
   "name": "generation_submit",
-  "description": "Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. Local consent required. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.",
+  "description": "Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. A direct image request covers necessary Anlas within the requested limits. Do not ask again about cost. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -399,7 +399,7 @@ Queue a reviewed generation. Use generation_preview first and pass preview_id to
       "max_anlas": {
         "type": "integer",
         "minimum": 0,
-        "description": "Maximum total estimated Anlas for the entire batch."
+        "description": "Maximum total estimated Anlas for the entire batch. For free only, preview with opus_available=true, require cost.anlas=0 and set max_anlas=0. The app verifies allowance before each free-only send."
       },
       "count": {
         "type": "integer",
@@ -447,7 +447,7 @@ Queue a reviewed generation. Use generation_preview first and pass preview_id to
         "*"
       ],
       "conditions": "V5 workspace; operation-specific model, mode and asset checks are applied before use.",
-      "approval": "required",
+      "approval": "none",
       "undo": false,
       "external": true,
       "cost": "possible",
@@ -456,7 +456,7 @@ Queue a reviewed generation. Use generation_preview first and pass preview_id to
         "invalid_arguments",
         "permission_denied",
         "unsupported_model",
-        "approval_required",
+        "cost_limit",
         "invalid_result",
         "operation_failed"
       ]
@@ -7444,12 +7444,12 @@ Count a Director prompt with the app CLIP tokenizer.
 
 ### `image_prepare`
 
-Review a fixed image operation and estimate Anlas. May check account, never generates. Use composition_edit first for composition. Choose one of data, history_id (optional asset and index), file_id (entry for a pair ZIP) or from. Defaults to original. Indices start at 0.
+Review a fixed image operation and estimate Anlas. Use prepared_id once within the requested limits. May check account, never generates. Use composition_edit first for composition. Choose one of data, history_id (optional asset and index), file_id (entry for a pair ZIP) or from. Defaults to original. Indices start at 0.
 
 ```json
 {
   "name": "image_prepare",
-  "description": "Review a fixed image operation and estimate Anlas. May check account, never generates. Use composition_edit first for composition. Choose one of data, history_id (optional asset and index), file_id (entry for a pair ZIP) or from. Defaults to original. Indices start at 0.",
+  "description": "Review a fixed image operation and estimate Anlas. Use prepared_id once within the requested limits. May check account, never generates. Use composition_edit first for composition. Choose one of data, history_id (optional asset and index), file_id (entry for a pair ZIP) or from. Defaults to original. Indices start at 0.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7746,12 +7746,12 @@ Review a fixed image operation and estimate Anlas. May check account, never gene
 
 ### `image_run`
 
-Execute the reviewed image operation once with local consent. May consume Anlas. Check job_status after uncertain delivery. Request IDs persist across restarts per actor.
+Run the prepared image operation once. A direct image request covers necessary Anlas within its limits. Do not ask again about cost. Check job_status after uncertain delivery. Request IDs persist across restarts per actor.
 
 ```json
 {
   "name": "image_run",
-  "description": "Execute the reviewed image operation once with local consent. May consume Anlas. Check job_status after uncertain delivery. Request IDs persist across restarts per actor.",
+  "description": "Run the prepared image operation once. A direct image request covers necessary Anlas within its limits. Do not ask again about cost. Check job_status after uncertain delivery. Request IDs persist across restarts per actor.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7806,7 +7806,7 @@ Execute the reviewed image operation once with local consent. May consume Anlas.
         "*"
       ],
       "conditions": "V5 workspace; operation-specific model, mode and asset checks are applied before use.",
-      "approval": "required",
+      "approval": "none",
       "undo": false,
       "external": true,
       "cost": "possible",
@@ -7815,7 +7815,7 @@ Execute the reviewed image operation once with local consent. May consume Anlas.
         "invalid_arguments",
         "permission_denied",
         "unsupported_model",
-        "approval_required",
+        "cost_limit",
         "invalid_result",
         "operation_failed"
       ]
@@ -10886,12 +10886,12 @@ Review same-size PNG asset + overlay + mask as RGB. Returns a five-minute, singl
 
 ### `execute_composite_inpaint`
 
-Save the reviewed RGB PNG to the workspace and History. Pass request_id + review_sha256 or review_id alone.
+Save the reviewed RGB PNG to the workspace and History. This local write has no Anlas cost. Pass request_id + review_sha256 or review_id alone.
 
 ```json
 {
   "name": "execute_composite_inpaint",
-  "description": "Save the reviewed RGB PNG to the workspace and History. Pass request_id + review_sha256 or review_id alone.",
+  "description": "Save the reviewed RGB PNG to the workspace and History. This local write has no Anlas cost. Pass request_id + review_sha256 or review_id alone.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -15939,12 +15939,12 @@ Execute one unchanged review on this connection after local approval. Validate a
 
 ### `studio_review_composite_inpaint`
 
-Review only. No changes or external requests. Apply foreground alpha and logical mask, then save one separate local RGB PNG.
+Review only. No changes or external requests. Apply foreground alpha and logical mask, then save one separate local RGB PNG at no Anlas cost.
 
 ```json
 {
   "name": "studio_review_composite_inpaint",
-  "description": "Review only. No changes or external requests. Apply foreground alpha and logical mask, then save one separate local RGB PNG.",
+  "description": "Review only. No changes or external requests. Apply foreground alpha and logical mask, then save one separate local RGB PNG at no Anlas cost.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -16110,12 +16110,12 @@ Review only. No changes or external requests. Apply foreground alpha and logical
 
 ### `studio_execute_composite_inpaint`
 
-Execute one unchanged review on this connection after local approval. Apply foreground alpha and logical mask, then save one separate local RGB PNG.
+Execute one unchanged review on this connection after local approval. Apply foreground alpha and logical mask, then save one separate local RGB PNG at no Anlas cost.
 
 ```json
 {
   "name": "studio_execute_composite_inpaint",
-  "description": "Execute one unchanged review on this connection after local approval. Apply foreground alpha and logical mask, then save one separate local RGB PNG.",
+  "description": "Execute one unchanged review on this connection after local approval. Apply foreground alpha and logical mask, then save one separate local RGB PNG at no Anlas cost.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -16764,7 +16764,7 @@ Review only. No changes or external requests. Generate from a fixed V5 draft wit
         "type": "integer"
       },
       "local_approval_required": {
-        "const": true
+        "const": false
       },
       "images": {
         "type": "array",
@@ -16886,12 +16886,12 @@ Review only. No changes or external requests. Generate from a fixed V5 draft wit
 
 ### `execute_generate_image`
 
-Execute one unchanged review on this connection after local approval. Generate from a fixed V5 draft with optional source, mask, references and camera. Use job_id to check uncertain delivery. Never retry automatically.
+Execute one unchanged review on this connection within the requested quantity and Anlas limits. No separate cost confirmation. Generate from a fixed V5 draft with optional source, mask, references and camera. Use job_id to check uncertain delivery. Never retry automatically.
 
 ```json
 {
   "name": "execute_generate_image",
-  "description": "Execute one unchanged review on this connection after local approval. Generate from a fixed V5 draft with optional source, mask, references and camera. Use job_id to check uncertain delivery. Never retry automatically.",
+  "description": "Execute one unchanged review on this connection within the requested quantity and Anlas limits. No separate cost confirmation. Generate from a fixed V5 draft with optional source, mask, references and camera. Use job_id to check uncertain delivery. Never retry automatically.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -16977,7 +16977,7 @@ Execute one unchanged review on this connection after local approval. Generate f
         "*"
       ],
       "conditions": "Authorized studio session; original operation and model constraints apply.",
-      "approval": "required",
+      "approval": "none",
       "undo": false,
       "external": true,
       "cost": "possible",
@@ -16986,7 +16986,7 @@ Execute one unchanged review on this connection after local approval. Generate f
         "invalid_arguments",
         "permission_denied",
         "unsupported_model",
-        "approval_required",
+        "cost_limit",
         "invalid_result",
         "operation_failed",
         "invalid_request",
@@ -17014,12 +17014,12 @@ Execute one unchanged review on this connection after local approval. Generate f
 
 ### `review_image_operation`
 
-Review only. No changes or external requests. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits are local. Other tools can consume Anlas.
+Review only. No changes or external requests. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits keep the local History write check. Other tools can consume Anlas.
 
 ```json
 {
   "name": "review_image_operation",
-  "description": "Review only. No changes or external requests. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits are local. Other tools can consume Anlas.",
+  "description": "Review only. No changes or external requests. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits keep the local History write check. Other tools can consume Anlas.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -17190,7 +17190,7 @@ Review only. No changes or external requests. Apply one fixed image plan to a wo
         "type": "integer"
       },
       "local_approval_required": {
-        "const": true
+        "type": "boolean"
       },
       "images": {
         "type": "array",
@@ -17312,12 +17312,12 @@ Review only. No changes or external requests. Apply one fixed image plan to a wo
 
 ### `execute_image_operation`
 
-Execute one unchanged review on this connection after local approval. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits are local. Other tools can consume Anlas.
+Execute one unchanged review on this connection within the requested quantity and Anlas limits. No separate cost confirmation. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits keep the local History write check. Other tools can consume Anlas.
 
 ```json
 {
   "name": "execute_image_operation",
-  "description": "Execute one unchanged review on this connection after local approval. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits are local. Other tools can consume Anlas.",
+  "description": "Execute one unchanged review on this connection within the requested quantity and Anlas limits. No separate cost confirmation. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits keep the local History write check. Other tools can consume Anlas.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -17403,7 +17403,7 @@ Execute one unchanged review on this connection after local approval. Apply one 
         "*"
       ],
       "conditions": "Authorized studio session; original operation and model constraints apply.",
-      "approval": "required",
+      "approval": "none",
       "undo": false,
       "external": true,
       "cost": "possible",
@@ -17412,7 +17412,7 @@ Execute one unchanged review on this connection after local approval. Apply one 
         "invalid_arguments",
         "permission_denied",
         "unsupported_model",
-        "approval_required",
+        "cost_limit",
         "invalid_result",
         "operation_failed",
         "invalid_request",

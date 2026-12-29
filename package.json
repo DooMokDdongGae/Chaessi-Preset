@@ -1,7 +1,7 @@
 {
   "name": "chaessi-preset",
   "productName": "Chaessi Preset",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "description": "Generate with NovelAI. Organize and finish with CHAESSI PRESET.",
   "author": "Chaessi Preset",
   "license": "MIT",
@@ -14,7 +14,7 @@
     "test:mcp": "node --test tests/mcp402.test.mjs",
     "electron:dev": "electron .",
     "electron:pack": "electron-builder --dir --config.electronDist=node_modules/electron/dist",
-    "electron:dist": "electron-builder --win portable --config.electronDist=node_modules/electron/dist",
+    "electron:dist": "electron-builder --win dir --x64 --config.electronDist=node_modules/electron/dist --publish never",
     "test:wildcard": "node --test tests/wildcard.test.mjs tests/wildcard-endpoint.test.mjs",
     "test:regression": "node scripts/run-regressions.mjs",
     "test:character-preset-ui": "node scripts/verify-character-preset-categories.mjs",
@@ -91,15 +91,10 @@
     "win": {
       "icon": "assets/branding/chaessi-preset.ico",
       "target": [
-        "dir",
-        "portable"
-      ],
-      "artifactName": "Chaessi-Preset-v${version}-${arch}.${ext}"
+        "dir"
+      ]
     },
-    "portable": {
-      "unpackDirName": true
-    },
-    "buildVersion": "5.0.0.0",
+    "buildVersion": "5.0.1.0",
     "afterPack": "scripts/package-dependencies.cjs"
   },
   "dependencies": {

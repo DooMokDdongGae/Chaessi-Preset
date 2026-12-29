@@ -124,7 +124,7 @@ async function verifyAccess(actor,name,effect) {
 }
 const {approve,confirm} = createApprovals({api,generationStore,verifyAccess});
 // The queue pump can be scheduled by a different operator. Restore the
-// submitting connection (including the approval context) on every turn.
+// submitting connection and its managed access checks on every turn.
 const billingQueue = {
   ...queue,
   submit(actor, key, count, work, policy) {
@@ -156,7 +156,7 @@ function reserveImageTool(actor, preparedId) {
 function getActionEngine() {
   engine ??= import("./src/automation/engine.js").then(({ createEngine }) => createEngine({
     api, queue, reserveImageTool, version: APP_VERSION, rootDir: DATA_ROOT,
-    billing, approve, confirm, verifyAccess, appInstance:endpointInstance,
+    billing, approve, verifyAccess, appInstance:endpointInstance,
     generationStore, referenceLibrary, backgroundLibrary, wildcardStore,
     render: async (...params) => (await import("./src/automation/render.js")).render(...params),
   }));
@@ -921,8 +921,8 @@ async function handleGenerate(body, prepared, signal, previewOnly = false) {
     generation_mask_png:generationMask?.toString("base64") };
   const sequenceLease = await wildcardStore.beginSequence(usedSequentialChoices(wildcardChoices, payload, staged.context?.excluded, resolvedPreset));
   try {
-  if (prepared?.guard) await prepared.guard(payload,multipartAssets);
   const token = tokenProvider.getToken("novelai");
+  if (prepared?.guard) await prepared.guard(payload,multipartAssets,()=>imageTools.pricingEligibility(token,signal));
   const naiResponse = await postNovelAiPayload({ token, payload, multipartAssets, signal });
   if (naiResponse.status !== 200) {
     throw httpError(

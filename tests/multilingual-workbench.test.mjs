@@ -56,7 +56,7 @@ test('All connection, approval and compositing chapters match in both readers wi
   assert.deepEqual(online.map(c => c.id), manualChapters.map(c => c.id));
   assert.deepEqual(online.slice(44), manualChapters.slice(44));
   const [setup, examples, connection, local, team, remote, approval, composite] = manualChapters.slice(44);
-  assert.equal(local.request.ko,'채씨 프리셋에 연결해서 현재 상태를 확인해 줘.');
+  assert.match(local.request.ko,/^채씨 프리셋에 연결해서 현재 상태를 확인해 줘\. .*status 2회만.*직접 요청한.*Anlas.*별도 비용 승인 없이.*무료 조건·비용 상한·수량/);
   for (const locale of ['ko','en','ja']) {
     for (const c of online) {
       assert.equal(c[locale][2].length,c.ko[2].length,c.id+' '+locale);
@@ -80,7 +80,8 @@ test('All connection, approval and compositing chapters match in both readers wi
     assert.doesNotMatch(guide,/\b(?:Start|Update|Restore)\.cmd|검수판|시험판|개발본|review builds?|test builds?|development build|テスト版|検証版|開発版/i);
     assert.ok(approval[locale][2].some(step=>step.includes('38') && step.includes('review_') && step.includes('execute_')));
     assert.ok(setup.links[locale][0][1].endsWith('/releases'));
-    for (const file of ['Chaessi-Preset-v5.0.0-x64.exe','mcp/server.mjs','SHA-256']) assert.ok(setup[locale][2].some(step=>step.includes(file)));
+    for (const file of ['5.0.1','Chaessi Preset.exe','mcp','SHA-256','SHA256SUMS.txt']) assert.ok(setup[locale][2].some(step=>step.includes(file)));
+    assert.ok(manualChapters.some(c=>JSON.stringify(c[locale]).includes('mcp/server.mjs')));
     assert.equal(local.request[locale],labels(locale).first);
     for (const key of ['readOnly','connect','confirm','check','copy','askMuse','request']) assert.ok(local[locale][2].some(step=>step.includes(labels(locale)[key])),locale+' '+key);
     assert.match(local.request[locale],/채씨 프리셋|Chaessi Preset/);

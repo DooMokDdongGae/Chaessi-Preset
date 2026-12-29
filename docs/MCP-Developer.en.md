@@ -8,9 +8,9 @@
 
 ## Connection and permissions
 
-**Chaessi Preset 5.0.0 · MCP 5.0.0**
+**Chaessi Preset 5.0.1 · MCP 5.0.1**
 
-Extract the entire ZIP to a stable folder. Keep the executable, signature files and `mcp` folder together. Keep the existing actor, permissions and path to `mcp/server.mjs`. Do not register a temporary extraction path. Run `Chaessi-Preset-v5.0.0-x64.exe` under the same Windows account.
+The Windows x64 release comes only as a portable folder. Extract the entire ZIP once, then run `Chaessi Preset.exe` directly in `Chaessi-Preset-5.0.1`. Launching the app does not extract it again. Keep the executable together with `resources`, `mcp` and all other files. Keep the same actor, permissions, fixed `mcp/server.mjs` path and Windows account. Never register a temporary path.
 
 The full catalog has 213 calls. Each connection sees its own authorized subset. Call `status` twice on the same connection to check `app_version` and `mcp_version`, then read every page of `tools/list`. Plain `--read-only` lists 72 calls. Additional restrictions can reduce that count.
 
@@ -42,7 +42,10 @@ Success returns matching JSON in the first text block and `structuredContent`, f
 
 - Pass `revision` from `workspace_get` as `expected_revision`. `workspace_batch` applies 1–128 commands in order. Failure rolls back the batch. Undo reverses a successful batch in one step. Reread after conflicts. `preset_apply` loads prompts and cards by default. Set `include_settings` to restore settings too. Save just the prompts with `prompt_only` in `library_create`.
 - Use `generation_preview` for the first image and total ceiling. `raw` skips random groups, Wildcard expansion and automatic quality and UC additions. Preserve weights and spaces and follow the model’s token rules. Send matching conditions, single-use `preview_id`, unique `request_id`, `count` and `max_anlas` to `generation_submit`. Automatic seeds, random choices and sequential selections may change on later images.
-- `image_plan` and `plan_references` give local estimates. `image_prepare` may query the account. `image_run` requires `prepared_id` and a fresh `request_id`. Respect the scope and lifetime of consent for changes, deletion and spending. Stop on denial, expiry or changed conditions.
+- `image_plan` and `plan_references` give local estimates. `image_prepare` may query the account. `image_run` requires `prepared_id` and a fresh `request_id`. Respect the scope and lifetime of consent for saves, changes and deletions. Stop on denial, expiry or changed conditions.
+- When you ask an AI to generate or edit images, your request authorizes the Anlas needed for that work. There is no extra cost prompt, even for the first image, whether the cost is zero or higher. Estimates, actual usage and your balance remain available. Paid operations spend real Anlas. Specify free-only work if needed. The AI must respect your spending and quantity limits and do only what you request.
+- Do not wait for cost approval on `generation_submit`, `image_run`, `execute_generate_image` or `execute_image_operation`. Keep checking reviews, required identifiers such as `prepared_id`, expiry, single use and access. Do not submit if you cannot establish that a free-only or budget limit will be met. Local file writes by `execute_composite_inpaint` and `studio_execute_composite_inpaint` still require save approval. Later generative editing requested by the user needs no additional cost approval.
+- Connecting alone does not request any image work. Shared saves, edits, deletions and settings changes still need app approval. AI clients retain their own permission checks.
 - Poll `job_status` by job ID or `request_id` with backoff until terminal. Use `generation_ids` for partial results. Changing the payload for the same actor and ID is a conflict. Check receipts even after restarting. Do not automatically resend uncertain work. `job_cancel` cannot reverse charges already incurred.
 
 ## Originals and derivatives
@@ -83,7 +86,7 @@ These examples show the request shape only. Plain `--read-only` excludes reviews
 {"name":"execute_edit_prompt_text","arguments":{"request_id":"00000000-0000-4000-8000-000000000000","review_sha256":"0000000000000000000000000000000000000000000000000000000000000000"}}
 ```
 
-3. Check `committed` and `result_sha256`, then read back the preset. After denial, expiry, reconnection or changed content, stop automatic retries. Check the current state and review again if needed. `execute_generate_image` and `execute_image_operation` may incur charges and require explicit approval.
+3. Check `committed` and `result_sha256`, then read back the preset. After denial, expiry, reconnection or changed content, stop automatic retries. Check the current state and review again if needed.
 
 Seven names already exist. These aliases accept the earlier request formats. Keep review and execution in the same family.
 

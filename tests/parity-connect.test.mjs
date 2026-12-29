@@ -247,8 +247,8 @@ test('SDK all seven collisions, immutable review binding, nested preview and one
   assert.equal(planned.result.generation_enabled,false);
 });
 
-test('SDK shared queue rechecks each submitting actor after approval and during a managed disconnect',{timeout:120000},async t=>{
-  const {connect,manage,decisions,decide,calls,release}=await fixture(t,true);
+test('SDK shared queue rechecks each submitting actor before dispatch and after a managed disconnect',{timeout:120000},async t=>{
+  const {connect,manage,decisions,calls,release}=await fixture(t,true);
   const other='River-28';
   const a=await connect(),b=await connect([],other,{CHAESSI_MCP_TOOLS:'workspace_edit,generation_submit,job_status'});
   const edit=(c,base)=>c.call('workspace_edit',{base,params:{width:64,height:64}});
@@ -281,10 +281,11 @@ test('SDK shared queue rechecks each submitting actor after approval and during 
   assert.deepEqual(calls,['QUEUE_A','QUEUE_B']);
   assert.equal(await b.denied('job_status',{id:running.id}),'job_not_found');
   await manage(policy);
-  decide(async()=>{await manage(null,[actor]);return true;});
-  assert.equal(await a.denied('generation_submit',{request_id:'disconnect'}),'permission_denied');
+  assert.deepEqual(decisions,[]);
+  await manage(null,[actor]);
+  assert.equal(await a.denied('generation_submit',{request_id:'disconnect'}),'disconnected');
   assert.deepEqual(await a.list(),[]);
-  assert.equal(decisions.length,4);
+  assert.deepEqual(decisions,[]);
   assert.deepEqual(calls,['QUEUE_A','QUEUE_B']);
   assert.deepEqual((await b.list()).sort(),['generation_submit','job_status','workspace_edit']);
 });

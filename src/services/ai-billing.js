@@ -1,13 +1,13 @@
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {randomUUID,createHash} from 'node:crypto';
+import {approvalScope} from './ai-approval.js';
 import {digest} from './ai-receipts.js';
 import {estimateGeneration} from '../image-tools/contracts.js';
 import {storeError} from './file-store-utils.js';
 
 const ttl = 5*60_000;
 const paidImageTurn = new AsyncLocalStorage();
-// The provider performs an account lookup before the POST. A slow lookup must
-// not let an expired approval cross the actual external dispatch boundary.
+// Check live access again after the account lookup, immediately before POST.
 export async function guardedImageFetch(url,options) {
   const check = paidImageTurn.getStore();
   if (check && options?.method==='POST') await check();
@@ -29,9 +29,9 @@ function verifyCap(amount,cap) {
     stop('cost_limit','The estimated cost exceeds the allowed Anlas amount or cannot be verified.');
 }
 
-function price(payload,body) {
+function price(payload,body,opusAvailable=false) {
   if (payload.parameters.n_samples!==1) stop('invalid_count','Expected one image per turn.');
-  const base = estimateGeneration(payload,{opusAvailable:false,legacyInpaint:body.mode==='inpaint'});
+  const base = estimateGeneration(payload,{opusAvailable,legacyInpaint:body.mode==='inpaint'});
   return base.anlas + 5*(body.precise_references?.length ?? 0);
 }
 
@@ -51,12 +51,22 @@ export function createBilling({queue,confirm,generate,reserveImageTool,imageTool
     if (item?.stopped) stop('generation_cancelled','Job stopped before submission.');
   }
   function validateTime(deadline) {
-    if (!(deadline>now())) stop('approval_expired','Approval or preview expired. Review this operation again.');
+    if (!(deadline>now())) stop('preview_expired','Preview expired. Review this operation again.');
   }
-  function assertTurn(actor,signal,deadline) {
+  function assertTurn(actor,signal) {
     signal.throwIfAborted();
     if (!queue.ownsTurn(actor,signal)) stop('queue_required','Wait for the generation queue.');
-    validateTime(deadline);
+  }
+  async function checkAccess(actor,name) {
+    try { await verifyAccess(actor,name,'paid'); }
+    catch (error) { throw Object.assign(error,{beforeDispatch:true}); }
+  }
+  // Admission consumes a timely plan. A queued batch has no spending approval timer.
+  async function admit(actor,name,item,frozen) {
+    await checkAccess(actor,name);
+    await approvalScope.getStore()?.studioVerify?.();
+    active(frozen);
+    validateTime(item.deadline);
   }
   async function prepare(body,raw) {
     const resolved = await generate({...body,raw},null,new AbortController().signal,true);
@@ -73,7 +83,8 @@ export function createBilling({queue,confirm,generate,reserveImageTool,imageTool
     const max = first.unit*count;
     verifyCap(max,max);
     const revision = verifyRevision?.();
-    const item = {id:randomUUID(),bodyHash:digest(body),raw,first,count:args.count,deadline:now()+ttl,verifyRevision,revision};
+    const item = {id:randomUUID(),bodyHash:digest(body),raw,first,count:args.count,deadline:now()+ttl,
+      verifyRevision,revision,freeEstimate:args.opus_available===true && price(first.payload,body,true)===0};
     reviews.set(actor,item);
     const timer=setTimeout(()=>{
       if (reviews.get(actor)===item) reviews.set(actor,{id:item.id,deadline:item.deadline});
@@ -92,10 +103,9 @@ export function createBilling({queue,confirm,generate,reserveImageTool,imageTool
     for (const [id,p] of plans) if (p.deadline<=now()) plans.delete(id);
     const own = [...plans].filter(([,p])=>p.actor===actor);
     if (own.length>=3) plans.delete(own[0][0]);
-    const {tool,model,cost,request_size,prompt_preview} = result.plan;
+    const {cost} = result.plan;
     const planHash=digest([actor,body,result]);
-    plans.set(result.prepared_id,{actor,deadline:now()+ttl,planHash,cost:cost.anlas,
-      details:{tool,model,request_size,prompt:prompt_preview?.slice(0,250),hash:planHash}});
+    plans.set(result.prepared_id,{actor,deadline:now()+ttl,planHash,cost:cost.anlas});
     result.max_anlas=cost.anlas;
   }
   async function submit(actor,a,snapshot) {
@@ -117,18 +127,21 @@ export function createBilling({queue,confirm,generate,reserveImageTool,imageTool
     if (digest(body)!==bodyHash || (a.raw!==undefined && a.raw!==raw) ||
         (item.count!==undefined && item.count!==count)) changed();
     item.verifyRevision?.();
-    const cost=first.unit*count;
+    // A conditional or paid preview cannot be silently switched to a free quote.
+    const freeOnly=a.max_anlas===0 && item.freeEstimate===true;
+    const unit=freeOnly ? price(first.payload,body,true) : first.unit;
+    const cost=unit*count;
     verifyCap(cost,a.max_anlas ?? cost);
     if (first.camera_input?.needs_review && !a.keep_camera_conflicts)
       stop('camera_review_required','Review camera conflicts first.');
-    const {width,height,seed,steps}=first.payload.parameters;
-    const approved=await confirm({actor,name,effect:'paid',request_id:a.request_id,count,
-      estimated_anlas:cost,max_anlas:cost,expires_at:item.deadline,
-      details:{model:first.payload.model,mode:body.mode,width,height,seed,steps,raw,
-        references:body.precise_references?.length ?? 0,prompt:first.payload.input.slice(0,350),
-        preview_id:item.id,hash:first.request_hash},
-      binding:{bodyHash,fingerprint,raw,revision:item.revision,definitions:first.definitions,request_hash:first.request_hash,choices:first.wildcardChoices}});
-    active(frozen);
+    await admit(actor,name,item,frozen);
+    if (freeOnly) {
+      if (await imageTools?.pricingEligibility()!==true)
+        stop('cost_limit','The free allowance could not be verified.');
+      validateTime(item.deadline);
+    }
+    const estimate={max_anlas:cost,estimated_anlas:cost,
+      review_hash:digest([actor,fingerprint,item.id,bodyHash,raw,item.revision,first.request_hash,first.definitions,first.wildcardChoices,count,cost])};
     if ((!frozen && reviews.get(actor)!==item) || digest(snapshot())!==bodyHash) changed();
     item.verifyRevision?.();
     if (!frozen) {
@@ -137,22 +150,25 @@ export function createBilling({queue,confirm,generate,reserveImageTool,imageTool
     }
     let spent=0;
     return queue.submit(actor,a.request_id,count,async (index,signal)=>{
-      assertTurn(actor,signal,approved.expires_at);
+      assertTurn(actor,signal);
       // The first frame is the exact reviewed request. Repeat turns resolve only
       // the disclosed variable inputs from the same detached editor snapshot.
       const frame = index===0 ? first : await prepare(body,raw);
       if (frame.unit!==first.unit || frame.definitions!==first.definitions) changed();
-      verifyCap(spent+frame.unit,approved.max_anlas);
-      spent+=frame.unit;
-      const guard=async(payload,assets)=>{
-        await verifyAccess(actor,name,'paid');
-        assertTurn(actor,signal,approved.expires_at);
+      verifyCap(spent+unit,cost);
+      spent+=unit;
+      const guard=async(payload,assets,allowance=()=>imageTools.pricingEligibility())=>{
+        if (freeOnly) await checkAccess(actor,name);
+        if (freeOnly && (price(payload,body,true)!==0 || await allowance()!==true))
+          stop('cost_limit','The free allowance could not be verified.');
+        await checkAccess(actor,name);
+        assertTurn(actor,signal);
         if (payloadDigest(payload,assets)!==frame.request_hash || price(payload,body)!==frame.unit) changed();
       };
       return generate({...body,raw,camera_ack:a.keep_camera_conflicts?frame.camera_input?.review_key:undefined},
         {preset:frame.preset,cameraInput:frame.camera_input,wildcardChoices:frame.wildcardChoices,guard,
           definitions:frame.definitions},signal);
-    },{fingerprint,approved});
+    },{fingerprint,estimate});
   }
   async function runImage(actor,a) {
     const name='image_run', fingerprint=digest([name,a]);
@@ -164,29 +180,32 @@ export function createBilling({queue,confirm,generate,reserveImageTool,imageTool
     if (!item || item.actor!==actor) stop('tool_plan_expired','Prepare this operation again.');
     validateTime(item.deadline);
     verifyCap(item.cost,a.max_anlas ?? item.cost);
-    const approved=await confirm({actor,name,effect:'paid',request_id:a.request_id,
-      max_anlas:item.cost,estimated_anlas:item.cost,expires_at:item.deadline,
-      localImage:item.local===true,details:item.details,binding:{fingerprint,plan:item.planHash}});
-    active(frozen);
+    // Canvas and pixel-snap write local History. Keep the existing data-write decision.
+    if (item.local) await confirm({actor,name:'image_local_save',effect:'write',request_id:a.request_id,
+      expires_at:item.deadline,details:item.details,binding:{fingerprint,plan:item.planHash},localImage:true});
+    await admit(actor,name,item,frozen);
+    const estimate={max_anlas:item.cost,estimated_anlas:item.cost,
+      review_hash:digest([actor,fingerprint,item.planHash,item.cost])};
     if (!frozen && plans.get(a.prepared_id)!==item) changed();
     if (!frozen) plans.delete(a.prepared_id);
     const work=frozen ? frozen.work : reserveImageTool(actor,a.prepared_id);
     if (Boolean(work.local)!==Boolean(frozen?.local)) changed();
     return queue.submit(actor,a.request_id,1,async (index,signal)=>{
-      assertTurn(actor,signal,approved.expires_at);
+      assertTurn(actor,signal);
       if (work.local) {
-        await verifyAccess(actor,name,'paid');
-        assertTurn(actor,signal,approved.expires_at);
+        await checkAccess(actor,name);
+        assertTurn(actor,signal);
         return work(index,signal);
       }
+      await checkAccess(actor,name);
       if (item.cost===0 && await imageTools.pricingEligibility()!==true)
         stop('cost_limit','The free allowance could not be verified. Review this operation again.');
-      assertTurn(actor,signal,approved.expires_at);
+      assertTurn(actor,signal);
       return paidImageTurn.run(async()=>{
-        await verifyAccess(actor,name,'paid');
-        assertTurn(actor,signal,approved.expires_at);
+        await checkAccess(actor,name);
+        assertTurn(actor,signal);
       },()=>work(index,signal));
-    },{fingerprint,approved});
+    },{fingerprint,estimate});
   }
   async function freezeImage(body,actor) {
     const {run,plan,payload,assets}=await imageTools.prepare(body,actor,true);

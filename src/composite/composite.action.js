@@ -57,7 +57,7 @@ export const actions=[
     same,object({...output,review_id:id,expires_at:int,images,review:reviewed,request_id:id,review_sha256:sha,
       expires:int,executable:bool,local_approval_required:bool},
       [...Object.keys(output),'review_id','expires_at','review','request_id','review_sha256','expires','executable','local_approval_required']),review),
-  define('execute_composite_inpaint','Save the reviewed RGB PNG to the workspace and History. Pass request_id + review_sha256 or review_id alone.','write',
+  define('execute_composite_inpaint','Save the reviewed RGB PNG to the workspace and History. This local write has no Anlas cost. Pass request_id + review_sha256 or review_id alone.','write',
     {...object({review_id:id,request_id:id,review_sha256:sha}),minProperties:1},receipt,execute,'shared'),
   define('composite_inpaint','Save a same-size RGB composite directly. Effective opacity = foreground alpha × mask brightness × mask alpha. No provider call.','write',
     same,receipt,direct,'shared'),

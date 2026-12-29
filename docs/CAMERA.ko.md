@@ -1,6 +1,6 @@
-# Chaessi Preset 5.0.0
+# Chaessi Preset 5.0.1
 
-[온라인 카메라 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.0/?lang=ko&chapter=camera-absolute)
+[온라인 카메라 도움말](https://doomokddonggae.github.io/Chaessi-Preset/v5.0.1/?lang=ko&chapter=camera-absolute)
 
 ## 첫 생성부터 쓰는 절대 카메라
 

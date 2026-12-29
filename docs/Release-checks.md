@@ -56,8 +56,12 @@ npm run next:verify
 node --test --test-concurrency=1 tests/next-contract*.test.mjs tests/next-docs*.test.mjs tests/parity-*.test.mjs
 ```
 
-## 4 · 5.0.0 ZIP
+## 4 · 5.0.1 ZIP
 
-- 새 폴더에 `Chaessi-Preset-v5.0.0-Windows-x64.zip`을 모두 풀고 `Chaessi-Preset-v5.0.0-x64.exe`와 서명 파일, `mcp/server.mjs`가 함께 있는지 확인합니다. 두 배포 후보의 ZIP SHA-256과 앱·MCP 버전 5.0.0을 대조합니다. 합성 프로필에서 같은 연결로 상태를 두 번 확인하고 전체 213개, 기본 읽기 전용 72개를 이름과 스키마까지 검사합니다.
-- Extract all of `Chaessi-Preset-v5.0.0-Windows-x64.zip` to a fresh folder. Check for `Chaessi-Preset-v5.0.0-x64.exe`, the signature files and `mcp/server.mjs`. Compare the ZIP SHA-256 and both 5.0.0 versions across distribution candidates. In a synthetic profile check status twice per connection, then compare names and schemas for all 213 calls and the 72 visible with plain read-only access.
-- `Chaessi-Preset-v5.0.0-Windows-x64.zip` 全体を新しいフォルダーに展開し、`Chaessi-Preset-v5.0.0-x64.exe`、署名ファイル、`mcp/server.mjs` を確認します。両配布候補で ZIP の SHA-256 とアプリ・MCP のバージョン 5.0.0 を照合します。合成プロファイルで接続ごとに状態を2回取得し、全213件と読み取り専用72件の名前とスキーマを比較します。
+- 새 폴더에 `Chaessi-Preset-v5.0.1-Folder-Windows-x64.zip`을 모두 풀고 `Chaessi Preset.exe`와 서명 파일, `mcp/server.mjs`가 함께 있는지 확인합니다. 두 배포 후보의 ZIP SHA-256과 앱·MCP 버전 5.0.1을 대조합니다. 합성 프로필에서 같은 연결로 상태를 두 번 확인하고 전체 213개, 기본 읽기 전용 72개를 이름과 스키마까지 검사합니다.
+- Extract all of `Chaessi-Preset-v5.0.1-Folder-Windows-x64.zip` to a fresh folder. Check for `Chaessi Preset.exe`, the signature files and `mcp/server.mjs`. Compare the ZIP SHA-256 and both 5.0.1 versions across distribution candidates. In a synthetic profile check status twice per connection, then compare names and schemas for all 213 calls and the 72 visible with plain read-only access.
+- `Chaessi-Preset-v5.0.1-Folder-Windows-x64.zip` 全体を新しいフォルダーに展開し、`Chaessi Preset.exe`、署名ファイル、`mcp/server.mjs` を確認します。両配布候補で ZIP の SHA-256 とアプリ・MCP のバージョン 5.0.1 を照合します。合成プロファイルで接続ごとに状態を2回取得し、全213件と読み取り専用72件の名前とスキーマを比較します。
+
+- 합성 프로필과 모의 응답으로 0 Anlas, 유료, 30장 연속 요청, I2I·인페인트·후처리의 비용 승인 대기 0건을 확인합니다. 예상액·잔액, 사용자 한도, 잔액 부족, 중복 차단, 설정·삭제 승인과 접수 불명 시 재전송 방지를 확인합니다.
+- Use a synthetic profile and mock responses for zero-cost and paid images, a 30-image run, I2I, inpainting and post-processing. Expect no cost prompts or waits. Test estimates, balance, limits, insufficient funds, duplicate protection, settings and deletion approvals, and no retry after uncertain delivery.
+- 合成プロファイルと模擬応答で、無料・有料、30枚連続、I2I、部分修正、後処理で費用承認待ちがないことを確認します。見積もり・残高・上限、残高不足、重複防止、設定変更・削除の承認、受付不明時の再送防止も検証します。

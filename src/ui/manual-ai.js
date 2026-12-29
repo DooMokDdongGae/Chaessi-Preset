@@ -9,28 +9,28 @@ const setup = chapter('startup','startup-v404',
   localized('트레이와 로그인 실행은 각각 선택합니다.','Tray and sign-in settings are independent.','トレイとログイン時の起動を個別に選びます。'),
   ['설치·업데이트와 트레이','Windows x64에서 앱만 쓰려면 AI 연결이나 Node.js 설치가 필요 없습니다. 실제 생성에는 NovelAI 계정과 권한이 필요합니다.',[
     '업데이트 전에는 편집을 저장하고 대기 작업이 끝났는지 확인합니다. 트레이(시계 옆 아이콘 영역)에서도 앱을 완전히 종료하고 현재 데이터 폴더(기본 %APPDATA%\\Chaessi Preset) 전체를 안전한 곳에 복사하세요.',
-    '처음에는 배포 페이지에서 ZIP의 SHA-256을 대조합니다. ZIP 전체를 고정 폴더에 풀고 Chaessi-Preset-v5.0.0-x64.exe를 엽니다. 실행 파일 옆의 검증 파일 4개와 mcp 폴더도 함께 두세요.',
+    '5.0.1부터는 폴더형만 제공합니다. ZIP의 SHA-256을 SHA256SUMS.txt와 대조하고 고정 위치에 한 번만 모두 푸세요. 구성 파일과 mcp 폴더를 함께 두고 Chaessi Preset.exe를 바로 실행하세요. 실행할 때마다 다시 풀지 않습니다.',
     '기존과 같은 Windows 계정에서 프리셋·히스토리·설정을 확인합니다. 자료가 보이지 않으면 저장이나 초기화를 멈추고 앱 종료 후 계정과 데이터 위치를 확인하세요. 이전 버전과 동시에 열지 마세요.',
     '상단 「앱 정보」 → 「실행 설정」에서 「창을 닫아도 트레이에 상주」와 「Windows 로그인 시 백그라운드에서 시작」을 각각 켜거나 끕니다. 기본은 둘 다 꺼짐입니다. 이동·이름 변경 전에는 자동 실행을 끄고 새 위치에서 다시 설정하세요.',
     '앱을 다시 실행하거나 트레이 메뉴에서 「열기」를 누르면 기존 창이 나타납니다. 종료할 때는 트레이에서 「완전 종료」를 선택하세요.',
     '업데이트할 때는 이전 설치 폴더와 AI 연결 설정을 백업하세요. 새 ZIP을 따로 풀고 기존 고정 경로에 새 묶음 전체를 두세요. 파일을 섞지 말고, 문제가 생기면 앱을 완전히 종료하고 이전 묶음 전체를 원래 위치로 복원하세요.'
-  ],'앱과 MCP 모두 5.0.0입니다. 기존 연결 경로와 읽기 권한을 유지하세요. 연결을 점검할 때는 새 대화에서 도구 목록과 상태만 확인하세요.'],
+  ],'앱과 MCP 모두 5.0.1입니다. 기존 연결 경로와 읽기 권한을 유지하세요. 연결을 점검할 때는 새 대화에서 도구 목록과 상태만 확인하세요.'],
   ['Install, update and use the tray','On Windows x64 you can use the app without an AI connection or Node.js. Generation requires NovelAI access.',[
     'Before updating, save edits, wait for queued work and quit the app completely, including the system tray near the clock. Back up the entire current data folder (default %APPDATA%\\Chaessi Preset) to a safe location.',
-    'For a first install, check the ZIP against the SHA-256 on the release page. Extract it in full to a permanent folder. Open Chaessi-Preset-v5.0.0-x64.exe. Keep the four verification files and the mcp folder beside it.',
+    'From 5.0.1, only the portable folder is available. Check the ZIP’s SHA-256 against SHA256SUMS.txt. Extract it once to a fixed location. Keep all files and the mcp folder together. Run Chaessi Preset.exe directly without extracting again.',
     'Use the same Windows account to check presets, History and settings. If anything is missing, avoid saving or resetting. Quit and check the account and data location. Never run both versions together.',
     'In App info → Startup and background, independently toggle Keep running in the tray when the window closes and Start in the background at Windows sign-in. Both start off. Turn startup off before moving or renaming the EXE, then set it again in the new location.',
     'Launch again or choose Open from the tray menu to show the existing window. Choose Quit there to exit completely.',
     'Before updating, back up the installation folder and AI connection settings. Extract the new ZIP separately and replace the whole set at the same path. Keep versions separate. To roll back, quit completely and put the entire previous set back in its original location.'
-  ],'Both the app and MCP are at 5.0.0. Keep the existing registration path and read permissions. Check only the tool list and status in a new conversation.'],
+  ],'Both the app and MCP are at 5.0.1. Keep the existing registration path and read permissions. Check only the tool list and status in a new conversation.'],
   ['導入・更新とトレイ','Windows x64 でアプリだけを使うなら AI 接続や Node.js は不要です。生成には NovelAI の利用権限が必要です。',[
     '更新前に作業を保存し、待機中の処理が終わってから時計付近のトレイも含めて完全に終了します。今のデータフォルダー（既定は %APPDATA%\\Chaessi Preset）全体を安全な場所にコピーします。',
-    '初回は配布ページの SHA-256 と ZIP を照合します。ZIP 全体を固定フォルダーに展開し、Chaessi-Preset-v5.0.0-x64.exe を開きます。検証用ファイル4点と mcp フォルダーも同じ場所に置きます。',
+    '5.0.1 からはフォルダー版のみです。ZIP の SHA-256 を SHA256SUMS.txt と照合し、固定の場所に一度だけすべて展開します。構成ファイルと mcp フォルダーを一緒に保ち、毎回展開し直さずに Chaessi Preset.exe を直接起動します。',
     '同じ Windows アカウントでプリセット・履歴・設定を確認します。見つからなければ保存や初期化をせずに終了し、アカウントと保存場所を確認してください。旧版との同時起動は避けます。',
     '上部の「アプリ情報」→「起動とバックグラウンド」で「ウィンドウを閉じてもトレイに常駐する」と「Windows サインイン時にバックグラウンドで起動する」を個別に切り替えます。初期値は両方オフです。移動や改名前に自動起動を解除し、新しい場所で設定し直します。',
     '再起動操作かトレイの「開く」で既存の画面を表示します。終了時はトレイから「完全に終了」を選びます。',
     '更新前に旧フォルダーと AI 接続設定をバックアップします。新しい ZIP を別の場所に展開し、同じ固定パスで一式を入れ替えます。版を混在させず、問題があれば完全に終了して以前の一式を元の場所に戻します。'
-  ],'アプリと MCP はともに 5.0.0 です。登録先と読み取り権限は維持します。新しい会話でツール一覧と状態だけを確認します。']);
+  ],'アプリと MCP はともに 5.0.1 です。登録先と読み取り権限は維持します。新しい会話でツール一覧と状態だけを確認します。']);
 
 const examples = chapter('ai-examples',null,
   localized('같은 원본에서 나뉜 기존 공개 작업 예입니다. AI 실행 결과가 아닙니다.','Earlier public examples branching from one source, shown to explain possible edits.','同じ原画から分岐した従来の公開例です。AI 連携の実行結果ではありません。'),
@@ -240,7 +240,7 @@ const local = chapter('ai-local','mcp-routes',routes.imageNote,
     '「등록됨 · 응답 대기」는 등록만 확인된 상태입니다. 같은 세션에서 상태 두 번과 도구 목록만 요청하고 「다시 확인」을 누르세요. 「복구 필요」가 뜨면 표시된 경로와 설정부터 확인합니다.',
     '뮤즈를 처음 쓴다면 「뮤즈」를 선택하고 권한을 확인한 뒤 「동의하고 연결」을 누르세요. 「뮤즈에 부탁하기」로 복사한 요청문을 뮤즈에 붙여 넣으세요. 뮤즈에게 이 MCP를 살펴보고 중계기가 없으면 먼저 만들어 연결하고, 있으면 재사용해 달라고 하세요.',
     '「다른 AI」에서는 「연결 요청 복사」를 눌러 사용 중인 AI에 붙여 넣으세요. “Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요.” 지원하는 방식으로 직접 연결하고, 필요할 때만 중계기를 쓰도록 요청하세요.',
-    '기존 설정은 보존하고 설치·외부 공개·추가 권한·비용은 먼저 동의를 받도록 하세요. 연결 확인은 같은 세션에서 도구 목록 한 번과 status 두 번만 요청하세요. 「다른 AI」에서 응답을 직접 본 뒤 「AI 응답을 확인했어요」를 누릅니다.',
+    '기존 설정은 보존하고 설치·외부 공개·추가 권한·연결 서비스 비용은 먼저 동의를 받도록 하세요. 연결 확인은 같은 세션에서 도구 목록 한 번과 status 두 번만 요청하세요. 「다른 AI」에서 응답을 직접 본 뒤 「AI 응답을 확인했어요」를 누릅니다.',
     '다음에는 저장한 연결을 다시 확인하세요. 그만 쓰려면 대상을 확인한 뒤 「연결 해제」를 선택합니다. 여기서 만든 연결만 해제하고 기존 공유 설정은 유지합니다.'
   ],'동의하고 연결하면 선택한 대상의 설정이 바뀔 수 있습니다. 기존 연결을 먼저 확인하세요. 상태 확인을 위해 이미지를 생성하거나 채팅에 계정 키를 보낼 필요는 없습니다.'],
   ['Connect AI and send your first request','Open Connect AI to check existing connections. ChatGPT and Muse show Connected when a response is verified. No new registration or copied request is needed in that case.',[
@@ -249,7 +249,7 @@ const local = chapter('ai-local','mcp-routes',routes.imageNote,
     'Registered · Awaiting response means only the registration has been found. Ask for two status checks and the tool list in one session, then choose Check again. For Repair required, follow the instructions to check the path and settings.',
     'New to Muse? Select Muse, check permissions and choose Agree and connect. Choose Ask Muse and paste the copied request into Muse. Ask it to inspect this MCP, reuse an existing relay or, if none exists, create one before connecting.',
     'For Another AI, choose Copy connection request and paste it into the AI you use. “Please review Chaessi Preset MCP and connect it using a method that works in my environment.” Ask it to connect directly if supported and use a relay only if needed.',
-    'Keep current settings. Require consent before installation, public access, extra permissions or charges. In one session request only the tool list once and status twice. For Another AI, select I saw the reply only after seeing its response.',
+    'Keep current settings. Require consent before installation, public access, extra permissions or connection charges. In one session request only the tool list once and status twice. For Another AI, select I saw the reply only after seeing its response.',
     'Recheck the saved connection next time. To stop using it, confirm the target and choose Disconnect. Only the connection made here is removed. Existing shared settings stay intact.'
   ],'Agreeing to connect can change settings for the selected client. Check for an existing connection first. Checking status requires neither image generation nor a key in chat.'],
   ['AI 接続と最初の依頼','「AI 接続」を開くと既存の接続を確認します。ChatGPT とミューズで応答を確認できると「接続済み」と表示されます。その場合、再登録や依頼文のコピーは不要です。',[
@@ -258,7 +258,7 @@ const local = chapter('ai-local','mcp-routes',routes.imageNote,
     '「登録済み · 応答待ち」は登録だけが確認できた状態です。同じセッションで状態確認を2回とツール一覧を依頼し、「再確認」を押します。「復旧が必要です」と表示されたらパスと設定を確認します。',
     'ミューズ（Muse）を初めて使う場合は「ミューズ」を選び、権限を確認して「同意して接続」を押します。「ミューズに依頼」でコピーした文をミューズに貼り付けます。MCP を調べ、中継がなければ先に作って接続し、あれば再利用するよう頼みます。',
     '「その他の AI」では「接続依頼をコピー」を押し、使っている AI に貼り付けます。「Chaessi Preset MCP を調べて、私の環境に合う方法で接続してください。」対応していれば直接接続し、必要な場合だけ中継を使うよう依頼します。',
-    '既存の設定を保ち、インストール・外部公開・権限追加・費用には事前の同意を求めます。接続確認は同じセッションでツール一覧を1回、status を2回だけ依頼します。「その他の AI」では応答を見てから「返答を確認しました」を押します。',
+    '既存の設定を保ち、インストール・外部公開・権限追加・接続サービスの費用には事前の同意を求めます。接続確認は同じセッションでツール一覧を1回、status を2回だけ依頼します。「その他の AI」では応答を見てから「返答を確認しました」を押します。',
     '次回は保存した接続を再確認します。使い終えたら対象を確認して接続を解除します。ここで作成した接続のみを解除し、既存の共有設定は維持します。'
   ],'接続に同意すると、選択した接続先の設定が変わることがあります。先に既存の接続を確認してください。状態確認のために画像を生成したりキーをチャットに送ったりする必要はありません。']);
 local.request = Object.fromEntries(langs.map(l => [l,labels(l).first]));
@@ -327,9 +327,9 @@ const remote = chapter('ai-remote','mcp-routes',routes.imageNote,
   "情報の保護 — 未認証のアクセスを遮断し、必要なツールだけを許可します。PC やアプリを直接公開せず、接続先と認証情報を管理し、NovelAI トークンはアプリ内だけに保存します。ローカル接続でも画像やプロンプトがクラウドで処理される場合があります。OS の任意コマンド実行権限は不要です。アプリは外部サーバーを運営せず、安全性も保証しません。"
 ]);
 remote.request = localized(
-"Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요. 아래 안내와 도구 명세를 읽고 사용 가능한 연결 방식을 확인해 주세요. 뮤즈라면 기존 중계기를 재사용하고, 없으면 먼저 만들어 연결해 주세요. 다른 AI라면 가능할 때 직접 연결하고 필요할 때만 중계기를 사용해 주세요. 기존 설정과 자료를 보존하고 인증정보는 공개하지 마세요. 설치·가입·외부 공개·추가 권한·비용이 필요하면 먼저 설명하고 제 동의를 기다려 주세요. 연결 확인은 같은 세션에서 도구 목록(tools/list) 한 번과 status 두 번만 수행해 주세요. 프리셋 조회, 이미지 생성, 자료 변경은 하지 마세요. 연결 결과와 제가 할 일만 알려 주세요.",
-"Please review Chaessi Preset MCP and connect it using a method that works in my environment. Read the guide and tool specifications below and check which connections you support. If you are Muse, reuse my existing relay or create one first if I have none. For any other AI, connect directly when supported and use a relay only if necessary. Preserve my settings and data. Keep credentials private. Explain any installation, signup, public access, extra permissions or costs and wait for my consent before proceeding. To verify the connection, request only the tool list (tools/list) once and status twice in the same session. Do not read presets, generate images or change my data. Tell me whether it worked and what I need to do next.",
-"Chaessi Preset MCP を調べて、私の環境に合う方法で接続してください。下記のガイドとツール仕様を読み、対応する接続方法を確認してください。ミューズなら既存の中継を再利用し、なければ先に作って接続してください。他の AI なら可能な限り直接接続し、必要な場合だけ中継を使ってください。既存の設定とデータを保ち、認証情報を公開しないでください。インストール、登録、外部公開、権限追加、費用が必要な場合は先に説明し、私の同意を待ってください。接続確認は同じセッションでツール一覧（tools/list）を1回、status を2回だけ実行してください。プリセットの照会、画像生成、データ変更はしないでください。接続結果と私が行うことだけを教えてください。");
+"Chaessi Preset MCP를 살펴보고 제 환경에 맞게 연결해 주세요. 아래 안내와 도구 명세를 읽고 사용 가능한 연결 방식을 확인해 주세요. 뮤즈라면 기존 중계기를 재사용하고, 없으면 먼저 만들어 연결해 주세요. 다른 AI라면 가능할 때 직접 연결하고 필요할 때만 중계기를 사용해 주세요. 기존 설정과 자료를 보존하고 인증정보는 공개하지 마세요. 설치·가입·외부 공개·추가 권한·연결 서비스 비용이 필요하면 먼저 설명하고 제 동의를 기다려 주세요. 연결 확인은 같은 세션에서 도구 목록(tools/list) 한 번과 status 두 번만 수행해 주세요. 프리셋 조회, 이미지 생성, 자료 변경은 하지 마세요. 연결 결과와 제가 할 일만 알려 주세요. 앞으로 제가 직접 요청한 이미지 생성·편집에 필요한 Anlas는 별도 비용 승인 없이 사용해 주세요. 무료 조건·비용 상한·수량을 지키고 요청 밖의 작업은 하지 마세요.",
+"Please review Chaessi Preset MCP and connect it using a method that works in my environment. Read the guide and tool specifications below and check which connections you support. If you are Muse, reuse my existing relay or create one first if I have none. For any other AI, connect directly when supported and use a relay only if necessary. Preserve my settings and data. Keep credentials private. Explain any installation, signup, public access, extra permissions or connection costs and wait for my consent before proceeding. To verify the connection, request only the tool list (tools/list) once and status twice in the same session. Do not read presets, generate images or change my data. Tell me whether it worked and what I need to do next. For image generation or editing I explicitly request later, use the necessary Anlas without asking again about cost. Respect any free-only, spending and quantity limits. Do only what I request.",
+"Chaessi Preset MCP を調べて、私の環境に合う方法で接続してください。下記のガイドとツール仕様を読み、対応する接続方法を確認してください。ミューズなら既存の中継を再利用し、なければ先に作って接続してください。他の AI なら可能な限り直接接続し、必要な場合だけ中継を使ってください。既存の設定とデータを保ち、認証情報を公開しないでください。インストール、登録、外部公開、権限追加、接続サービスの費用が必要な場合は先に説明し、私の同意を待ってください。接続確認は同じセッションでツール一覧（tools/list）を1回、status を2回だけ実行してください。プリセットの照会、画像生成、データ変更はしないでください。接続結果と私が行うことだけを教えてください。 今後、私が明示的に依頼した画像生成・編集に必要な Anlas は、費用の再確認なしで使用してください。無料限定・予算上限・枚数の指定を守り、依頼の範囲を超えないでください。");
 
 for (const [i,l] of langs.entries()) {
   setup[l][2].push([

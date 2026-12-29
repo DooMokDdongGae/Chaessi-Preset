@@ -4,14 +4,14 @@
 
 Choose one target in **Connect AI**. You can edit without AI. Check the path and permissions of any existing connection first.
 
-Extract the entire ZIP to a stable folder. Keep the executable, signature files and `mcp` folder together. Keep the existing actor, permissions and path to `mcp/server.mjs`. Do not register a temporary extraction path. Run `Chaessi-Preset-v5.0.0-x64.exe` under the same Windows account.
+The Windows x64 release comes only as a portable folder. Extract the entire ZIP once, then run `Chaessi Preset.exe` directly in `Chaessi-Preset-5.0.1`. Launching the app does not extract it again. Keep the executable together with `resources`, `mcp` and all other files. Keep the same actor, permissions, fixed `mcp/server.mjs` path and Windows account. Never register a temporary path.
 
 ### ChatGPT desktop
 
 1. Use an existing registration first. The fix improves detection of Microsoft Store installations of ChatGPT desktop during initial setup. For a new registration, review access, choose **Allow reading only** for lookup and select **Agree and connect**. Register once if ChatGPT and Codex share settings. Keep any same-name entry for a different app intact.
 2. If prompted, fully quit and reopen ChatGPT desktop after setup. Select **Copy first request**, paste it in local Work and send it yourself. If copying fails, select this sentence.
 
-> Connect to Chaessi Preset and check its current status.
+> Connect to Chaessi Preset and check its current status. For now, list the tools once and call status twice. Do not generate or change anything. For image generation or editing I explicitly request later, use the necessary Anlas without asking again about cost. Respect any free-only, spending and quantity limits. Do only what I request.
 
 3. Registration alone shows **Registered · Awaiting response**. A valid response changes this to **Connected** immediately, with no confirmation click. A web session cannot verify a local registration.
 
@@ -19,7 +19,7 @@ Extract the entire ZIP to a stable folder. Keep the executable, signature files 
 
 In **Connect AI**, choose the AI you use. Paste the copied request into that AI’s chat and send it.
 
-> Please review the Chaessi Preset MCP server and connect it for my setup. Keep my existing settings and permissions. Explain why and get my approval before installing anything, signing up, enabling external or public access, adding permissions or incurring costs.
+> Please review the Chaessi Preset MCP server and connect it for my setup. Keep my existing settings and permissions. Explain why and get my approval before installing anything, signing up, enabling external or public access, adding permissions or incurring connection service costs. For image generation or editing I explicitly request later, use the necessary Anlas without asking again about cost. Respect any free-only, spending and quantity limits. Do only what I request.
 
 - **Muse** → **Ask Muse**. If you don’t have a relay yet, ask Muse to create one first and use it to connect. If you already have a relay, ask Muse to reuse it.
 - **Another AI** → **Copy connection request**. Ask your AI to check which methods it supports, connect directly if possible and use a relay only if needed.
@@ -32,13 +32,15 @@ You can ask the AI to check display language, tray behavior and sign-in startup 
 
 The app assigns an actor ID. The same ID shares an editor. Distinct IDs have independent drafts. Display names do not authenticate anyone. Saved presets, libraries, History and the queue are shared. User requests take priority after the current image, then AI actors take turns one image at a time.
 
-Allowed prompts and images may reach external services. Connecting does not approve changes, deletion or paid work. Check the proposed action, count, Anlas ceiling and expiry before agreeing. Even after disconnecting, submitted work may incur charges. Revoke external access to any relay too. For uncertain delivery, check History and job status before taking further action, even after restart.
+Allowed prompts and images may reach external services. Connecting alone does not request any image work. Shared saves, edits, deletions and settings changes still need app approval. AI clients retain their own permission checks. Even after disconnecting, submitted work may incur charges. Revoke external access to any relay too. For uncertain delivery, check History and job status before taking further action, even after restart.
+
+When you ask an AI to generate or edit images, your request authorizes the Anlas needed for that work. There is no extra cost prompt, even for the first image, whether the cost is zero or higher. Estimates, actual usage and your balance remain available. Paid operations spend real Anlas. Specify free-only work if needed. The AI must respect your spending and quantity limits and do only what you request.
 
 [Connect AI](MCP.en.md) · [Developer guide](MCP-Developer.en.md) · [Update and recovery](UPDATING.en.md)
 
 ## Describe the result you want
 
-AI can discover and combine tools. Results depend on client permissions, policy and image support. Review costs before authorizing work.
+AI can discover and combine tools. Results depend on client permissions, policy and image support. State your spending limit when requesting image work.
 
 1. Match a saved style and character. Suggest three moods by changing only the outfit.
 2. Find yesterday’s scene and change just the background, keeping its model and seed.

@@ -219,8 +219,7 @@ test('hidden Electron renderer + two SDK streams + local image, library, mask an
   const reviews=await app.evaluate(()=>globalThis.imageTestReviews);
   assert.equal(reviews.filter(r=>!r.approved).length,1);
   assert.equal(new Set(reviews.map(r=>r.digest)).size,reviews.length);
-  assert.equal(reviews.filter(r=>r.name==='generation_submit' && r.approved).length,1);
-  assert.equal(reviews.filter(r=>r.name==='image_run' && r.approved).length,13);
+  assert.deepEqual(reviews.filter(r=>['generation_submit','image_run'].includes(r.name)),[]);
   t.diagnostic('Isolated approval dialogs: '+reviews.length+' (one rejected, remaining approved)');
   assert.equal(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().some(w=>w.isVisible())),false);
 });

@@ -139,7 +139,7 @@ export const mediaOperations=[
     [...workspace,'image_local_save','image_canvas','pixel_snap'],localEdit,historyEdit,'shared'),
   reviewed('prepare_inpaint_mask','Validate a painted selection and save its padded, block-aligned generation mask.',
     [...workspace,'prepare_inpaint_mask','workspace_export'],inpaint),
-  reviewed('composite_inpaint','Apply foreground alpha and logical mask, then save one separate local RGB PNG.',
+  reviewed('composite_inpaint','Apply foreground alpha and logical mask, then save one separate local RGB PNG at no Anlas cost.',
     [...workspace,'review_composite_inpaint','execute_composite_inpaint','workspace_export'],composite),
   {name:'view_workspace',description:'Display an opaque metadata-free preview of a workspace PNG, up to 512 px.',
     effect:'read',scope:'actor',requires:workspace,

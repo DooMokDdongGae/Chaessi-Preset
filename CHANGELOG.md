@@ -1,3 +1,24 @@
+# Chaessi Preset v5.0.1 · Chaessi Preset MCP v5.0.1
+
+[Chaessi-Preset-v5.0.1-Folder-Windows-x64.zip](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.1/Chaessi-Preset-v5.0.1-Folder-Windows-x64.zip) · [SHA256SUMS.txt](https://github.com/DooMokDdongGae/Chaessi-Preset/releases/download/v5.0.1/SHA256SUMS.txt)
+
+## [한국어](README.ko.md)
+
+- **AI 이미지 작업 비용** — AI에 직접 요청한 이미지 생성·편집은 필요한 Anlas 사용에 동의한 것으로 처리합니다. 첫 장부터 0 Anlas 작업과 유료 작업 모두 비용을 다시 묻지 않습니다. 예상 비용과 실제 사용량, 잔액은 계속 확인할 수 있습니다. 유료 작업에는 실제 Anlas가 들므로 무료 작업만 원하면 명시하세요. AI는 무료 조건, 비용 상한과 수량을 지키고 요청 밖의 작업은 하지 않아야 합니다.
+- **폴더형 포터블** — Windows x64용은 폴더형 포터블로만 제공합니다. ZIP 전체를 원하는 위치에 한 번만 풀고 `Chaessi-Preset-5.0.1` 폴더의 `Chaessi Preset.exe`를 직접 실행하세요. 실행할 때마다 압축을 다시 풀지 않습니다. 실행 파일만 옮기지 말고 `resources`, `mcp`와 나머지 구성 파일을 함께 두세요.
+
+## [English](README.en.md)
+
+- **AI image costs** — When you ask an AI to generate or edit images, your request authorizes the Anlas needed for that work. There is no extra cost prompt, even for the first image, whether the cost is zero or higher. Estimates, actual usage and your balance remain available. Paid operations spend real Anlas. Specify free-only work if needed. The AI must respect your spending and quantity limits and do only what you request.
+- **Portable folder** — The Windows x64 release comes only as a portable folder. Extract the entire ZIP once, then run `Chaessi Preset.exe` directly in `Chaessi-Preset-5.0.1`. Launching the app does not extract it again. Keep the executable together with `resources`, `mcp` and all other files.
+
+## [日本語](README.ja.md)
+
+- **AI の画像処理費用** — AI に画像生成や編集を直接依頼すると、その作業に必要な Anlas の使用に同意したものとして扱います。0 Anlas の処理も有料の処理も、1枚目から費用の再確認はありません。見積もり、実際の消費量、残高は引き続き確認できます。有料処理では実際に Anlas を消費します。無料の作業だけを希望する場合は明示してください。AI は無料条件・上限額・枚数を守り、依頼の範囲内でのみ作業します。
+- **フォルダー版** — Windows x64 版はフォルダー型ポータブルのみです。ZIP 全体を任意の場所に一度だけ展開し、`Chaessi-Preset-5.0.1` 内の `Chaessi Preset.exe` を直接起動してください。起動のたびに再展開する必要はありません。実行ファイルだけを移動せず、`resources`、`mcp`、ほかの構成ファイルと一緒に保管してください。
+
+---
+
 # Chaessi Preset v5.0.0 · Chaessi Preset MCP v5.0.0
 
 ## [한국어](README.ko.md)

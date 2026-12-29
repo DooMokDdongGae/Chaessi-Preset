@@ -57,7 +57,7 @@ export function adapt(group,tuples,handler){
     const persistent=scope==='shared'&&['write','delete'].includes(effect);
     return {name,description,effect,version:'1',models:['*'],scope,
       conditions:'V5 workspace; operation-specific model, mode and asset checks are applied before use.',
-      approval:persistent||effect==='paid'?'required':'none',
+      approval:persistent?'required':'none',
       undo:draft.test(name),destructive:destructive.has(name),
       inputSchema:{type:'object',properties,required,additionalProperties:false},
       outputSchema:resultSchema(name,group),source:group,

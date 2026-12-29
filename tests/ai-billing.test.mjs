@@ -25,10 +25,32 @@ async function until(check) {
   }
   assert.fail('Timed out waiting for test job');
 }
-async function launch(t,root) {
+// Extend the offline fixture only. Every other URL is handled by the network-denying test provider.
+const balanceFixture=`
+  const offline=globalThis.fetch;
+  let balance=100;
+  globalThis.fetch=async(url,options)=>{
+    if(String(url)==='https://image.novelai.net/user/data'){
+      const account=await (await offline(url,options)).json();
+      account.subscription.trainingStepsLeft.fixedTrainingStepsLeft=balance;
+      return Response.json(account);
+    }
+    if(String(url).endsWith('/ai/generate-image-stream')){
+      const p=JSON.parse(await options.body.get('request').text());
+      if(p.input.includes('LOW_BALANCE')){
+        process.send({channel:'synthetic-provider',tag:'insufficient'});
+        return new Response('Insufficient Anlas',{status:402});
+      }
+    }
+    if(String(url).endsWith('/ai/upscale'))balance--;
+    return offline(url,options);
+  };
+`;
+async function launch(t,root,trackBalance=false) {
   const child=fork(new URL('../server.mjs',import.meta.url),[],{
-    silent:true,windowsHide:true,execArgv:['--import',new URL('queue402-provider.mjs',import.meta.url).href],
-    env:{SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,PORT:'0',TEMP:root,TMP:root,
+    silent:true,windowsHide:true,execArgv:['--import',new URL('queue402-provider.mjs',import.meta.url).href,
+      ...(trackBalance?['--import','data:text/javascript,'+encodeURIComponent(balanceFixture)]:[])],
+    env:{SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,PORT:'0',TEMP:root,TMP:root,USERPROFILE:root,APPDATA:root,LOCALAPPDATA:root,HOME:root,
       CHAESSI_ELECTRON_SERVER:'1',CHAESSI_PRIVATE_TEST_PROFILE:root,CHAESSI_USER_DATA_DIR:root,
       NAI_ACCESS_TOKEN:'synthetic-queue-fixture'},
   });
@@ -92,25 +114,91 @@ test('application approval binds a single request and refuses denial, changed ta
   assert.equal(new Set(checks.map(r=>r.digest)).size,4);
 });
 
-test('queue rejects expired approvals and payload drift before dispatch',async()=>{
+test('review expiry stops admission only and payload drift still stops dispatch',async()=>{
   let clock=1,network=0,mutate=false;
   const queue=createWorkQueue();
-  const {confirm}=createApprovals({now:()=>clock,decide:async()=>true});
+  const confirm=()=>assert.fail('Unexpected spending decision');
   const payload={model:'nai-diffusion-5-full',input:'synthetic',parameters:{seed:19,width:64,height:64,steps:23,n_samples:1}};
   const billing=createBilling({queue,confirm,now:()=>clock,generate:async(body,prepared)=>{
     if (!prepared) return {payload,preset:{params:{}},request_hash:payloadDigest(payload,{})};
     await prepared.guard(mutate?{...payload,input:'changed'}:payload,{});
-    network++;
+    return {generation:{id:String(++network)}};
   }});
   const snapshot=()=>({mode:'text-to-image'});
-  for (const [request_id,type] of [['late','approval_expired'],['drift','preview_changed']]) {
-    const job=await billing.submit('actor',{request_id},snapshot);
-    if (request_id==='late') clock+=300001;
-    else mutate=true;
-    await until(()=>queue.get('actor',job.id).status==='failed');
-    assert.equal(queue.get('actor',job.id).error.type,type);
+  const preview=await billing.review('actor',{},snapshot());
+  clock+=300001;
+  await assert.rejects(billing.submit('actor',{preview_id:preview.preview_id,request_id:'late'},snapshot),{type:'preview_expired'});
+  const next=await billing.review('actor',{count:30},snapshot());
+  const job=await billing.submit('actor',{request_id:'batch',preview_id:next.preview_id,count:30},snapshot);
+  clock+=300001;
+  await until(()=>queue.get('actor',job.id).status==='completed');
+  assert.equal(network,30);
+  mutate=true;
+  const drift=await billing.submit('actor',{request_id:'drift'},snapshot);
+  await until(()=>queue.get('actor',drift.id).status==='failed');
+  assert.equal(queue.get('actor',drift.id).error.type,'preview_changed');
+  assert.equal(network,30);
+});
+
+test('501 · 30 requested images, free and paid costs, balance, rejection and uncertain delivery without cost IPC',async t=>{
+  const app=await launch(t,await profile(t),true);
+  const {call,raw,done,reviews,calls}=app;
+  app.state.allow=false;
+  const edit=(base,params={})=>call('workspace_edit',{base,params:{width:64,height:64,seed:321,qualityPreset:'none',ucPreset:4,...params}});
+  await edit('batch');
+  const status=await call('status');
+  for(const name of ['generation_submit','image_run','execute_generate_image','execute_image_operation']){
+    assert.ok(status.tools.includes(name));
+    assert.ok(!status.approval_required.includes(name));
   }
-  assert.equal(network,0);
+  for(const name of ['library_delete','desktop_edit','execute_composite_inpaint','studio_execute_composite_inpaint'])
+    assert.ok(status.approval_required.includes(name),name);
+  const usage=await call('account_usage');
+  assert.equal(usage.anlas_balance,100);assert.equal(usage.stamina_percent,80);
+  const zero=await call('generation_preview',{opus_available:true});
+  assert.equal(zero.cost.anlas,0);
+  const free=await done(await call('generation_submit',{request_id:'free',max_anlas:0,preview_id:zero.preview_id}));
+  assert.equal(free.status,'completed');assert.equal(free.estimated_anlas,0);
+  assert.equal(calls.length,1);
+  await edit('batch',{steps:31});
+  const review=await call('generation_preview',{count:30});
+  const args={preview_id:review.preview_id,request_id:'batch30',count:30,max_anlas:review.max_anlas};
+  assert.ok(review.cost.anlas>0);
+  assert.equal(review.max_anlas,30*review.cost.anlas);
+  assert.equal((await raw('generation_submit',{...args,max_anlas:0})).error.type,'cost_limit');
+  const receipt=await done(await call('generation_submit',args));
+  assert.equal(receipt.status,'completed',JSON.stringify(receipt.error));
+  assert.equal(receipt.completed,30);
+  assert.equal(new Set(receipt.generation_ids).size,30);
+  assert.equal(receipt.estimated_anlas,args.max_anlas);
+  assert.deepEqual(await call('generation_submit',args),receipt);
+  assert.equal(calls.length,31);
+  const data=encodeRgbPng(Buffer.alloc(64*64*3,180),64,64).toString('base64');
+  const prices=[];
+  for(const tool of ['upscale','lineart','bg-removal']){
+    const plan=await call('image_prepare',{tool,data});
+    const job=await done(await call('image_run',{prepared_id:plan.prepared_id,request_id:tool,max_anlas:plan.max_anlas}));
+    assert.equal(job.status,'completed',JSON.stringify(job.error));
+    assert.equal(job.estimated_anlas,plan.max_anlas);
+    assert.equal(job.actual_anlas,tool==='upscale'?1:0);
+    prices.push(job.estimated_anlas);
+  }
+  assert.equal(prices[1],0);assert.ok(prices[0]>0&&prices[2]>prices[0]);
+  assert.equal((await call('account_usage')).anlas_balance,99);
+  await edit('LOW_BALANCE');
+  const failed=await done(await call('generation_submit',{request_id:'insufficient'}));
+  assert.equal(failed.status,'failed');
+  assert.equal(failed.error.type,'novelai_request_failed');
+  assert.equal(failed.automatic_retry,false);
+  assert.deepEqual(await call('generation_submit',{request_id:'insufficient'}),failed);
+  assert.equal(calls.filter(c=>c.tag==='insufficient').length,1);
+  await edit('QUEUE_FAIL');
+  const interrupted=await done(await call('generation_submit',{request_id:'uncertain'}));
+  assert.equal(interrupted.delivery_unknown,true);
+  assert.deepEqual(await call('generation_submit',{request_id:'uncertain'}),interrupted);
+  assert.equal(calls.filter(c=>c.tag==='QUEUE_FAIL').length,1);
+  assert.equal(reviews.length,0);
+  t.diagnostic(JSON.stringify({costIPC:reviews.length,completed:receipt.completed,estimate:receipt.estimated_anlas,prices,free:free.estimated_anlas}));
 });
 
 test('unreadable durable receipt blocks new AI work and keeps direct UI generation available',async t=>{
@@ -149,21 +237,22 @@ test('random text, automatic seed, sequential turns and raw text match the actua
   const submit={preview_id:p.preview_id,request_id:'batch',count:2,max_anlas:p.max_anlas};
   const send=data=>raw('generation_submit',{...submit,...data});
   assert.equal((await send({count:3})).error.type,'preview_changed');
-  assert.equal((await send({max_anlas:0})).error.type,'cost_limit');
+  assert.equal((await send({max_anlas:p.max_anlas-1})).error.type,'cost_limit');
   assert.equal((await raw('generation_submit',submit,'other')).error.type,'preview_expired');
   assert.equal((await send({approved:true})).ok,false);
   state.allow=false;
-  assert.equal((await send({})).error.type,'approval_denied');
+  const decisionCount=reviews.length;
   assert.equal(await index(),0);
   assert.equal(calls.length,0);
-  state.allow=true;
   const [a,b]=await Promise.all([call('generation_submit',submit),call('generation_submit',submit)]);
   assert.equal(a.id,b.id);
   const completed=await done(a);
   assert.equal(completed.status,'completed',JSON.stringify(completed.error));
   assert.equal(completed.completed,2);
   assert.equal(completed.max_anlas,p.max_anlas);
-  assert.equal(completed.review_hash,reviews.at(-1).digest);
+  assert.match(completed.review_hash,/^[0-9a-f]{64}$/);
+  assert.ok(!('approval_id' in completed)&&!('expires_at' in completed));
+  assert.equal(reviews.length,decisionCount);
   assert.deepEqual(calls[0].payload,p.payload);
   assert.match(calls[0].payload.input,/red/);
   assert.match(calls[1].payload.input,/blue/);
@@ -219,7 +308,7 @@ test('durable receipts survive both completed and interrupted delivery without r
   assert.equal(b.reviews.length,0);
 });
 
-test('image plan requires the correct actor, estimated cap, consent and unique request',async t=>{
+test('image plan requires the correct actor, estimated cap and unique request without a cost decision',async t=>{
   const root=await profile(t), app=await launch(t,root);
   const data=encodeRgbPng(Buffer.alloc(64*64*3,140),64,64).toString('base64');
   const plan=await app.call('image_prepare',{tool:'upscale',data});
@@ -228,10 +317,9 @@ test('image plan requires the correct actor, estimated cap, consent and unique r
   assert.equal((await app.raw('image_run',args,'other')).error.type,'tool_plan_expired');
   assert.equal((await app.raw('image_run',{...args,max_anlas:0})).error.type,'cost_limit');
   app.state.allow=false;
-  assert.equal((await app.raw('image_run',args)).error.type,'approval_denied');
   assert.equal(app.calls.length,0);
-  app.state.allow=true;
   const job=await app.call('image_run',args);
+  assert.equal(app.reviews.length,0);
   const receipt=await app.done(job);
   assert.equal(receipt.status,'completed',JSON.stringify(receipt.error));
   assert.equal(receipt.actual_anlas,0);
@@ -258,6 +346,7 @@ test('inpaint review binds the padded mask PNG and exact V5 payload before exter
   const result=await app.done(job);
   assert.equal(result.status,'completed',JSON.stringify(result.error));
   assert.equal(app.calls.length,1);
+  assert.equal(app.reviews.length,0);
   assert.equal(app.calls[0].mask,preview.generation_mask_png);
   assert.deepEqual(app.calls[0].payload,preview.payload);
 });
@@ -285,17 +374,15 @@ test('persistent deletion requires current target consent and rejects reusing a 
   assert.equal(app.calls.length,0);
 });
 
-test('revoking a connection while the decision is pending prevents admission',async t=>{
+test('revoking a connection after review prevents admission even without a cost dialog',async t=>{
   const root=await profile(t);
   const app=await launch(t,root);
   await app.call('workspace_edit',{base:'test',params:{width:64,height:64}});
-  app.state.allow='hold';
-  const pending=app.raw('generation_submit',{request_id:'disconnect'});
-  const event=await until(()=>app.reviews[0]);
+  const {preview_id}=await app.call('generation_preview');
   await writeFile(path.join(root,'ai-connections.json'),JSON.stringify({format:1,targets:{},blocked:['artist']}));
-  app.child.send({channel:'ai-approval-result',id:event.id,digest:event.digest,approved:true});
-  assert.equal((await pending).error.type,'permission_denied');
-  assert.equal(app.calls.length,0);
+  const denied=await app.raw('generation_submit',{request_id:'disconnect',preview_id});
+  assert.equal(denied.error.type,'disconnected');
+  assert.equal(app.calls.length+app.reviews.length,0);
 });
 
 
@@ -304,8 +391,8 @@ test('desktop confirmation defaults to deny, localizes the decision and returns 
   const sent=[];
   const child={connected:true,send:reply=>sent.push(reply)};
   for (const [locale,button] of [['ko-KR','거절'],['en-US','Deny'],['ja-JP','拒否']]) {
-    const review={actor:'artist',name:'generation_submit',id:locale,digest:'abc',request_id:'one',
-      expires_at:Date.now()+30000,count:2,max_anlas:60,effect:'paid',details:{prompt:'test'}};
+    const review={actor:'artist',name:'library_delete',id:locale,digest:'abc',request_id:'one',
+      expires_at:Date.now()+30000,count:2,effect:'delete',details:{name:'test'}};
     let view;
     const host={app:{getLocale:()=>locale},dialog:{showMessageBox:async options=>{
       view=options;
@@ -315,7 +402,9 @@ test('desktop confirmation defaults to deny, localizes the decision and returns 
     assert.equal(view.defaultId,0);
     assert.equal(view.cancelId,0);
     assert.equal(view.buttons[0],button);
-    assert.match(view.detail,/60 Anlas/);
+    assert.doesNotMatch(view.detail,/Anlas/);
+    await showApproval(child,{...review,effect:'paid'}, {app:host.app,dialog:{showMessageBox:()=>assert.fail('cost dialog')}});
+    assert.equal(sent.at(-1).approved,false);
     assert.deepEqual(sent.at(-1),{channel:'ai-approval-result',id:locale,digest:'abc',approved:false});
     host.dialog.showMessageBox=async()=>({response:1});
     await showApproval(child,{...review,id:locale+'2'},host);

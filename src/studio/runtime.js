@@ -219,7 +219,7 @@ export function createStudio(registry,context){
         scope.verify=async()=>{await recheck(record);if(verify)await verify();};
       }
       const result=await invoke('execute',record.args,record,review);
-      if(op.effect==='paid'&&!record.dispatched)deny('approval_required');
+      if(op.effect==='paid'&&(!record.dispatched||!record.verified))deny('invalid_request');
       return attach({committed:true,request_id:record.id,review_sha256:record.hash,
         result,result_sha256:digest(result)},result);
     }
@@ -250,7 +250,7 @@ export function createStudio(registry,context){
         record.hash=hash;
         pending.set(record.id,record);
         return attach({review,executable:true,request_id:record.id,review_sha256:hash,
-          expires:record.expires,local_approval_required:true},review);
+          expires:record.expires,local_approval_required:op.effect!=='paid'||review.requires_external_permission===false},review);
       }
       const snapshot_sha256=await stamp(ctx,op);
       const result=await invoke(phase,data);

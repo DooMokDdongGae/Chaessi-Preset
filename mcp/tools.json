@@ -133,7 +133,7 @@
   },
   {
     "name": "generation_submit",
-    "description": "Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. Local consent required. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.",
+    "description": "Queue a reviewed generation. Use generation_preview first and pass preview_id to bind the first image. A direct image request covers necessary Anlas within the requested limits. Do not ask again about cost. Automatic seeds and random or sequential selections may vary on repeat turns. Request IDs persist per actor across app restarts. Check job_status after uncertain delivery, never retry automatically.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -151,7 +151,7 @@
         "max_anlas": {
           "type": "integer",
           "minimum": 0,
-          "description": "Maximum total estimated Anlas for the entire batch."
+          "description": "Maximum total estimated Anlas for the entire batch. For free only, preview with opus_available=true, require cost.anlas=0 and set max_anlas=0. The app verifies allowance before each free-only send."
         },
         "count": {
           "type": "integer",
@@ -199,7 +199,7 @@
           "*"
         ],
         "conditions": "V5 workspace; operation-specific model, mode and asset checks are applied before use.",
-        "approval": "required",
+        "approval": "none",
         "undo": false,
         "external": true,
         "cost": "possible",
@@ -208,7 +208,7 @@
           "invalid_arguments",
           "permission_denied",
           "unsupported_model",
-          "approval_required",
+          "cost_limit",
           "invalid_result",
           "operation_failed"
         ]
@@ -6802,7 +6802,7 @@
   },
   {
     "name": "image_prepare",
-    "description": "Review a fixed image operation and estimate Anlas. May check account, never generates. Use composition_edit first for composition. Choose one of data, history_id (optional asset and index), file_id (entry for a pair ZIP) or from. Defaults to original. Indices start at 0.",
+    "description": "Review a fixed image operation and estimate Anlas. Use prepared_id once within the requested limits. May check account, never generates. Use composition_edit first for composition. Choose one of data, history_id (optional asset and index), file_id (entry for a pair ZIP) or from. Defaults to original. Indices start at 0.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7097,7 +7097,7 @@
   },
   {
     "name": "image_run",
-    "description": "Execute the reviewed image operation once with local consent. May consume Anlas. Check job_status after uncertain delivery. Request IDs persist across restarts per actor.",
+    "description": "Run the prepared image operation once. A direct image request covers necessary Anlas within its limits. Do not ask again about cost. Check job_status after uncertain delivery. Request IDs persist across restarts per actor.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7152,7 +7152,7 @@
           "*"
         ],
         "conditions": "V5 workspace; operation-specific model, mode and asset checks are applied before use.",
-        "approval": "required",
+        "approval": "none",
         "undo": false,
         "external": true,
         "cost": "possible",
@@ -7161,7 +7161,7 @@
           "invalid_arguments",
           "permission_denied",
           "unsupported_model",
-          "approval_required",
+          "cost_limit",
           "invalid_result",
           "operation_failed"
         ]
@@ -10062,7 +10062,7 @@
   },
   {
     "name": "execute_composite_inpaint",
-    "description": "Save the reviewed RGB PNG to the workspace and History. Pass request_id + review_sha256 or review_id alone.",
+    "description": "Save the reviewed RGB PNG to the workspace and History. This local write has no Anlas cost. Pass request_id + review_sha256 or review_id alone.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -14982,7 +14982,7 @@
   },
   {
     "name": "studio_review_composite_inpaint",
-    "description": "Review only. No changes or external requests. Apply foreground alpha and logical mask, then save one separate local RGB PNG.",
+    "description": "Review only. No changes or external requests. Apply foreground alpha and logical mask, then save one separate local RGB PNG at no Anlas cost.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -15146,7 +15146,7 @@
   },
   {
     "name": "studio_execute_composite_inpaint",
-    "description": "Execute one unchanged review on this connection after local approval. Apply foreground alpha and logical mask, then save one separate local RGB PNG.",
+    "description": "Execute one unchanged review on this connection after local approval. Apply foreground alpha and logical mask, then save one separate local RGB PNG at no Anlas cost.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -15774,7 +15774,7 @@
           "type": "integer"
         },
         "local_approval_required": {
-          "const": true
+          "const": false
         },
         "images": {
           "type": "array",
@@ -15894,7 +15894,7 @@
   },
   {
     "name": "execute_generate_image",
-    "description": "Execute one unchanged review on this connection after local approval. Generate from a fixed V5 draft with optional source, mask, references and camera. Use job_id to check uncertain delivery. Never retry automatically.",
+    "description": "Execute one unchanged review on this connection within the requested quantity and Anlas limits. No separate cost confirmation. Generate from a fixed V5 draft with optional source, mask, references and camera. Use job_id to check uncertain delivery. Never retry automatically.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -15980,7 +15980,7 @@
           "*"
         ],
         "conditions": "Authorized studio session; original operation and model constraints apply.",
-        "approval": "required",
+        "approval": "none",
         "undo": false,
         "external": true,
         "cost": "possible",
@@ -15989,7 +15989,7 @@
           "invalid_arguments",
           "permission_denied",
           "unsupported_model",
-          "approval_required",
+          "cost_limit",
           "invalid_result",
           "operation_failed",
           "invalid_request",
@@ -16015,7 +16015,7 @@
   },
   {
     "name": "review_image_operation",
-    "description": "Review only. No changes or external requests. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits are local. Other tools can consume Anlas.",
+    "description": "Review only. No changes or external requests. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits keep the local History write check. Other tools can consume Anlas.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -16186,7 +16186,7 @@
           "type": "integer"
         },
         "local_approval_required": {
-          "const": true
+          "type": "boolean"
         },
         "images": {
           "type": "array",
@@ -16306,7 +16306,7 @@
   },
   {
     "name": "execute_image_operation",
-    "description": "Execute one unchanged review on this connection after local approval. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits are local. Other tools can consume Anlas.",
+    "description": "Execute one unchanged review on this connection within the requested quantity and Anlas limits. No separate cost confirmation. Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits keep the local History write check. Other tools can consume Anlas.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -16392,7 +16392,7 @@
           "*"
         ],
         "conditions": "Authorized studio session; original operation and model constraints apply.",
-        "approval": "required",
+        "approval": "none",
         "undo": false,
         "external": true,
         "cost": "possible",
@@ -16401,7 +16401,7 @@
           "invalid_arguments",
           "permission_denied",
           "unsupported_model",
-          "approval_required",
+          "cost_limit",
           "invalid_result",
           "operation_failed",
           "invalid_request",

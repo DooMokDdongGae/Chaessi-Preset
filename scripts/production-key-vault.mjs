@@ -149,6 +149,10 @@ export function issueKeyset(primary,backup,output,revoke=[]){
   });
 }
 export async function signCandidate(primary,backup,{runtimeRoot,launcherFile,receiver,releaseId,version}){
+  // Folder releases sign the actual receiver, including the complete MCP tree.
+  const layout=path.resolve(launcherFile)===path.resolve(runtimeRoot,receiver)?'unpacked':'portable';
+  if(version===readJson(path.join(scripts,'../package.json')).version&&(layout!=='unpacked'||receiver!=='Chaessi Preset.exe'))
+    throw new Error('Expected the folder release executable');
   // The lock is deliberately retained across asynchronous inventory/signature work.
   const location=paths(primary,backup);
   assertCustodyOutsideArtifacts(location,[runtimeRoot,path.dirname(path.resolve(launcherFile))]);
@@ -166,7 +170,7 @@ export async function signCandidate(primary,backup,{runtimeRoot,launcherFile,rec
     assertKeyOutsideArtifacts(path.join(state.primary,key.file),[runtimeRoot,path.dirname(launcherFile)]);
     state.pending={operation:'release',sequence,releaseId,launcher:path.resolve(launcherFile)};saveState(location,state);
     const result=await signFrozenPackage({metadata:{releaseId,version,sequence,issuedAt:iso(now),expiresAt:iso(expires),
-      keyId:state.currentReleaseKey,minKeysetSequence:state.keysetSequence,receiver,layout:'portable'},runtimeRoot,launcherFile,
+      keyId:state.currentReleaseKey,minKeysetSequence:state.keysetSequence,receiver,layout},runtimeRoot,launcherFile,
       releaseKey:loadKey(state,'release',state.currentReleaseKey),keysetBytes,keysetSignature,rootPublic:Buffer.from(state.root.publicKey,'base64'),channel:'public'});
     state.releaseSequence=sequence;state.lastRelease={releaseId,sequence,sha256:result.releaseSha256,launcherSha256:result.release.launcher.sha256};
     state.pending=null;saveState(location,state);

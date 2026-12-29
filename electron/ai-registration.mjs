@@ -88,9 +88,8 @@ export async function discover({isolated,packaged,env=process.env,invoke=command
   if (isolated || !packaged || env.CHAESSI_NEXT_REVIEW==='1' || env.CHAESSI_PRIVATE_TEST_PROFILE) stop('review');
   if (process.platform!=='win32' || env.SSH_CONNECTION || env.SSH_CLIENT || !env.USERPROFILE) stop('desktop');
   const home = env.CODEX_HOME || path.join(env.USERPROFILE,'.codex');
-  // Portable unpacks Electron to a temporary directory. Only the outer
-  // executable identifies the stable, user-selected installation directory.
-  const outer = startupExecutable({platform:process.platform,packaged,env});
+  // The folder distribution keeps the MCP entry beside the running executable.
+  const outer = startupExecutable({platform:process.platform,packaged,env,execPath:process.execPath});
   if (!path.isAbsolute(home)) stop('entry');
   const entry = outer && path.join(path.dirname(outer),'mcp','server.mjs');
   let cli=await findExe(env,'codex.exe').catch(()=>null);

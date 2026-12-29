@@ -103,7 +103,7 @@ test('The three release guides point to the complete portable package and locali
   for(const language of ['ko','en','ja']){
     const update=new URL('../docs/UPDATING.'+language+'.md',import.meta.url);
     const content=await readFile(update,'utf8');
-    for(const name of ['Chaessi-Preset-v5.0.0-Windows-x64.zip','Chaessi-Preset-v5.0.0-x64.exe','mcp/server.mjs',
+    for(const name of ['Chaessi-Preset-v5.0.1-Folder-Windows-x64.zip','SHA256SUMS.txt','Chaessi Preset.exe','mcp/server.mjs','resources/app/mcp/server.mjs',
       'chaessi-publisher-keys.sig','chaessi-publisher-keys.json','.chaessi-release.json','.chaessi-release.sig','SHA-256','status']){
       assert.ok(content.includes(name),name);
     }

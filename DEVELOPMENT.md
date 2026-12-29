@@ -6,7 +6,11 @@
 
 ## 한국어
 
-5.0.0의 앱과 MCP는 같은 ZIP으로 제공합니다. 전체 213개, 기본 읽기 전용 72개이며 권한별로 표시되는 목록을 비교합니다.
+5.0.1의 앱과 MCP는 같은 ZIP으로 제공합니다. 전체 213개, 기본 읽기 전용 72개이며 권한별로 표시되는 목록을 비교합니다.
+
+Windows x64용은 폴더형 포터블로만 제공합니다. ZIP 전체를 원하는 위치에 한 번만 풀고 `Chaessi-Preset-5.0.1` 폴더의 `Chaessi Preset.exe`를 직접 실행하세요. 실행할 때마다 압축을 다시 풀지 않습니다. 실행 파일만 옮기지 말고 `resources`, `mcp`와 나머지 구성 파일을 함께 두세요.
+
+`generation_submit`, `image_run`, `execute_generate_image`, `execute_image_operation`은 비용 승인 응답을 기다리지 않습니다. 검토 결과와 `prepared_id` 등 필요한 식별자, 유효기간, 일회성 검증 및 권한은 그대로 확인합니다. 무료 한정 또는 예산을 지킬 수 있을지 불확실하면 전송하지 마세요. `execute_composite_inpaint`와 `studio_execute_composite_inpaint`의 로컬 파일 저장은 기존 저장 승인 대상입니다. 이후 별도로 요청한 생성형 편집에 비용 재승인은 없습니다.
 
 Windows x64와 Node.js 24, npm, Git을 사용합니다. 아래 명령은 깨끗한 복제본과 격리된 시험 계정에서 실행합니다. 개인 자료·인증정보·운영 프로필을 분리하고 외부 생성과 비용은 모의 응답으로 시험합니다. 빌드 도구를 내려받을 때만 네트워크가 필요할 수 있습니다.
 
@@ -43,7 +47,11 @@ npm run next:verify
 
 ## English
 
-Version 5.0.0 ships the app and MCP in one ZIP. Compare the 213 calls in the full catalog with the 72 calls visible in a plain read-only session and test narrower grants separately.
+Version 5.0.1 ships the app and MCP in one ZIP. Compare the 213 calls in the full catalog with the 72 calls visible in a plain read-only session and test narrower grants separately.
+
+The Windows x64 release comes only as a portable folder. Extract the entire ZIP once, then run `Chaessi Preset.exe` directly in `Chaessi-Preset-5.0.1`. Launching the app does not extract it again. Keep the executable together with `resources`, `mcp` and all other files.
+
+Do not wait for cost approval on `generation_submit`, `image_run`, `execute_generate_image` or `execute_image_operation`. Keep checking reviews, required identifiers such as `prepared_id`, expiry, single use and access. Do not submit if you cannot establish that a free-only or budget limit will be met. Local file writes by `execute_composite_inpaint` and `studio_execute_composite_inpaint` still require save approval. Later generative editing requested by the user needs no additional cost approval.
 
 Use a clean Windows x64 checkout, Node.js 24, npm and Git. Run the PowerShell blocks above with a separate test account, synthetic files and mocked providers. Keep profiles, credentials and signing keys out of source and build artifacts.
 
@@ -59,7 +67,11 @@ Use a clean Windows x64 checkout, Node.js 24, npm and Git. Run the PowerShell bl
 
 ## 日本語
 
-5.0.0 ではアプリと MCP を1つの ZIP にまとめます。全213件と読み取り専用の72件を確認し、権限を絞った場合も別に検証します。
+5.0.1 ではアプリと MCP を1つの ZIP にまとめます。全213件と読み取り専用の72件を確認し、権限を絞った場合も別に検証します。
+
+Windows x64 版はフォルダー型ポータブルのみです。ZIP 全体を任意の場所に一度だけ展開し、`Chaessi-Preset-5.0.1` 内の `Chaessi Preset.exe` を直接起動してください。起動のたびに再展開する必要はありません。実行ファイルだけを移動せず、`resources`、`mcp`、ほかの構成ファイルと一緒に保管してください。
+
+`generation_submit`、`image_run`、`execute_generate_image`、`execute_image_operation` では費用承認の返答を待ちません。確認結果、`prepared_id` などの必要な ID、有効期限、単回使用、権限の検証は維持します。無料限定や予算を守れるか不明な場合は送信しません。`execute_composite_inpaint` と `studio_execute_composite_inpaint` によるローカルファイル保存には引き続き保存の承認が必要です。その後に依頼された生成編集で費用の再確認はしません。
 
 Windows x64、Node.js 24、npm、Git を使います。専用のテストアカウントとクリーンな作業フォルダーで、上記の PowerShell コマンドを実行します。合成データと模擬応答を使い、個人資料、認証情報、署名鍵をソースや配布物に含めません。
 

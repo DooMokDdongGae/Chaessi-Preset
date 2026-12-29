@@ -67,7 +67,7 @@ async function direct(t) {
   return {ctx,run,stats,queue};
 }
 
-test('63 and 81: fixed draft, revision, confirmation, repeat, receipt ownership and duplicate lock',async t=>{
+test('63 and 81: fixed draft, revision, verification without cost approval, repeat, receipt ownership and duplicate lock',async t=>{
   const {ctx,stats,run,queue}=await direct(t);
   const args={...generation,repeat:2};
   const review=await generate.review(args,ctx);
@@ -79,7 +79,7 @@ test('63 and 81: fixed draft, revision, confirmation, repeat, receipt ownership 
   assert.equal(result.phase,'complete');
   assert.equal(result.completed.length,2);
   assert.equal(stats.verify,1);
-  assert.equal(stats.decisions,1);
+  assert.equal(stats.decisions,0);
   assert.equal(stats.posts,2);
   assert.deepEqual(await lookup.run(args,ctx),result);
   assert.equal(queue.lookup('other',args.job_id),null);
@@ -121,7 +121,7 @@ test('64: frozen remote and local plans, no account reads or editor reservations
   await assert.rejects(operation.review({...remote,confirm_full_edit:false},ctx));
 });
 
-test('82: stopping while local consent is pending prevents queue admission',async t=>{
+test('82: stopping during pre-dispatch verification prevents queue admission',async t=>{
   const {ctx,stats}=await direct(t);
   const review=await generate.review(generation,ctx);
   let held,release;
@@ -226,7 +226,8 @@ test('SDK: separate review, one-time execution, camera and ordered references, h
   const approved=await call('review_generate_image',base);
   const job=(await call('execute_generate_image',permit(approved))).result;
   assert.equal(job.phase,'complete',JSON.stringify(job.receipt.error));
-  assert.equal(reviews.length,1);
+  assert.equal(approved.local_approval_required,false);
+  assert.equal(reviews.length,0);
   assert.deepEqual(events[0].payload.parameters.v4_prompt,approved.review.positive);
   for(const [axis,wording] of Object.entries(base.camera.overrides)){
     assert.ok(events[0].payload.input.includes(base.camera.weights[axis]+'::'+wording+'::'),axis);
@@ -269,6 +270,9 @@ test('SDK: separate review, one-time execution, camera and ordered references, h
   assert.equal(up.phase,'complete',JSON.stringify(up.receipt.error));
   const local=await call('review_image_operation',{...op,job_id:'canvas-01',tool:'canvas',edited:mask,
     settings:{edit_summary:{output_size:{width:64,height:64}}}});
+  assert.equal(reviews.length,0,'no approval for generation or remote editing');
+  assert.equal(plan.local_approval_required,false);
+  assert.equal(local.local_approval_required,true);
   const before=events.length;
   assert.equal((await call('execute_image_operation',permit(local))).result.completed[0].variants,1);
   assert.equal(events.length,before);
@@ -305,12 +309,14 @@ test('SDK: separate review, one-time execution, camera and ordered references, h
       source:tool==='enhance'?{generation_id:job.completed[0].id}:tool==='outpaint'?{background_id:item.id,mask_id:bg.masks[0].id}:op.source,
       ...(local?{edited:mask}:{})};
     const next=await call('review_image_operation',a);
-    const count=events.length;
+    const count=events.length, prompts=reviews.length;
+    assert.equal(next.local_approval_required,local,tool);
     assert.equal(next.review.plan.tool,tool);
     const executed=(await call('execute_image_operation',permit(next))).result;
     assert.equal(executed.phase,'complete',tool+' '+JSON.stringify(executed.receipt.error));
     assert.equal(executed.completed[0].tool,tool);
     assert.equal(events.length-count,local?0:1);
+    assert.equal(reviews.length-prompts,local?1:0,tool);
     const payload=events.at(-1).payload;
     if(tool==='enhance')assert.deepEqual([payload.parameters.strength,payload.parameters.noise,payload.parameters.width],[.62,.08,96]);
     if(tool==='outpaint')assert.equal(payload.parameters.width,88);
@@ -343,15 +349,15 @@ test('SDK: separate review, one-time execution, camera and ordered references, h
   assert.equal((await raw('job_status',{request_id:localId.job_id})).ok,false);
   const stale=await call('review_generate_image',{...i2i,job_id:'changed-1'});
   const countBeforeStale=reviews.length;
-  const pendingStale=raw('execute_generate_image',permit(stale));
-  await until(()=>reviews.length>countBeforeStale);
   await saveMedia(app,image(64,14));
-  approve();
-  assert.equal((await pendingStale).error.type,'review_changed');
-  assert.equal(events.length,after);
   state.approve=false;
-  const deny=await call('review_generate_image',{...generation,job_id:'denied-01'});
-  assert.equal((await raw('execute_generate_image',permit(deny))).error.type,'approval_denied');
+  assert.equal((await raw('execute_generate_image',permit(stale))).error.type,'review_changed');
+  assert.equal(reviews.length,countBeforeStale);
+  assert.equal(events.length,after);
+  const deniedLocal=await call('review_image_operation',{...localArgs,job_id:'denied-01'});
+  assert.equal((await raw('execute_image_operation',permit(deniedLocal))).error.type,'approval_denied');
+  assert.equal(reviews.length,countBeforeStale+1);
+  assert.equal(reviews.at(-1).effect,'write');
   assert.equal(events.length,after);
   state.approve=true;
   const current=await call('read_draft');
@@ -395,6 +401,7 @@ test('SDK: separate review, one-time execution, camera and ordered references, h
   assert.equal(curatedResult.phase,'complete');
   assert.equal(events.at(-1).payload.model,curated);
   assert.equal(curatedResult.completed[0].model,curated);
+  assert.ok(reviews.every(event=>event.effect==='write'),'unexpected billing approval');
   for(const [name,fields] of app.coverage)t.diagnostic('CUSTODY-FIELDS '+JSON.stringify({
     name,fields:[...fields].sort(),evidence:'tests/parity-custody.test.mjs · SDK STDIO · isolated server, mock approval and provider',
   }));

@@ -170,7 +170,7 @@ function pair(name,description,requires) {
 }
 export const operations=[
   pair('generate_image','Generate from a fixed V5 draft with optional source, mask, references and camera. Use job_id to check uncertain delivery. Never retry automatically.',['generation_preview','generation_submit']),
-  pair('image_operation','Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits are local. Other tools can consume Anlas.',['image_plan','image_prepare','image_run']),
+  pair('image_operation','Apply one fixed image plan to a workspace, history or saved background image. Canvas and pixel edits keep the local History write check. Other tools can consume Anlas.',['image_plan','image_prepare','image_run']),
   {name:'job_status',description:'Read the current operator’s receipt by job_id, including partial or uncertain results.',effect:'read',requires:['job_status'],serial:false,run:(a,ctx)=>status(a,ctx)},
   {name:'stop_job',description:'Stop by job_id. Already transmitted work can still be charged.',effect:'delete',requires:['job_status','job_cancel'],serial:false,run:(a,ctx)=>status(a,ctx,true)},
 ];

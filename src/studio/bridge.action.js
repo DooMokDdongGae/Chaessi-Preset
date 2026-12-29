@@ -16,11 +16,11 @@ const shape=(properties,extra={})=>({type:'object',properties:{...properties,ima
   required:Object.keys(properties),additionalProperties:false,...extra});
 const readOutput=shape({result,snapshot_sha256:hash});
 const commitOutput=shape({committed:{const:true},request_id:id,review_sha256:hash,result,result_sha256:hash});
-const reviewOutput={type:'object',properties:{review:result,executable:{type:'boolean'},
-  request_id:id,review_sha256:hash,expires:{type:'integer'},local_approval_required:{const:true},images},
+const reviewOutput=decision=>({type:'object',properties:{review:result,executable:{type:'boolean'},
+  request_id:id,review_sha256:hash,expires:{type:'integer'},local_approval_required:decision,images},
   required:['review','executable'],additionalProperties:false,
   if:{properties:{executable:{const:true}}},then:{required:['request_id','review_sha256','expires','local_approval_required']},
-  else:{not:{anyOf:['request_id','review_sha256','expires','local_approval_required'].map(key=>({required:[key]}))}}};
+  else:{not:{anyOf:['request_id','review_sha256','expires','local_approval_required'].map(key=>({required:[key]}))}}});
 
 export function bindOperations(operations,base){
   const current=new Map(base.map(a=>[a.name,a]));
@@ -43,15 +43,16 @@ export function bindOperations(operations,base){
       if(!inputSchema||legacy==='receive_text')throw Error('Unavailable studio schema: '+legacy);
       const dependencies=[...new Set(review?preview:requires)];
       const prefix=review?'Review only. No changes or external requests. ':commit?
+        effect==='paid'?'Execute one unchanged review on this connection within the requested quantity and Anlas limits. No separate cost confirmation. ':
         'Execute one unchanged review on this connection after local approval. ':'';
       const exposed=publicName(legacy);
       return {name:exposed,legacy,phase,requires:dependencies,version:'1',
         description:prefix+description,effect:review?'read':effect,
         models:['*'],conditions:'Authorized studio session; original operation and model constraints apply.',
         scope:op.scope??(pair?'shared':'actor'),undo:!review&&!!op.undo,
-        approval:commit?'required':'none',destructive:commit||(effect==='delete'&&!review),
+        approval:commit&&effect!=='paid'?'required':'none',destructive:commit||(effect==='delete'&&!review),
         serial:pair||op.serial!==false,
-        inputSchema,outputSchema:review?reviewOutput:commit?commitOutput:readOutput,
+        inputSchema,outputSchema:review?reviewOutput(name==='image_operation'?{type:'boolean'}:{const:effect!=='paid'}):commit?commitOutput:readOutput,
         execute:(args,ctx)=>ctx.studio(op,phase,args,publicName('execute_'+name),publicName('review_'+name))};
     });
   });

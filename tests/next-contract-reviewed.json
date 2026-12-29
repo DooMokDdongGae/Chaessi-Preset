@@ -26,15 +26,15 @@
     "src/ui/image-intake-controller.js": "2349c5cc92e001e31193e24005d599e852990da8e2200d5935202b41cc669eb5",
     "src/ui/image-tools-canvas.js": "2f5ee8a9da0e5ed307b408a57078a08139823494d289d66cbb17976858ba4282",
     "src/ui/image-tools-controller.js": "1a968abacabe397942f0e982594aaba90a42de797ac760b252b81ec54346416c",
-    "src/ui/manual-ai.js": "7ea9f70bbc5fb6ade8161f96c7eeb36ce674cf287798c6ead917945e0ddc8034",
+    "src/ui/manual-ai.js": "db8e5a5ccd02e684bab834a55f59afc1375f69159673fe21b54b7dc48122121d",
     "src/ui/manual-composition.js": "cf80daa38f4763910fa334a4ed5e0140964f69f83824a2fa433c95f8e9af7dd9",
     "src/ui/manual-details.js": "8c3f3db00ed79e50e5e0fab3eda15046589a57d0e7375702f1c56cb70a7f2937",
     "src/ui/manual-image-tools.js": "c0fd854ff6afa3bf7ad5dd9b554bdabadb2c6c13cfa0f07a2b5bb622e53ebeaa",
-    "src/ui/manual-next.js": "05e669f83c670bc0c3374a67e5bc3070fb519d72ad635dfc902f1520b6f16b0c",
+    "src/ui/manual-next.js": "267c34be4138287c07a276c1d2443b5d7b98a8d99d40e02f0d97cab81fe75fd1",
     "src/ui/manual-pixel-snap.js": "74245e9c9ab3b94a71df818660f735beab8c59789611f3d40bebb3c1d06fdf43",
     "src/ui/manual-query.js": "b68646597d50c908f2ec219b98eaac7024660f906cf9be8f1cfc96eb5c2021b8",
     "src/ui/manual-reader.js": "0d91edf47a1fc984586e95697058136fa26cf65a1163bef5626a1dff2e0b81c6",
-    "src/ui/manual-update.js": "4825bac83892189d76b2953cbc968c53876c1c047a838159d647a0fb2d74d988",
+    "src/ui/manual-update.js": "95fcd40eae485be2fd907baabbd9789c52e564a490847359a4076ad650bca47d",
     "src/ui/media-controls.js": "8b8acbf48c7224bd247bd8c02bf2e0863f74800542d86b8b0c29d314c9ddd164",
     "src/ui/novelai-qwen-tokenizer.js": "7df67c5255804020d0ad324ea305d2aba022387b45927f96f4c7f70cfcdcb60c",
     "src/ui/pixel-snap-controller.js": "97c852d6ffbce9256ebd668d3b0332db2192d7de8fccbcdf3f05e82aedbf40ca",
@@ -46,7 +46,7 @@
     "src/ui/reference-library-ui.js": "b1a2a15a97db458b5238657e51311ff5a16a2fbb5102b0b2b959ea9ba7dc5c44",
     "src/ui/reference-plan-ui.js": "26fbaf6ac79579d15af8df7a30ca47e43e0386ea9bae365b3cbdf87eaf0f0603",
     "src/ui/resolution-controller.js": "b1db807d29710eb0814ef24d30bd7d58a2cf354b2690731ebe2cee75be4d2580",
-    "src/ui/translations.js": "260184daedf0b7d66b5a0ccfa7d596ff33e9def7bdeb8f2ad59cbc66c1a8ad86",
+    "src/ui/translations.js": "1957241cffb852eae8a4fb8bfe146ac109f591b11bdb35be79fe1c1c8fa01129",
     "src/ui/wildcard-controller.js": "aa5d1ce1f6fc84b717b8266355d968d241f76015546bc076fa4e526263edc5c9",
     "src/ui/window-close-guard.js": "2b6cbb5817f91139403c9541f3fdd19a2debc241d4196246902d6594d6c8d89b",
     "src/ui/workbench-controller.js": "0996fab7389a0b2fd83257c3e6ee2e0f7c302acd1782b5e8b569e2bd536ef38d"
@@ -151,7 +151,7 @@
     "generation_submit": {
       "policy": [
         "paid",
-        "required",
+        "none",
         "actor",
         [
           "*"
@@ -181,7 +181,7 @@
           "max_anlas": {
             "type": "integer",
             "minimum": 0,
-            "description": "Maximum total estimated Anlas for the entire batch."
+            "description": "Maximum total estimated Anlas for the entire batch. For free only, preview with opus_available=true, require cost.anlas=0 and set max_anlas=0. The app verifies allowance before each free-only send."
           },
           "count": {
             "type": "integer",
@@ -6071,7 +6071,7 @@
     "image_run": {
       "policy": [
         "paid",
-        "required",
+        "none",
         "actor",
         [
           "*"
