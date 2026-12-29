@@ -1384,10 +1384,10 @@
       "assets/manuals/ko/tool-upscale.png": "a1f55e95f48c0a7d250b2e72abc1e2c5ac0e0c03166db159f68a88d7ad7391ec",
       "assets/manuals/ko/wildcard.png": "2f71ba5638716b1a8d4590384a4ea49a266a23e9f450147766ab0e3a0c2b0ebc",
       "content.json": "8c4ff5a3e547c06765940544c531c243330babb640b2b0a84410f55101df8f3a",
-      "guide.css": "53b8ecde47a62a678d8f160b1865f3577521f8eb9abee84485c1a742e943fc21",
-      "guide.js": "1030596889c315b1d4c6480b0b757ef8e5342c44c10b76f60958f26d9f683502",
-      "index.html": "be60027d2e21bef044d22f3cf1bc3d76265b5889b2291877d8dab732fe6f20f6",
-      "manual-details.js": "6e70b0e860f622c07a030d0419ebd5d5b5121fb7049466cb9a72c3794475dc5a"
+      "guide.css": "8ddfd3ff6a9be9b2b775b801c19490695f5ff08a73fe9c1a7e653d2033f96dd1",
+      "guide.js": "479b73bfdd5b6a20c01f97f7ee36eb44804e378eac532545fe165b95b34fb35a",
+      "index.html": "7e6ac315b170fb0377fdb5f9e008c80f733c07df6990bc204752d73d45b691ca",
+      "manual-details.js": "8c3f3db00ed79e50e5e0fab3eda15046589a57d0e7375702f1c56cb70a7f2937"
     }
   }
 ]
